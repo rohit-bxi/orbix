@@ -215,7 +215,7 @@ class TestBxiApiSupportPeopleAccount(ApiSupportHttpCase):
         self.assertNotIn('one_time_password', sms)
         self.env['ir.config_parameter'].sudo().set_param('bxi_notification_gateway.otp_delivery', 'sms')
         sms = self._post(base + '/send-credentials', {'channel': 'sms'}).json()['data']['credentials']
-        self.assertEqual((sms['sent'], sms['reason']), (False, 'sms_not_sent'), 'SMS only, no provider.')
+        self.assertEqual((sms['sent'], sms['reason']), (False, 'no_phone'), 'SMS only: this teacher has no phone.')
         self.assertTrue(sms['one_time_password'])
         self.env['ir.config_parameter'].sudo().set_param('bxi_notification_gateway.otp_delivery', 'auto')
 
