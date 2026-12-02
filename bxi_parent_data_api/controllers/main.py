@@ -72,6 +72,22 @@ def _holidays(env, date_from, date_to):
         ('company_id', 'in', [False, env.company.id])], order='date_from')
 
 
+def _parse_dates(parse, date_from, date_to):
+    """((date_from, date_to), error) of a query string, None for a date not
+    sent. `parse` is Date.from_string or Datetime.from_string."""
+    values = []
+    for key, value in (('date_from', date_from), ('date_to', date_to)):
+        try:
+            value = parse(value) if value else None
+        except ValueError:
+            value = False
+        # Years far away would overflow when days are added or taken off.
+        if value is False or (value and not 1970 <= value.year <= 2100):
+            return None, api_error('%s must be a date, YYYY-MM-DD.' % key, status=400, code='invalid_date')
+        values.append(value)
+    return values, None
+
+
 def _ics_escape(value):
     """Text for an iCalendar property (RFC 5545 3.3.11)."""
     text = value or ''
@@ -131,24 +147,44 @@ class BxiParentDataApiController(http.Controller):
 
     @http.route('/api/v1/parent/attendance', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def attendance(self, student_id=None, date_from=None, date_to=None, **kwargs):
+    def attendance(self, student_id=None, date_from=None, date_to=None, subject_id=None, **kwargs):
+        """A student's attendance (default: the last 30 days): per subject,
+        per day and period by period. ?subject_id=<id> narrows everything,
+        the counts and percentages too, to that one subject."""
         student, error = _get_authorized_student(student_id)
         if error:
             return error
+        dates, error = _parse_dates(fields.Date.from_string, date_from, date_to)
+        if error:
+            return error
+        subject = request.env['op.subject'].sudo()
+        if subject_id:
+            value, error = parse_int(subject_id, 'subject_id')
+            if error:
+                return error
+            subject = subject.browse(value).exists()
+            if not subject:
+                return api_error('Subject not found.', status=404, code='subject_not_found')
 
-        date_to_val = fields.Date.from_string(date_to) if date_to else fields.Date.today()
-        date_from_val = fields.Date.from_string(date_from) if date_from else date_to_val - timedelta(days=30)
+        date_to_val = dates[1] or fields.Date.today()
+        date_from_val = dates[0] or date_to_val - timedelta(days=30)
 
-        rows = student._get_attendance_rows(date_from_val, date_to_val)
+        def rows_between(start, end):
+            rows = student._get_attendance_rows(start, end)
+            return [row for row in rows if row['subject_id'] == subject.id] if subject else rows
+
+        rows = rows_between(date_from_val, date_to_val)
         summary = student._summarize_attendance_rows(rows)
         # The period just before, as long as this one: "+2% from last month".
         span = date_to_val - date_from_val
-        previous = student._summarize_attendance_rows(student._get_attendance_rows(
+        previous = student._summarize_attendance_rows(rows_between(
             date_from_val - span - timedelta(days=1), date_from_val - timedelta(days=1)))
 
         return api_response({
             'date_from': fields.Date.to_string(date_from_val),
             'date_to': fields.Date.to_string(date_to_val),
+            # The subject asked for; null = all subjects.
+            'subject': {'id': subject.id, 'name': subject.name} if subject else None,
             'previous_period': {
                 'attendance_percentage': previous['percentage'] if previous['total'] else None,
                 'change': round(summary['percentage'] - previous['percentage'], 1) if previous['total'] else None,
@@ -173,6 +209,7 @@ class BxiParentDataApiController(http.Controller):
                 'date': fields.Date.to_string(row['date']),
                 'session_id': row['session_id'],
                 'period': row['period'],
+                'subject_id': row['subject_id'],
                 'subject': row['subject'],
                 'status': row['status'],
                 # Kept for clients built against the old op.attendance.line shape.
@@ -191,8 +228,11 @@ class BxiParentDataApiController(http.Controller):
         if error:
             return error
 
-        date_from_val = fields.Datetime.from_string(date_from) if date_from else fields.Datetime.now()
-        date_to_val = fields.Datetime.from_string(date_to) if date_to else date_from_val + timedelta(days=7)
+        dates, error = _parse_dates(fields.Datetime.from_string, date_from, date_to)
+        if error:
+            return error
+        date_from_val = dates[0] or fields.Datetime.now()
+        date_to_val = dates[1] or date_from_val + timedelta(days=7)
 
         sessions = request.env['op.session'].sudo().search(_sessions_domain(student) + [
             ('start_datetime', '>=', date_from_val),
@@ -233,11 +273,11 @@ class BxiParentDataApiController(http.Controller):
         student, error = _get_authorized_student(student_id)
         if error:
             return error
-        try:
-            date_from_val = fields.Datetime.from_string(date_from) if date_from else fields.Datetime.now()
-            date_to_val = fields.Datetime.from_string(date_to) if date_to else date_from_val + timedelta(days=7)
-        except ValueError:
-            return api_error('date_from/date_to must be dates.', status=400, code='invalid_date')
+        dates, error = _parse_dates(fields.Datetime.from_string, date_from, date_to)
+        if error:
+            return error
+        date_from_val = dates[0] or fields.Datetime.now()
+        date_to_val = dates[1] or date_from_val + timedelta(days=7)
         if date_to_val - date_from_val > timedelta(days=120):
             return api_error('Export at most 120 days at a time.', status=400, code='range_too_long')
         sessions = request.env['op.session'].sudo().search(_sessions_domain(student) + [

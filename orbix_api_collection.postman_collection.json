@@ -1207,10 +1207,15 @@
                 {
                   "key": "date_to",
                   "value": "2026-08-31"
+                },
+                {
+                  "key": "subject_id",
+                  "value": "{{subject_id}}",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Requires auth. date_from/date_to are optional (default range applies if omitted). A student signed in to the app may leave student_id out: it defaults to their own record. Also subjects [{subject, teacher, present, total, percentage}], previous_period {attendance_percentage, change} and a remark per day (absence reason)."
+            "description": "Requires auth. date_from/date_to are optional (default range applies if omitted). A student signed in to the app may leave student_id out: it defaults to their own record. Also subjects [{subject, teacher, present, total, percentage}], previous_period {attendance_percentage, change} and a remark per day (absence reason). ?subject_id= narrows everything (counts and percentages too) to one subject; `subject` names it, null = all. 400 invalid_date for a wrong date, 400 invalid_subject_id, 404 subject_not_found."
           },
           "response": []
         },
