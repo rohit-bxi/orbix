@@ -4,6 +4,7 @@
 from . import test_fee_api
 from . import test_fee_exemption_api
 from . import test_refund_api
+from . import test_relationship_api
 from . import test_scholarship_api
 from . import test_attendance_api
 from . import test_assessment_api
