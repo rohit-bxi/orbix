@@ -15,6 +15,7 @@ from . import test_certificate_api
 from . import test_announcement_api
 from . import test_notice_api
 from . import test_onboarding_api
+from . import test_onboarding_form_api
 from . import test_canteen_api
 from . import test_uniform_api
 from . import test_transport_api

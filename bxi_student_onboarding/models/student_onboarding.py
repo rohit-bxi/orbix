@@ -2,10 +2,26 @@
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
 STEP_ORDER = ['basic_info', 'academic_info', 'documents', 'done']
+NAME_PARTS = ('first_name', 'middle_name', 'last_name')
+# side -> (relationship name, gender of a new parent)
+PARENT_SIDES = {'father': ('Father', 'm'), 'mother': ('Mother', 'f')}
+
+
+def split_name(full_name):
+    """(first, middle, last) of a full name; a single word is the first name."""
+    words = (full_name or '').split()
+    return (words[0] if words else '', ' '.join(words[1:-1]), words[-1] if len(words) > 1 else '')
+
+
+def phone_digits(phone):
+    """The last 10 digits, to compare numbers written differently."""
+    return re.sub(r'\D', '', phone or '')[-10:]
 
 
 class BxiStudentOnboarding(models.Model):
@@ -22,10 +38,22 @@ class BxiStudentOnboarding(models.Model):
         ('done', 'Completed'),
     ], string='Step', default='basic_info', copy=False, tracking=True)
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
+    source = fields.Selection([
+        ('office', 'Office'),
+        ('website', 'Website'),
+    ], string='Source', default='office', required=True, readonly=True, copy=False, index=True,
+        help='Website: sent by the family with the admission form on the school website.')
+    application_key = fields.Char(
+        copy=False, readonly=True, groups='base.group_system',
+        help='Website applications only: the same child cannot be sent twice.')
 
     # Step 1 - Basic Information
     image_1920 = fields.Image('Photo')
+    # Kept the same as the three name fields (see _sync_names).
     full_name = fields.Char('Full Name', tracking=True)
+    first_name = fields.Char('First Name')
+    middle_name = fields.Char('Middle Name')
+    last_name = fields.Char('Last Name')
     gender = fields.Selection([
         ('m', 'Male'),
         ('f', 'Female'),
@@ -52,6 +80,26 @@ class BxiStudentOnboarding(models.Model):
                                domain="[('country_id', '=', country_id)]")
     zip = fields.Char('Zip')
     country_id = fields.Many2one('res.country', 'Country')
+
+    # Step 1 - Parents
+    father_name = fields.Char("Father's Name")
+    father_occupation = fields.Char("Father's Occupation")
+    father_phone = fields.Char("Father's Phone")
+    father_email = fields.Char("Father's Email")
+    father_match_id = fields.Many2one(
+        'op.parent', string='Existing Father Record', compute='_compute_parent_matches', compute_sudo=True,
+        groups='openeducat_core.group_op_back_office_admin',
+        help='A parent with this phone number is already in the system. Completing the onboarding links the '
+             'student to this parent. Correct the phone number if it is not the same person.')
+    mother_name = fields.Char("Mother's Name")
+    mother_occupation = fields.Char("Mother's Occupation")
+    mother_phone = fields.Char("Mother's Phone")
+    mother_email = fields.Char("Mother's Email")
+    mother_match_id = fields.Many2one(
+        'op.parent', string='Existing Mother Record', compute='_compute_parent_matches', compute_sudo=True,
+        groups='openeducat_core.group_op_back_office_admin',
+        help='A parent with this phone number is already in the system. Completing the onboarding links the '
+             'student to this parent. Correct the phone number if it is not the same person.')
 
     # Step 2 - Academic Details
     admission_number = fields.Char(
@@ -94,6 +142,16 @@ class BxiStudentOnboarding(models.Model):
         relation='bxi_onboarding_prev_school_cert_rel',
         column1='onboarding_id', column2='attachment_id',
         string='Previous School Certificate')
+    aadhaar_card_ids = fields.Many2many(
+        comodel_name='ir.attachment',
+        relation='bxi_onboarding_aadhaar_card_rel',
+        column1='onboarding_id', column2='attachment_id',
+        string='Aadhaar Card')
+    previous_marksheet_ids = fields.Many2many(
+        comodel_name='ir.attachment',
+        relation='bxi_onboarding_marksheet_rel',
+        column1='onboarding_id', column2='attachment_id',
+        string='Previous School Marksheet')
 
     # Result
     student_id = fields.Many2one('op.student', 'Student', readonly=True,
@@ -102,6 +160,9 @@ class BxiStudentOnboarding(models.Model):
     _unique_admission_number = models.Constraint(
         'unique(admission_number)',
         'Admission Number must be unique per onboarding record!')
+    _unique_application_key = models.Constraint(
+        'unique(application_key)',
+        'An application for this child has already been sent.')
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -109,11 +170,162 @@ class BxiStudentOnboarding(models.Model):
             if not vals.get('admission_number'):
                 vals['admission_number'] = self.env['ir.sequence'].next_by_code(
                     'bxi.student.onboarding.admission') or '/'
+            self._sync_names(vals)
         return super().create(vals_list)
+
+    def write(self, vals):
+        vals = dict(vals)
+        if any(part in vals for part in NAME_PARTS):
+            # The full name follows the parts, which may differ per record.
+            for record in self:
+                parts = {part: vals[part] if part in vals else record[part] for part in NAME_PARTS}
+                super(BxiStudentOnboarding, record).write(dict(vals, full_name=self._join_name(parts)))
+            return True
+        if 'full_name' in vals and any(record.full_name != vals['full_name'] for record in self):
+            # Unchanged: keep the parts, "Mary Ann" may be one first name.
+            self._sync_names(vals)
+        return super().write(vals)
+
+    @api.model
+    def _join_name(self, parts):
+        return ' '.join(filter(None, ((parts.get(part) or '').strip() for part in NAME_PARTS))) or False
+
+    @api.model
+    def _sync_names(self, vals):
+        """Full name from the name parts when one is given, else the parts
+        from the full name."""
+        if any(vals.get(part) for part in NAME_PARTS):
+            vals['full_name'] = self._join_name(vals)
+        elif 'full_name' in vals:
+            vals.update(zip(NAME_PARTS, split_name(vals['full_name'])))
+
+    @api.onchange(*NAME_PARTS)
+    def _onchange_name_parts(self):
+        self.full_name = self._join_name({part: self[part] for part in NAME_PARTS})
 
     @api.onchange('course_id')
     def _onchange_course_id(self):
         self.batch_id = False
+
+    # -- website applications -----------------------------------------------------
+
+    @api.model
+    def _application_key(self, first_name, last_name, birth_date, father_phone):
+        """What makes two applications the same child's."""
+        names = [' '.join((name or '').lower().split()) for name in (first_name, last_name)]
+        return '|'.join(names + [fields.Date.to_string(birth_date) or '', phone_digits(father_phone)])
+
+    @api.model
+    def _find_application(self, key, birth_date):
+        """A record of that child, from the website or the office."""
+        return self.sudo().search([('birth_date', '=', birth_date)]).filtered(
+            lambda r: r._application_key(r.first_name, r.last_name, r.birth_date, r.father_phone) == key)[:1]
+
+    # -- parents ----------------------------------------------------------------
+
+    @api.depends('father_phone', 'mother_phone', 'father_name', 'mother_name', 'student_id')
+    def _compute_parent_matches(self):
+        for record in self:
+            for side in PARENT_SIDES:
+                record['%s_match_id' % side] = (
+                    record._existing_parent(side) if record['%s_name' % side] and not record.student_id else False)
+
+    @api.model
+    def _parent_relationship(self, side):
+        return self.env['op.parent.relationship'].sudo().search(
+            [('name', '=ilike', PARENT_SIDES[side][0])], limit=1)
+
+    def _existing_parent(self, side):
+        """The parent already in the system with this side's phone number.
+        One recorded as the other side's relationship is never taken (a
+        couple may share one number)."""
+        Parent = self.env['op.parent'].sudo()
+        digits = phone_digits(self['%s_phone' % side])
+        if len(digits) < 7:
+            return Parent
+        relationship_name, gender = PARENT_SIDES[side]
+        other_names = {name.lower() for key, (name, _gender) in PARENT_SIDES.items() if key != side}
+        found = Parent
+        for parent in Parent.search([('mobile', 'ilike', digits[-4:])]):
+            if phone_digits(parent.mobile) != digits:
+                continue
+            relationship = (parent.relationship_id.name or '').strip().lower()
+            if relationship == relationship_name.lower():
+                return parent
+            if relationship not in other_names and parent.gender == gender and not found:
+                found = parent
+        return found
+
+    @api.model
+    def _email_owner(self, email):
+        """The contact already using this email address."""
+        email = (email or '').strip().lower()
+        if not email:
+            return self.env['res.partner']
+        return self.env['res.partner'].sudo().with_context(active_test=False).search(
+            [('email', 'ilike', email)]).filtered(lambda p: (p.email or '').strip().lower() == email)[:1]
+
+    def _student_email(self):
+        """(email, note) for the new student. Each person needs an email of
+        their own; families often type one for everybody: it stays with
+        the parent."""
+        email = (self.email or '').strip()
+        family = [self.father_email, self.mother_email]
+        family += [self._existing_parent(side).email for side in PARENT_SIDES if self['%s_name' % side]]
+        if email.lower() in [(other or '').strip().lower() for other in family if other]:
+            return False, _("The student's email %s is also a parent's: it was kept on the parent only.", email)
+        owner = self._email_owner(email)
+        if owner:
+            raise ValidationError(_(
+                'The email %(email)s already belongs to %(name)s. Go back and change or clear the email of the '
+                'student.', email=email, name=owner.name))
+        return email or False, None
+
+    def _link_parent(self, side, student):
+        """Link the student to the father / mother of the application: an
+        existing parent with the same phone number, else a new one.
+        Returns what the office should know about it, if anything."""
+        self.ensure_one()
+        name = (self['%s_name' % side] or '').strip()
+        if not name:
+            return None
+        note = None
+        phone, email = self['%s_phone' % side], self['%s_email' % side]
+        occupation = self['%s_occupation' % side]
+        address = {
+            'street': self.street, 'street2': self.street2, 'city': self.city, 'zip': self.zip,
+            'state_id': self.state_id.id, 'country_id': self.country_id.id,
+        }
+        relationship_name, gender = PARENT_SIDES[side]
+        relationship = self._parent_relationship(side) or self.env['op.parent.relationship'].sudo().create(
+            {'name': relationship_name})
+        parent = self._existing_parent(side)
+        if not parent:
+            owner = self._email_owner(email)
+            if owner:
+                note = _('The email %(email)s of %(name)s already belongs to %(owner)s: it was not saved for this '
+                         'parent.', email=email, name=name, owner=owner.name)
+                email = False
+            partner = self.env['res.partner'].sudo().create(dict(
+                address, name=name, phone=phone, email=email, function=occupation, is_parent=True))
+            self.env['op.parent'].sudo().create(dict(
+                address, name=partner.id, mobile=phone, email=email, gender=gender,
+                relationship_id=relationship.id, student_ids=[(6, 0, student.ids)]))
+            return note
+        # Only blanks are filled in: the office's details win. Never the
+        # email from the website form - login codes are sent to it.
+        if student not in parent.student_ids:
+            parent.write({'student_ids': [(4, student.id)]})
+        if hasattr(parent, '_bxi_set_relationship'):
+            parent._bxi_set_relationship(student, relationship)
+        if not (parent.street or parent.city or parent.zip):
+            parent.write(address)
+        if occupation and not parent.name.function:
+            parent.name.function = occupation
+        if email and self.source == 'office' and not parent.email and not self._email_owner(email):
+            parent.email = email
+        return _('Linked to %(name)s, already in the system with this phone number (%(relationship)s).',
+                 name=parent.name.name, relationship=relationship.name)
 
     def _check_required(self, fields_map):
         missing = [label for fname, label in fields_map.items() if not self[fname]]
@@ -126,10 +338,9 @@ class BxiStudentOnboarding(models.Model):
         self.ensure_one()
         if self.state == 'basic_info':
             self._check_required({
-                'full_name': _('Full Name'),
+                'full_name': _('Student Name'),
                 'gender': _('Gender'),
                 'birth_date': _('Date of Birth'),
-                'email': _('Email Address'),
             })
             self.state = 'academic_info'
         elif self.state == 'academic_info':
@@ -150,11 +361,7 @@ class BxiStudentOnboarding(models.Model):
 
     def _get_student_vals(self):
         self.ensure_one()
-        name_parts = (self.full_name or '').split()
-        first_name = name_parts[0] if name_parts else ''
-        last_name = name_parts[-1] if len(name_parts) > 1 else ''
-        middle_name = ' '.join(name_parts[1:-1]) if len(name_parts) > 2 else ''
-
+        first_name, middle_name, last_name = (self[part] or '' for part in NAME_PARTS)
         vals = {
             'first_name': first_name,
             'middle_name': middle_name,
@@ -185,6 +392,7 @@ class BxiStudentOnboarding(models.Model):
             'transfer_certificate_ids': [(6, 0, self.transfer_certificate_ids.ids)],
             'previous_school_certificate_ids':
                 [(6, 0, self.previous_school_certificate_ids.ids)],
+            'bxi_marksheet_ids': [(6, 0, self.previous_marksheet_ids.ids)],
         }
         if self.parent_id:
             vals['parent_ids'] = [(6, 0, [self.parent_id.id])]
@@ -194,8 +402,17 @@ class BxiStudentOnboarding(models.Model):
         self.ensure_one()
         if self.student_id:
             raise ValidationError(_('This onboarding is already completed.'))
-        self.student_id = self.env['op.student'].create(self._get_student_vals())
+        email, note = self._student_email()
+        student = self.env['op.student'].create(dict(self._get_student_vals(), email=email))
+        notes = [note]
+        if self.aadhaar_card_ids:
+            # The office alone may read it; a teacher may complete the onboarding.
+            student.sudo().bxi_aadhaar_card_ids = [(6, 0, self.aadhaar_card_ids.ids)]
+        notes += [self._link_parent(side, student) for side in PARENT_SIDES]
+        self.student_id = student
         self.state = 'done'
+        for text in filter(None, notes):
+            self.message_post(body=text)
 
     def action_view_student(self):
         self.ensure_one()

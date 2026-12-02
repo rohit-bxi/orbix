@@ -8,6 +8,11 @@
             <field name="admission_date" position="after">
                 <field name="enrollment_status"/>
             </field>
+            <field name="previous_school_certificate_ids" position="after">
+                <field name="bxi_marksheet_ids" widget="many2many_binary"/>
+                <field name="bxi_aadhaar_card_ids" widget="many2many_binary"
+                       groups="openeducat_core.group_op_back_office_admin"/>
+            </field>
         </field>
     </record>
 </odoo>

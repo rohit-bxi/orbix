@@ -15,3 +15,10 @@ class OpStudent(models.Model):
         ('alumni', 'Alumni'),
         ('dropped', 'Dropped'),
     ], string='Enrollment Status', default='new_admission', tracking=True)
+    bxi_marksheet_ids = fields.Many2many(
+        'ir.attachment', 'op_student_bxi_marksheet_rel', 'student_id', 'attachment_id',
+        string='Previous School Marksheet')
+    # An identity document: the office only.
+    bxi_aadhaar_card_ids = fields.Many2many(
+        'ir.attachment', 'op_student_bxi_aadhaar_card_rel', 'student_id', 'attachment_id',
+        string='Aadhaar Card', groups='openeducat_core.group_op_back_office_admin')

@@ -7661,6 +7661,206 @@
       "name": "Student Onboarding (bxi_api_support)",
       "item": [
         {
+          "name": "Admission Form Options (public)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/onboarding/form-options",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "onboarding",
+                "form-options"
+              ],
+              "query": [
+                {
+                  "key": "country_id",
+                  "value": "{{country_id}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "No login. The dropdowns of the website admission form: classes (with previous_documents_required), genders, blood_groups, countries, states of ?country_id (the school's country without it), documents and file limits."
+          },
+          "response": []
+        },
+        {
+          "name": "Submit Admission Form (public)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "first_name",
+                  "value": "Aarav",
+                  "type": "text"
+                },
+                {
+                  "key": "middle_name",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "last_name",
+                  "value": "Sharma",
+                  "type": "text"
+                },
+                {
+                  "key": "gender",
+                  "value": "m",
+                  "type": "text"
+                },
+                {
+                  "key": "birth_date",
+                  "value": "05/06/2015",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "aarav@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "9800011111",
+                  "type": "text"
+                },
+                {
+                  "key": "blood_group",
+                  "value": "O+",
+                  "type": "text"
+                },
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "street",
+                  "value": "1 MG Road",
+                  "type": "text"
+                },
+                {
+                  "key": "street2",
+                  "value": "Near Park",
+                  "type": "text"
+                },
+                {
+                  "key": "city",
+                  "value": "Delhi",
+                  "type": "text"
+                },
+                {
+                  "key": "zip",
+                  "value": "110001",
+                  "type": "text"
+                },
+                {
+                  "key": "state_id",
+                  "value": "{{state_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "country_id",
+                  "value": "{{country_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "father_name",
+                  "value": "Raj Sharma",
+                  "type": "text"
+                },
+                {
+                  "key": "father_occupation",
+                  "value": "Engineer",
+                  "type": "text"
+                },
+                {
+                  "key": "father_phone",
+                  "value": "9800022222",
+                  "type": "text"
+                },
+                {
+                  "key": "father_email",
+                  "value": "raj@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "mother_name",
+                  "value": "Rani Sharma",
+                  "type": "text"
+                },
+                {
+                  "key": "mother_occupation",
+                  "value": "Doctor",
+                  "type": "text"
+                },
+                {
+                  "key": "mother_phone",
+                  "value": "9800033333",
+                  "type": "text"
+                },
+                {
+                  "key": "mother_email",
+                  "value": "rani@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "aadhaar_card",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "birth_certificate",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "marksheet",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "transfer_certificate",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/onboarding/apply",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "onboarding",
+                "apply"
+              ]
+            },
+            "description": "No login. Send as form-data; files PDF/JPG/PNG (photo JPG/PNG), 5 MB each, up to 3 per document (repeat the key). JSON also works: the same fields, \"image\" (base64) and \"documents\": {\"aadhaar_card\": [{\"filename\",\"data\" (base64)}], ...}. birth_date DD/MM/YYYY or YYYY-MM-DD. Optional: middle_name, email, phone, blood_group, street2, image; marksheet and transfer_certificate for a class with previous_documents_required = false; state_id for a country without states. Returns 201 {admission_number, state}. Errors: 400 missing_<field> / invalid_<field> / state_not_in_country / invalid_file_type / too_many_files, 413 file_too_large, 409 already_applied, 429 after 5 calls a minute."
+          },
+          "response": []
+        },
+        {
           "name": "List Onboarding Records",
           "request": {
             "method": "GET",
@@ -7674,9 +7874,31 @@
                 "api",
                 "v1",
                 "onboarding"
+              ],
+              "query": [
+                {
+                  "key": "source",
+                  "value": "website",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "basic_info",
+                  "disabled": true
+                },
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "Sharma",
+                  "disabled": true
+                }
               ]
             },
-            "description": "Back-office admin sees all; faculty sees only records they created."
+            "description": "Back-office admin sees all; a teacher sees only records they created. Filters: source (website / office), state (basic_info / academic_info / documents / done), class_id, q (student, application number, parent name or phone), limit, offset."
           },
           "response": []
         },
@@ -7702,7 +7924,8 @@
                   "value": "{{onboarding_id}}"
                 }
               ]
-            }
+            },
+            "description": "All details: address, father, mother (existing_parent = already in the system with that phone, will be linked; office only), documents with a download url each, photo_url and missing_documents."
           },
           "response": []
         },
@@ -7718,7 +7941,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"first_name\": \"Aarav\",\n  \"last_name\": \"Sharma\",\n  \"gender\": \"m\",\n  \"birth_date\": \"2015-06-05\",\n  \"class_id\": 1,\n  \"father_name\": \"Raj Sharma\",\n  \"father_occupation\": \"Engineer\",\n  \"father_phone\": \"9800022222\",\n  \"father_email\": \"raj@example.com\",\n  \"mother_name\": \"Rani Sharma\",\n  \"mother_phone\": \"9800033333\",\n  \"documents\": {\n    \"aadhaar_card\": [\n      {\n        \"filename\": \"aadhaar.pdf\",\n        \"data\": \"<base64>\"\n      }\n    ]\n  }\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/onboarding",
@@ -7731,7 +7954,7 @@
                 "onboarding"
               ]
             },
-            "description": "Back-office admin or faculty. Starts at the basic_info step."
+            "description": "Back-office admin or teacher. Any field of the admission form, none required yet; JSON or form-data. Starts at the basic_info step."
           },
           "response": []
         },
@@ -7768,7 +7991,7 @@
                 }
               ]
             },
-            "description": "Pass whichever step's fields you're filling in."
+            "description": "Pass whichever step's fields you're filling in; a blank value clears. Also class_id / section_id, admission_date, roll_number, enrollment_status, parent_id (guardian). JSON \"documents\": {\"aadhaar_card\": [ids to keep and new {filename, data}]} makes that document exactly the list; form-data files are added. Documents: aadhaar_card, birth_certificate, marksheet, transfer_certificate, previous_school_certificate, medical_record. 409 already_completed for documents after completion."
           },
           "response": []
         },
@@ -7878,7 +8101,68 @@
                 }
               ]
             },
-            "description": "Only from the documents step. Creates the actual op.student record."
+            "description": "Only from the documents step. Creates the student, and the father and mother (or links the parents already in the system with the same phone number)."
+          },
+          "response": []
+        },
+        {
+          "name": "Download Onboarding Document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/onboarding/:onboarding_id/documents/:file_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "onboarding",
+                ":onboarding_id",
+                "documents",
+                ":file_id"
+              ],
+              "variable": [
+                {
+                  "key": "onboarding_id",
+                  "value": "{{onboarding_id}}"
+                },
+                {
+                  "key": "file_id",
+                  "value": "{{onboarding_file_id}}"
+                }
+              ]
+            },
+            "description": "One uploaded file (url in the details). Staff only."
+          },
+          "response": []
+        },
+        {
+          "name": "Onboarding Photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/onboarding/:onboarding_id/photo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "onboarding",
+                ":onboarding_id",
+                "photo"
+              ],
+              "variable": [
+                {
+                  "key": "onboarding_id",
+                  "value": "{{onboarding_id}}"
+                }
+              ]
+            },
+            "description": "The photo (photo_url in the details). Staff only; 404 when there is none."
           },
           "response": []
         }
@@ -21340,6 +21624,18 @@
     {
       "key": "book_file_token",
       "value": ""
+    },
+    {
+      "key": "state_id",
+      "value": "1"
+    },
+    {
+      "key": "country_id",
+      "value": "1"
+    },
+    {
+      "key": "onboarding_file_id",
+      "value": "1"
     }
   ]
 }
