@@ -356,6 +356,58 @@ class TestBxiParentDataApi(HttpCase):
         reasons = [d['remark'] for d in data['days'] if d['remark']]
         self.assertEqual(reasons, ['Medical leave'])
 
+    def test_attendance_of_one_subject(self):
+        science = self.env['op.subject'].create({'name': 'Dash Science', 'code': 'SCIDASH'})
+        unused = self.env['op.subject'].create({'name': 'Dash Art', 'code': 'ARTDASH'})
+        now = fields.Datetime.now()
+        # The last one is in the 30 days before.
+        for days_ago, subject, status in ((3, self.subject, 'present'), (4, science, 'absent'),
+                                          (5, science, 'present'), (40, science, 'present')):
+            start = now - timedelta(days=days_ago, hours=1)
+            session = self.env['op.session'].create({
+                'start_datetime': start, 'end_datetime': start + timedelta(minutes=50),
+                'course_id': self.course.id, 'batch_id': self.batch.id, 'subject_id': subject.id,
+                'faculty_id': self.faculty.id, 'student_ids': [(6, 0, self.student.ids)], 'state': 'done'})
+            self.env['hr.attendance'].create({
+                'employee_id': self.student.employee_id.id, 'session_id': session.id, 'status': status,
+                'check_in': start, 'check_out': start})
+
+        def get(query=''):
+            return self.url_open(f'/api/v1/parent/attendance?student_id={self.student.id}{query}',
+                                 headers=self._headers('dash_parent', 'ParentPass1!'))
+
+        data = get(f'&subject_id={science.id}').json()['data']
+        self.assertEqual(data['subject'], {'id': science.id, 'name': 'Dash Science'})
+        self.assertEqual([s['subject'] for s in data['subjects']], ['Dash Science'])
+        self.assertEqual((data['summary']['total'], data['summary']['present'], data['summary']['absent'],
+                          data['summary']['attendance_percentage']), (2, 1, 1, 50.0))
+        self.assertEqual({r['subject_id'] for r in data['records']}, {science.id})
+        self.assertEqual((len(data['records']), len(data['days'])), (2, 2))
+        self.assertEqual(data['previous_period'], {'attendance_percentage': 100.0, 'change': -50.0})
+        # A subject without marks: nothing, not everything.
+        data = get(f'&subject_id={unused.id}').json()['data']
+        self.assertEqual((data['summary']['total'], data['subjects'], data['records']), (0, [], []))
+        # Without the filter: all subjects, as before.
+        data = get().json()['data']
+        self.assertIsNone(data['subject'])
+        self.assertGreater(data['summary']['total'], 2)
+        for value, status, code in (('abc', 400, 'invalid_subject_id'), ('99999999', 404, 'subject_not_found')):
+            resp = get('&subject_id=' + value)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (status, code), resp.text)
+
+    def test_wrong_dates_are_refused(self):
+        headers = self._headers('dash_parent', 'ParentPass1!')
+        for path in ('attendance', 'timetable', 'timetable/export'):
+            url = f'/api/v1/parent/{path}?student_id={self.student.id}'
+            for key in ('date_from', 'date_to'):
+                for value in ('abc', '2026-02-31', '31/12/2026', '0001-01-01', '9999-12-31'):
+                    resp = self.url_open(f'{url}&{key}={value}', headers=headers)
+                    self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'invalid_date'),
+                                     (path, key, value, resp.text))
+                    self.assertIn(key, resp.json()['error']['message'])
+            good = self.url_open(f'{url}&date_from=2026-08-01&date_to=2026-08-31', headers=headers)
+            self.assertEqual(good.status_code, 200, good.text)
+
     def test_timetable_marks_holidays_and_exports_ics(self):
         holiday = self.env['resource.calendar.leaves'].create({
             'name': 'Dash Holiday', 'date_from': self.session_soon.start_datetime - timedelta(minutes=30),
