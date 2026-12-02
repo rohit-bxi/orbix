@@ -4734,6 +4734,45 @@
           "response": []
         },
         {
+          "name": "Upload Smart Book PDFs",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/smart-books/:book_id/files",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "smart-books",
+                ":book_id",
+                "files"
+              ],
+              "variable": [
+                {
+                  "key": "book_id",
+                  "value": "{{smart_book_id}}"
+                }
+              ]
+            },
+            "description": "Academic coordinators and managers: add one or more PDFs (form-data \"files\", 50 MB each) or JSON {\"attachments\":[{\"name\",\"data\" base64}]}. Earlier files are kept. 400 missing_files / invalid_file_type / empty_file, 413 file_too_large, 409 smart_book_locked."
+          },
+          "response": []
+        },
+        {
           "name": "Toggle Smart Book Lock",
           "request": {
             "method": "POST",
@@ -20554,10 +20593,113 @@
                       "key": "subject_id",
                       "value": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "has_pdf",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "Requires auth. student_id is optional for a student login or a parent with one child (defaults to their own student); teachers of the student's section and office staff must send it. 403 for someone else's child. smart_books: Smart Books of the student's class from an approved curriculum, with reading progress; library: library books currently issued (due date, overdue days, fine); summary counts. subject_id filters smart_books. elearning_books: eLearning courses the student joined (chapter_index of chapter_count, completion, hours_left)."
+                "description": "Requires auth. student_id is optional for a student login or a parent with one child (defaults to their own student); teachers of the student's section and office staff must send it. 403 for someone else's child. smart_books: Smart Books of the student's class from an approved curriculum, with reading progress; library: library books currently issued (due date, overdue days, fine); summary counts. subject_id filters smart_books. elearning_books: eLearning courses the student joined (chapter_index of chapter_count, completion, hours_left). Class books without a curriculum are listed too. Each book has classes, description, language, pages, pdf_count and details_url (the PDF links). Filters: subject_id, q (title), has_pdf=1; limit / offset page smart_books (all when left out); meta.total."
+              },
+              "response": []
+            },
+            {
+              "name": "Student Book Details (PDF links)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/books/:book_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "books",
+                    ":book_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "book_id",
+                      "value": "{{smart_book_id}}"
+                    }
+                  ]
+                },
+                "description": "One of the student's class books with its files. Each file has view_url (opens in a PDF viewer) and download_url; both work without a login header until expires_at (1 hour) - ask again for fresh links. files is empty when the book has no PDF. 404 not_found for a book of another class. Student, parent, the section's teachers and office staff (student_id)."
+              },
+              "response": []
+            },
+            {
+              "name": "Open Book File (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/books/:book_id/files/:file_id?token={{book_file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "books",
+                    ":book_id",
+                    "files",
+                    ":file_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{book_file_token}}"
+                    },
+                    {
+                      "key": "download",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "book_id",
+                      "value": "{{smart_book_id}}"
+                    },
+                    {
+                      "key": "file_id",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "What view_url / download_url open - the app follows the link, it does not build it. Returns the file (supports Range). 403 link_expired after an hour, 403 invalid_link when changed, 404 not_found once access is gone."
               },
               "response": []
             },
@@ -21194,6 +21336,10 @@
     {
       "key": "slide_id",
       "value": "1"
+    },
+    {
+      "key": "book_file_token",
+      "value": ""
     }
   ]
 }
