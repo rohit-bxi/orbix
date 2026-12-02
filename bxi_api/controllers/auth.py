@@ -52,8 +52,9 @@ def api_file_response(content, filename, mimetype='application/pdf'):
     ])
 
 
-def parse_request():
-    """Return (payload, files, error) for a POST that may carry files.
+def parse_request(max_bytes=MAX_UPLOAD_BYTES):
+    """Return (payload, files, error) for a POST that may carry files, each
+    at most `max_bytes`.
 
     Accepts either multipart/form-data (form fields become the payload,
     every uploaded part becomes a file) or a JSON body whose optional
@@ -65,7 +66,8 @@ def parse_request():
     files = []
     if httprequest.mimetype == 'multipart/form-data':
         payload = httprequest.form.to_dict()
-        for storage in httprequest.files.values():
+        # multi: several files may share one field name ("files").
+        for _field, storage in httprequest.files.items(multi=True):
             content = storage.read()
             files.append({
                 'name': storage.filename or 'upload',
@@ -87,9 +89,9 @@ def parse_request():
                 'mimetype': entry.get('mimetype') or 'application/octet-stream',
             })
     for file in files:
-        if len(file['content']) > MAX_UPLOAD_BYTES:
+        if len(file['content']) > max_bytes:
             return payload, [], api_error(
-                'Each file must be %s MB or smaller.' % (MAX_UPLOAD_BYTES // (1024 * 1024)),
+                'Each file must be %s MB or smaller.' % (max_bytes // (1024 * 1024)),
                 status=413, code='file_too_large')
     return payload, files, None
 

@@ -2,7 +2,7 @@
 
 {
     'name': 'Student Onboarding',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Education',
     'summary': 'Guided 3-step backend wizard for onboarding new students',
     'description': """
@@ -10,8 +10,9 @@
         ===================
         - Guided 3-step intake: Basic Information, Academic Details, Upload Documents
         - Face capture reuses the existing webcam "CLICK IMAGE" widget
-        - On completion, creates the Student record, links/creates the
-          Parent/Guardian, and carries over the uploaded documents
+        - Website admission form: applications arrive here marked "Website"
+        - On completion, creates the Student record, links/creates the father,
+          mother and guardian, and carries over the uploaded documents
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -29,6 +30,7 @@
         'data/ir_sequence_data.xml',
         'views/student_onboarding_views.xml',
         'views/student_view.xml',
+        'views/course_view.xml',
         'views/student_dashboard_actions.xml',
         'menu/student_onboarding_menu.xml',
     ],

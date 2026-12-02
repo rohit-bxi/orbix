@@ -12,9 +12,10 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
 
-from .common import date_str, get_app_student, ref, running_enrollment
+from .common import date_str, get_app_student, is_true, parse_pagination, ref, running_enrollment
 from .exam import _student_sessions_domain
 from .library import ACTIVE_LOAN_STATES, _loan_dict
+from .student_books import book_row, pdf_count, student_books_domain
 
 DAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday')
 # Offline exam papers whose marks are final and may be shown to the family.
@@ -140,43 +141,37 @@ class BxiApiSupportStudentRecordsController(http.Controller):
 
     @http.route('/api/v1/student/books', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def books(self, student_id=None, subject_id=None, **kwargs):
-        """The student's books: `smart_books` - the Smart Books of their
-        class from an approved curriculum, with their reading progress -
-        and `library` - the library books they have out now, due dates and
-        fines - plus `elearning_books`, the eLearning courses they joined
-        ("Chapter 5 of 12", hours left). `subject_id` filters smart_books."""
+    def books(self, student_id=None, subject_id=None, q=None, has_pdf=None, **kwargs):
+        """The student's books: `smart_books` - the books of their class (an
+        approved curriculum's Smart Books, and class books of no
+        curriculum), with their reading progress, number of PDFs and
+        `details_url` (the PDF links) - and `library` - the library books
+        they have out now, due dates and fines - plus `elearning_books`,
+        the eLearning courses they joined ("Chapter 5 of 12", hours left).
+        Filters on smart_books: `subject_id`, `q` (title), `has_pdf=1`;
+        `limit` / `offset` page it (all of them when left out)."""
         env = request.env
         student, error = get_app_student(env, student_id)
         if error:
             return error
-        enrollment = running_enrollment(student)
-        domain = [('curriculum_id', '!=', False), ('curriculum_id.approval_status', '=', 'approved'),
-                  ('course_ids', 'in', enrollment.course_id.ids or [0])]
+        limit, offset, error = parse_pagination(kwargs)
+        if error:
+            return error
+        domain = student_books_domain(student)
         if subject_id:
             subject_id, error = parse_int(subject_id, 'subject_id')
             if error:
                 return error
             domain.append(('subject_ids', 'in', [subject_id]))
+        if q and q.strip():
+            domain.append(('name', 'ilike', q.strip()))
         books = env['op.media'].sudo().search(domain, order='name, id')
+        if is_true(has_pdf):
+            books = books.filtered(pdf_count)
         progress = {p.media_id: p for p in env['bxi.reading.progress'].sudo().search([
             ('student_id', '=', student.id), ('media_id', 'in', books.ids)])}
-
-        def book_dict(book):
-            read = progress.get(book)
-            return {
-                'id': book.id,
-                'title': book.name,
-                'subjects': [ref(s) for s in book.subject_ids],
-                'curriculum': ref(book.curriculum_id),
-                'authors': [a.name for a in book.author_ids],
-                'has_file': bool(book.attachment_ids),
-                'progress': {
-                    'percent': round(read.percent, 1), 'current_page': read.current_page or None,
-                    'total_pages': read.total_pages or None, 'chapter': read.chapter or None,
-                    'last_read': date_str(read.last_read), 'completed': read.completed,
-                } if read else None,
-            }
+        # Older app versions send no limit and expect every book.
+        page = books[offset:offset + limit] if kwargs.get('limit') is not None else books[offset:]
 
         loans = env['op.media.movement'].sudo().search([
             ('student_id', '=', student.id), ('state', 'in', ACTIVE_LOAN_STATES)],
@@ -196,10 +191,11 @@ class BxiApiSupportStudentRecordsController(http.Controller):
                 'library_books_returned': returned,
                 'elearning_books': len(courses),
             },
-            'smart_books': [book_dict(book) for book in books],
+            'smart_books': [book_row(book, progress.get(book)) for book in page],
             'elearning_books': courses,
             'library': loan_rows,
-        })
+        }, meta={'total': len(books), 'limit': limit if kwargs.get('limit') is not None else None,
+                 'offset': offset})
 
     # -- Exams and tests --------------------------------------------------------
 

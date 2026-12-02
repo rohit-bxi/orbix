@@ -18,6 +18,9 @@ class OpMediaCurriculum(models.Model):
     author_ids = fields.Many2many(required=False)
     publisher_ids = fields.Many2many(required=False)
     genre_id = fields.Many2one(required=False)
+    # Portal logins may read the catalogue, so /web/content would hand any of
+    # them any book's PDF. Families get their own class's files from the API.
+    attachment_pdf = fields.Binary(groups='base.group_user')
     bxi_locked = fields.Boolean(
         string='Locked', copy=False, tracking=True,
         help='A locked Smart Book cannot be edited or deleted until it is unlocked.')

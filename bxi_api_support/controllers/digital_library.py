@@ -16,6 +16,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, a
 
 from .common import date_str, get_app_student, json_body, ref, running_enrollment
 from .library import _media_dict
+from .student_books import can_read_book
 
 TRENDING_DAYS = 7
 TOP = 6
@@ -182,9 +183,11 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
                 csrf=False)
     @require_auth
     def book_file(self, media_id, **kwargs):
-        """The digital book itself (its first file, a PDF when there is one)."""
+        """The digital book itself (its first file, a PDF when there is one).
+        A Smart Book opens only for its classes' students, their parents
+        and teachers, and staff."""
         media = request.env['op.media'].sudo().browse(media_id).exists()
-        if not media:
+        if not media or not can_read_book(request.env, media):
             return api_error('Book not found.', status=404, code='not_found')
         files = media.attachment_ids
         attachment = files.filtered(lambda a: a.mimetype == 'application/pdf')[:1] or files[:1]

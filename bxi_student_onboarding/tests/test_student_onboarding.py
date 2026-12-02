@@ -3,7 +3,8 @@
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 from psycopg2 import IntegrityError
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import Form
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import mute_logger
 
@@ -144,3 +145,169 @@ class TestStudentOnboarding(TransactionCase):
         with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError):
             self.env['bxi.student.onboarding'].create(
                 self._basic_info_vals(admission_number=first.admission_number))
+
+    # -- names ------------------------------------------------------------------
+
+    def _names(self, record):
+        return record.first_name, record.middle_name or '', record.last_name or '', record.full_name
+
+    def test_full_name_fills_the_parts(self):
+        record = self.env['bxi.student.onboarding'].create({'full_name': 'Jane Middle Van Doe'})
+        self.assertEqual(self._names(record), ('Jane', 'Middle Van', 'Doe', 'Jane Middle Van Doe'))
+        record.full_name = 'Solo'
+        self.assertEqual(self._names(record), ('Solo', '', '', 'Solo'))
+
+    def test_parts_fill_the_full_name(self):
+        record = self.env['bxi.student.onboarding'].create({'first_name': 'Mary Ann', 'last_name': 'Doe'})
+        self.assertEqual(self._names(record), ('Mary Ann', '', 'Doe', 'Mary Ann Doe'))
+        # The same full name sent back does not cut the first name in two.
+        record.full_name = 'Mary Ann Doe'
+        self.assertEqual(self._names(record), ('Mary Ann', '', 'Doe', 'Mary Ann Doe'))
+        record.middle_name = 'Rose'
+        self.assertEqual(record.full_name, 'Mary Ann Rose Doe')
+        other = self.env['bxi.student.onboarding'].create({'full_name': 'Tom Hill'})
+        (record + other).write({'last_name': 'Roe'})
+        self.assertEqual((record.full_name, other.full_name), ('Mary Ann Rose Roe', 'Tom Roe'))
+
+    def test_next_works_without_email(self):
+        record = self.env['bxi.student.onboarding'].create(self._basic_info_vals(email=False))
+        record.action_next()
+        self.assertEqual(record.state, 'academic_info')
+
+    # -- parents ----------------------------------------------------------------
+
+    def _family_vals(self, **overrides):
+        vals = {
+            'father_name': 'Ravi Doe', 'father_occupation': 'Engineer',
+            'father_phone': '+91 98111 22233', 'father_email': 'ravi.doe@example.com',
+            'mother_name': 'Sita Doe', 'mother_occupation': 'Doctor',
+            'mother_phone': '9811144455', 'mother_email': 'sita.doe@example.com',
+            'street': '12 Park Road', 'city': 'Delhi', 'zip': '110001',
+        }
+        vals.update(overrides)
+        # Siblings cannot share a roll number.
+        vals.setdefault('roll_number', False)
+        return self._basic_info_vals(**dict(self._academic_vals(), **vals))
+
+    def _complete(self, **overrides):
+        # Each student has an email of their own (or none).
+        overrides.setdefault('email', False)
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(**overrides))
+        record.action_complete_onboarding()
+        return record
+
+    def _by_relationship(self, student):
+        return {parent.relationship_id.name: parent for parent in student.parent_ids}
+
+    def test_complete_creates_father_and_mother(self):
+        record = self._complete()
+        parents = self._by_relationship(record.student_id)
+        self.assertEqual(set(parents), {'Father', 'Mother'})
+        father, mother = parents['Father'], parents['Mother']
+        self.assertEqual((father.name.name, father.name.function, father.mobile, father.email, father.gender),
+                         ('Ravi Doe', 'Engineer', '+91 98111 22233', 'ravi.doe@example.com', 'm'))
+        self.assertEqual((mother.name.name, mother.name.function, mother.gender, mother.city),
+                         ('Sita Doe', 'Doctor', 'f', 'Delhi'))
+        self.assertTrue(father.name.is_parent)
+        self.assertFalse(father.user_id, 'No login is created.')
+
+    def test_sibling_is_linked_to_the_same_parents(self):
+        first = self._complete()
+        # The same numbers, written differently.
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(
+            full_name='Tim Doe', email=False, father_phone='098111-22233', mother_phone='+919811144455'))
+        self.assertEqual(record.father_match_id, first.student_id.parent_ids.filtered(lambda p: p.gender == 'm'))
+        record.action_complete_onboarding()
+        self.assertEqual(record.student_id.parent_ids, first.student_id.parent_ids)
+        self.assertFalse(record.father_match_id, 'Nothing left to link.')
+        for parent in first.student_id.parent_ids:
+            self.assertEqual(parent.student_ids, first.student_id + record.student_id)
+
+    def test_couple_sharing_one_number_stays_two_parents(self):
+        first = self._complete(mother_phone='+91 98111 22233')
+        self.assertEqual(len(first.student_id.parent_ids), 2)
+        second = self._complete(full_name='Tim Doe', mother_phone='+91 98111 22233')
+        self.assertEqual(second.student_id.parent_ids, first.student_id.parent_ids)
+        self.assertEqual(set(self._by_relationship(second.student_id)), {'Father', 'Mother'})
+
+    def test_only_blanks_of_an_existing_parent_are_filled(self):
+        first = self._complete(father_occupation=False)
+        father = self._by_relationship(first.student_id)['Father']
+        father.email = False
+        self._complete(full_name='Tim Doe', father_name='Someone Else', father_occupation='Pilot',
+                       father_email='new@example.com', street='Other', source='website')
+        self.assertEqual((father.name.name, father.name.function, father.street), ('Ravi Doe', 'Pilot', '12 Park Road'))
+        self.assertFalse(father.email, 'Login codes go to the email: never taken from the website form.')
+        self._complete(full_name='Kim Doe', father_email='office@example.com')
+        self.assertEqual(father.email, 'office@example.com', 'Typed by the office.')
+
+    def test_guardian_is_kept_with_father_and_mother(self):
+        record = self._complete(parent_id=self.parent.id)
+        self.assertEqual(len(record.student_id.parent_ids), 3)
+        self.assertIn(self.parent, record.student_id.parent_ids)
+
+    def test_one_email_for_the_whole_family(self):
+        record = self._complete(email='Family@example.com', father_email='family@example.com',
+                                mother_email='family@example.com')
+        parents = self._by_relationship(record.student_id)
+        self.assertEqual((record.student_id.email, parents['Father'].email, parents['Mother'].email),
+                         (False, 'family@example.com', False))
+        notes = ' '.join(record.message_ids.mapped('body'))
+        self.assertIn('kept on the parent only', notes)
+        self.assertIn('already belongs to Ravi Doe', notes)
+        # A brother or sister with the same address again.
+        sibling = self._complete(full_name='Tim Doe', email='family@example.com', father_email=False,
+                                 mother_email=False)
+        self.assertFalse(sibling.student_id.email)
+        self.assertEqual(sibling.student_id.parent_ids, record.student_id.parent_ids)
+
+    def test_email_of_somebody_else_is_refused(self):
+        self.env['res.partner'].create({'name': 'Mr Other', 'email': 'Taken@example.com'})
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(email='taken@example.com'))
+        with self.assertRaisesRegex(ValidationError, 'Mr Other'):
+            record.action_complete_onboarding()
+        self.assertFalse(record.student_id)
+
+    def test_no_parent_without_a_name(self):
+        record = self._complete(mother_name=False)
+        self.assertEqual(set(self._by_relationship(record.student_id)), {'Father'})
+
+    # -- documents and access ------------------------------------------------------
+
+    def _file(self, name, user=None):
+        return self.env['ir.attachment'].with_user(user or self.env.user).create({'name': name, 'raw': b'x'})
+
+    def test_new_documents_reach_the_student(self):
+        aadhaar, marks = self._file('aadhaar.pdf'), self._file('marks.pdf')
+        record = self._complete(aadhaar_card_ids=[(6, 0, aadhaar.ids)], previous_marksheet_ids=[(6, 0, marks.ids)])
+        self.assertEqual(record.student_id.bxi_aadhaar_card_ids, aadhaar)
+        self.assertEqual(record.student_id.bxi_marksheet_ids, marks)
+
+    def _user(self, login, group):
+        return self.env['res.users'].create({
+            'name': login, 'login': login,
+            'group_ids': [(6, 0, [self.env.ref('base.group_user').id, self.env.ref(group).id])]})
+
+    def test_teacher_completes_but_cannot_read_the_aadhaar(self):
+        teacher = self._user('ob_teacher', 'openeducat_core.group_op_faculty')
+        record = self.env['bxi.student.onboarding'].with_user(teacher).create(self._family_vals())
+        record.aadhaar_card_ids = [(6, 0, self._file('aadhaar.pdf', teacher).ids)]
+        record.sudo().action_complete_onboarding()
+        with self.assertRaises(AccessError):
+            record.student_id.with_user(teacher).read(['bxi_aadhaar_card_ids'])
+
+    def test_office_sees_website_applications_and_teachers_do_not(self):
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(source='website'))
+        Onboarding = self.env['bxi.student.onboarding']
+        admin = self._user('ob_admin', 'openeducat_core.group_op_back_office_admin')
+        teacher = self._user('ob_teacher', 'openeducat_core.group_op_faculty')
+        self.assertIn(record, Onboarding.with_user(admin).search([]))
+        self.assertNotIn(record, Onboarding.with_user(teacher).search([]))
+
+    def test_forms_open(self):
+        for model in ('bxi.student.onboarding', 'op.course', 'op.student'):
+            self.assertTrue(self.env[model].get_view(view_type='form')['arch'])
+        form = Form(self.env['bxi.student.onboarding'])
+        form.first_name = 'Asha'
+        form.last_name = 'Rao'
+        self.assertEqual(form.save().full_name, 'Asha Rao')

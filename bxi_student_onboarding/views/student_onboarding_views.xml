@@ -10,7 +10,10 @@
                 <field name="full_name"/>
                 <field name="course_id"/>
                 <field name="batch_id"/>
+                <field name="father_name" optional="hide"/>
+                <field name="father_phone" optional="hide"/>
                 <field name="enrollment_status"/>
+                <field name="source" widget="badge" decoration-info="source == 'website'"/>
                 <field name="state"/>
                 <field name="create_date"/>
             </list>
@@ -37,6 +40,12 @@
                 <sheet>
                     <widget name="web_ribbon" title="Completed"
                             invisible="not student_id"/>
+                    <field name="source" invisible="1"/>
+                    <div class="alert alert-info" role="status"
+                         invisible="source != 'website' or state == 'done'">
+                        Sent from the website admission form. Check the details and
+                        documents, then continue.
+                    </div>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_student" type="object"
                                 class="oe_stat_button" icon="fa-user"
@@ -62,7 +71,10 @@
                             <div class="col">
                                 <group>
                                     <group>
-                                        <field name="full_name" placeholder="Enter student's full name"/>
+                                        <field name="full_name" invisible="1"/>
+                                        <field name="first_name" required="state == 'basic_info'"/>
+                                        <field name="middle_name"/>
+                                        <field name="last_name"/>
                                         <field name="gender"/>
                                         <field name="birth_date"/>
                                     </group>
@@ -83,6 +95,24 @@
                                     <field name="country_id" placeholder="Country"
                                            options="{'no_open': True}"/>
                                 </group>
+                                <group>
+                                    <group string="Father">
+                                        <field name="father_name" string="Name"/>
+                                        <field name="father_occupation" string="Occupation"/>
+                                        <field name="father_phone" string="Phone" widget="phone"/>
+                                        <field name="father_email" string="Email" widget="email"/>
+                                        <field name="father_match_id" string="Existing parent"
+                                               invisible="not father_match_id"/>
+                                    </group>
+                                    <group string="Mother">
+                                        <field name="mother_name" string="Name"/>
+                                        <field name="mother_occupation" string="Occupation"/>
+                                        <field name="mother_phone" string="Phone" widget="phone"/>
+                                        <field name="mother_email" string="Email" widget="email"/>
+                                        <field name="mother_match_id" string="Existing parent"
+                                               invisible="not mother_match_id"/>
+                                    </group>
+                                </group>
                             </div>
                         </div>
                     </div>
@@ -102,7 +132,7 @@
                                 <field name="enrollment_status"/>
                             </group>
                         </group>
-                        <group string="Parent/Guardian Information">
+                        <group string="Guardian (other than father and mother)">
                             <field name="parent_id"
                                    placeholder="Search an existing parent, or use &quot;Create and edit...&quot; to add one"/>
                         </group>
@@ -112,9 +142,11 @@
                     <div invisible="state not in ('documents', 'done')">
                         <h2>Upload Documents</h2>
                         <group>
+                            <field name="aadhaar_card_ids" widget="many2many_binary"/>
                             <field name="medical_record_ids" widget="many2many_binary"/>
                             <field name="birth_certificate_ids" widget="many2many_binary"/>
                             <field name="transfer_certificate_ids" widget="many2many_binary"/>
+                            <field name="previous_marksheet_ids" widget="many2many_binary"/>
                             <field name="previous_school_certificate_ids" widget="many2many_binary"/>
                         </group>
                     </div>
@@ -133,7 +165,12 @@
                 <field name="admission_number"/>
                 <field name="course_id"/>
                 <field name="batch_id"/>
+                <field name="father_phone" string="Parent Phone"
+                       filter_domain="['|', ('father_phone', 'ilike', self), ('mother_phone', 'ilike', self)]"/>
+                <filter name="source_website" string="Website" domain="[('source', '=', 'website')]"/>
+                <filter name="open" string="Not Completed" domain="[('state', '!=', 'done')]"/>
                 <group>
+                    <filter name="group_source" string="Source" domain="[]" context="{'group_by': 'source'}"/>
                     <filter name="group_state" string="Step" domain="[]" context="{'group_by': 'state'}"/>
                     <filter name="group_course" string="Class" domain="[]" context="{'group_by': 'course_id'}"/>
                     <filter name="group_enrollment_status" string="Status" domain="[]" context="{'group_by': 'enrollment_status'}"/>
