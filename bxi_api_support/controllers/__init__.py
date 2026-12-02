@@ -57,3 +57,4 @@ from . import student_records
 from . import student_books
 from . import preferences
 from . import career_report
+from . import relationships

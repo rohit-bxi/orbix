@@ -11432,6 +11432,124 @@
             "description": "Every country with its states in one call, for the address dropdowns: {\"countries\": [{id, name, code, phone_code, states: [{id, name, code}]}]}, sorted by name; meta gives the country and state counts. Narrow with ?country_code=IN (or IN,AE) or ?country_id=<id>. Any signed-in user. Send the chosen ids as country_id / state_id in the address of the student, parent and teacher APIs."
           },
           "response": []
+        },
+        {
+          "name": "List Parent Relationships",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/masters/relationships",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "masters",
+                "relationships"
+              ]
+            },
+            "description": "Every login. {items: [{id, name}]}; add ?q= to search. Send the id as relationship_id when creating, updating or linking a parent."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Parent Relationship",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Uncle\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/masters/relationships",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "masters",
+                "relationships"
+              ]
+            },
+            "description": "Office only. 201 {id, name}. 400 missing_name / invalid_name (64 characters at most); 409 relationship_exists with existing_id."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Parent Relationship",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Maternal Uncle\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/masters/relationships/:relationship_id/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "masters",
+                "relationships",
+                ":relationship_id",
+                "update"
+              ],
+              "variable": [
+                {
+                  "key": "relationship_id",
+                  "value": "{{relationship_id}}"
+                }
+              ]
+            },
+            "description": "Office only. Renames it, also for the parents who have it. 409 relationship_exists; 409 relationship_protected for Father and Mother."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Parent Relationship",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/masters/relationships/:relationship_id/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "masters",
+                "relationships",
+                ":relationship_id",
+                "delete"
+              ],
+              "variable": [
+                {
+                  "key": "relationship_id",
+                  "value": "{{relationship_id}}"
+                }
+              ]
+            },
+            "description": "Office only. Only one nobody has: 409 relationship_in_use with parent_count; 409 relationship_protected for Father and Mother."
+          },
+          "response": []
         }
       ]
     },
@@ -21635,6 +21753,10 @@
     },
     {
       "key": "onboarding_file_id",
+      "value": "1"
+    },
+    {
+      "key": "relationship_id",
       "value": "1"
     }
   ]
