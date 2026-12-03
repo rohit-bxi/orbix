@@ -82,6 +82,29 @@ class BxiStudyNote(models.Model):
                 '|', ('batch_ids', '=', False), ('batch_ids', 'in', enrollment.batch_id.ids)]
 
 
+class BxiStudyNoteRead(models.Model):
+    _name = 'bxi.study.note.read'
+    _description = 'Study Note Read by a Student'
+    _order = 'read_on desc, id desc'
+
+    student_id = fields.Many2one('op.student', required=True, index=True, ondelete='cascade')
+    note_id = fields.Many2one('bxi.study.note', required=True, index=True, ondelete='cascade')
+    read_on = fields.Datetime(default=fields.Datetime.now, required=True)
+
+    _unique_student_note = models.Constraint('unique(student_id, note_id)', 'One row per student and note.')
+
+    @api.model
+    def _bxi_mark(self, student, note):
+        """The row of this student and note, made when there is none yet."""
+        self.env.cr.execute("""
+            INSERT INTO bxi_study_note_read (student_id, note_id, read_on, create_uid, create_date, write_uid, write_date)
+                 VALUES (%(student)s, %(note)s, now() at time zone 'UTC', %(uid)s, now() at time zone 'UTC', %(uid)s,
+                         now() at time zone 'UTC')
+            ON CONFLICT (student_id, note_id) DO NOTHING""",
+            {'student': student.id, 'note': note.id, 'uid': self.env.uid})
+        return self.sudo().search([('student_id', '=', student.id), ('note_id', '=', note.id)], limit=1)
+
+
 class BxiStudyNoteComment(models.Model):
     _name = 'bxi.study.note.comment'
     _description = 'Study Note Comment'

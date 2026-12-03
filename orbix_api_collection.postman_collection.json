@@ -19854,7 +19854,7 @@
                     }
                   ]
                 },
-                "description": "Note Details: content (HTML), key_points, attachments, related notes, comment_count, bookmarked."
+                "description": "Note Details: content (HTML), key_points, attachments, related notes, comment_count, bookmarked. A draft opens only for its teacher and coordinators; the office opens published notes."
               },
               "response": []
             },
@@ -20080,7 +20080,7 @@
                     "notes"
                   ]
                 },
-                "description": "Teachers (own) and coordinators: title, subject_id, class_id required; section_ids (empty = whole class), chapter, priority normal|high, tags (names), summary, key_points (list), content (HTML), attachments [base64 | {data, filename}], publish (default true: the class is notified).",
+                "description": "Teachers (own) and coordinators: title, subject_id, class_id required; section_ids (empty = whole class), chapter, priority normal|high, tags (names), summary, key_points (list), content (HTML), attachments [base64 | {data, filename}], publish (default true: the class is notified). A teacher may only write for a subject and class they teach (subject mapping, timetable, or a class assigned to them and one of their subjects), else 403 not_your_subject.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"title\": \"Quadratic Equations\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"class_id\": \"{{course_id}}\",\n  \"section_ids\": [],\n  \"chapter\": \"Chapter 8\",\n  \"priority\": \"high\",\n  \"tags\": [\n    \"Exam Topic\"\n  ],\n  \"summary\": \"Standard form and the quadratic formula\",\n  \"key_points\": [\n    \"Standard form: ax2 + bx + c = 0\",\n    \"Discriminant: b2 - 4ac\"\n  ],\n  \"content\": \"<p>A quadratic equation is...</p>\",\n  \"publish\": true\n}"
@@ -20117,7 +20117,7 @@
                     }
                   ]
                 },
-                "description": "Any create key; attachments is the whole list (ids to keep plus new files); publish true/false.",
+                "description": "Any create key; attachments is the whole list (ids to keep plus new files); publish true/false. 403 not_your_subject when a teacher moves it to a subject or class they do not teach.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"priority\": \"normal\",\n  \"publish\": true\n}"
@@ -21166,6 +21166,247 @@
                 "description": "Requires auth. student_id is optional for a student login or a parent with one child (defaults to their own student); teachers of the student's section and office staff must send it. 403 for someone else's child. exams: offline exam papers of the student's class (time, room, status upcoming/completed; result with marks/percentage/passed once the paper is Done). tests: online tests assigned to the student (date, time, duration, submission_status; score/percentage once graded). summary: counts and average_percentage. status=upcoming|completed|all."
               },
               "response": []
+            },
+            {
+              "name": "Student Notes by Subject",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    },
+                    {
+                      "key": "subject_id",
+                      "value": "{{subject_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "chapter",
+                      "value": "Chapter 1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "tag",
+                      "value": "Exam",
+                      "disabled": true
+                    },
+                    {
+                      "key": "priority",
+                      "value": "high",
+                      "disabled": true
+                    },
+                    {
+                      "key": "teacher_id",
+                      "value": "{{teacher_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "date_from",
+                      "value": "2026-12-01",
+                      "disabled": true
+                    },
+                    {
+                      "key": "date_to",
+                      "value": "2026-12-31",
+                      "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "algebra",
+                      "disabled": true
+                    },
+                    {
+                      "key": "bookmarked",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "unread",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The student's notes, subject by subject and newest first. Every subject is listed, also without notes (not when the notes are filtered). Each note: title, chapter, teacher, publish_date, attachment_count, bookmarked, read, read_on, details_url. Counts: total_notes, unread, and note_count / unread per subject. limit / offset page the notes; the counts stay those of all that match. student_id may be left out by a student or a parent with one child."
+              },
+              "response": []
+            },
+            {
+              "name": "Student Note Details (file links)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes",
+                    ":note_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": "{{note_id}}"
+                    }
+                  ]
+                },
+                "description": "One note: content, key_points, related notes, files (view_url, download_url) and pdf (the note itself as a PDF). The links work without a login header for 1 hour (expires_at). 404 for a note that is not the student's. Opening it does not mark it as read."
+              },
+              "response": []
+            },
+            {
+              "name": "Mark Note as Read (student)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/read",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes",
+                    ":note_id",
+                    "read"
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": "{{note_id}}"
+                    }
+                  ]
+                },
+                "description": "Student login only. Calling it again changes nothing: read_on stays the first time."
+              },
+              "response": []
+            },
+            {
+              "name": "Open Note File (from a link)",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/files/:file_id?token={{note_file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes",
+                    ":note_id",
+                    "files",
+                    ":file_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{note_file_token}}"
+                    },
+                    {
+                      "key": "download",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": "{{note_id}}"
+                    },
+                    {
+                      "key": "file_id",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "No login: use view_url or download_url from the note details. 403 link_expired / invalid_link, 404 when access has ended."
+              },
+              "response": []
+            },
+            {
+              "name": "Open Note PDF (from a link)",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/pdf?token={{note_file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes",
+                    ":note_id",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{note_file_token}}"
+                    },
+                    {
+                      "key": "download",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": "{{note_id}}"
+                    }
+                  ]
+                },
+                "description": "No login: use pdf.view_url or pdf.download_url from the note details."
+              },
+              "response": []
             }
           ]
         },
@@ -21788,6 +22029,10 @@
     {
       "key": "relationship_id",
       "value": "1"
+    },
+    {
+      "key": "note_file_token",
+      "value": ""
     }
   ]
 }
