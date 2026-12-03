@@ -8,7 +8,7 @@ from odoo import http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, parse_int, require_auth
 
 
 class BxiLibraryBookRequestController(http.Controller):
@@ -31,7 +31,7 @@ class BxiLibraryBookRequestController(http.Controller):
     @http.route('/api/v1/library/book-requests', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_request(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         media_id = payload.get('media_id')
         if not media_id:
             return api_error('media_id is required.', status=400, code='missing_media_id')

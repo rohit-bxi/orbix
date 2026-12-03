@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
+from unittest.mock import patch
+
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -57,9 +59,10 @@ class TestBxiApiCors(HttpCase):
 
     @mute_logger('odoo.http')
     def test_unhandled_error_keeps_cors_headers(self):
-        resp = self.url_open('/api/v1/auth/login', data='not json', headers={
-            'Origin': PORTAL, 'Content-Type': 'application/json',
-        })
+        with patch('odoo.addons.bxi_api.controllers.main.json_body', side_effect=ZeroDivisionError):
+            resp = self.url_open('/api/v1/auth/login', json={'login': 'x', 'password': 'x'}, headers={
+                'Origin': PORTAL,
+            })
         self.assertEqual(resp.status_code, 500)
         self.assertEqual(resp.headers['Access-Control-Allow-Origin'], '*')
 

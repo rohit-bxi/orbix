@@ -6,7 +6,9 @@ from odoo import fields, http
 from odoo.exceptions import AccessDenied, UserError
 from odoo.http import request
 
-from .auth import api_error, api_response, get_current_token, json_field, rate_limit, require_auth, require_step_up
+from .auth import (
+    api_error, api_response, get_current_token, json_body, json_field, rate_limit, require_auth, require_step_up,
+)
 from .two_factor import MFA_TOKEN_TTL, make_mfa_token
 
 
@@ -30,7 +32,7 @@ class BxiApiAuthController(http.Controller):
     # a classroom signing in from one school IP is not held up.
     @rate_limit('login', limit=10, key=json_field('login'))
     def login(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         login = (payload.get('login') or '').strip()
         password = payload.get('password') or ''
         if not login or not password:
@@ -112,7 +114,7 @@ class BxiApiAuthController(http.Controller):
         from /api/v1/auth/step-up/otp-request) on the current session, so
         routes guarded by require_step_up/require_recent_auth accept it for
         the next few minutes."""
-        payload = request.get_json_data() or {}
+        payload = json_body()
         ok, code = request.env.user._bxi_check_step_up(payload)
         if not ok:
             status = 400 if code == 'missing_credentials' else 401
@@ -127,7 +129,7 @@ class BxiApiAuthController(http.Controller):
     @http.route('/api/v1/auth/password/change', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def change_password(self, **kwargs):
-        payload = request.get_json_data() or {}
+        payload = json_body()
         old_password = payload.get('old_password') or ''
         new_password = payload.get('new_password') or ''
         if not old_password or not new_password:

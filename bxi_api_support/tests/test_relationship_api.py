@@ -50,7 +50,7 @@ class TestRelationshipApi(ApiSupportHttpCase):
 
     def test_wrong_names(self):
         for payload, code in (({}, 'missing_name'), ({'name': '  '}, 'missing_name'), ({'name': 5}, 'invalid_name'),
-                              ({'name': 'x' * 65}, 'invalid_name'), ([1], 'invalid_body')):
+                              ({'name': 'x' * 65}, 'invalid_name'), ([1], 'invalid_payload')):
             self._assert_error(self._call(payload=payload), 400, code)
             self._assert_error(self._call('/%s/update' % self.uncle.id, payload), 400, code)
 

@@ -21,7 +21,7 @@ from odoo.tools import html2plaintext
 from odoo.tools.mimetypes import guess_mimetype
 
 from odoo.addons.bxi_api.controllers.auth import (
-    api_error, api_file_response, api_response, parse_int, require_auth,
+    api_error, api_file_response, api_response, json_body, parse_int, require_auth,
 )
 
 MAX_LIMIT = 200
@@ -374,7 +374,7 @@ class BxiElearningApiController(http.Controller):
             return error
         if not slide.channel_id.is_member:
             return api_error('Join the course to track progress.', status=403, code='join_required')
-        payload = request.get_json_data() if request.httprequest.data else {}
+        payload = json_body()
         vals = {}
         for key, field in (('page', 'bxi_page'), ('total_pages', 'bxi_total_pages')):
             if key in payload:
@@ -450,7 +450,7 @@ class BxiElearningApiController(http.Controller):
             return api_error('This lesson has no quiz.', status=404, code='no_quiz')
         if slide.user_has_completed:
             return api_error('This quiz is already passed.', status=409, code='quiz_done')
-        payload = request.get_json_data() if request.httprequest.data else {}
+        payload = json_body()
         raw = payload.get('answer_ids')
         if not isinstance(raw, list):
             return api_error('answer_ids must be a list.', status=400, code='invalid_answer_ids')

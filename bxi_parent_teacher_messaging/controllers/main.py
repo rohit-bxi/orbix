@@ -5,7 +5,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, require_auth
 
 
 def _thread_participant_role(env, thread):
@@ -68,7 +68,7 @@ class BxiParentTeacherMessagingController(http.Controller):
     @http.route('/api/v1/messages/threads', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def start_thread(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         student_id = payload.get('student_id')
         teacher_id = payload.get('teacher_id')
         if not student_id or not teacher_id:
@@ -112,7 +112,7 @@ class BxiParentTeacherMessagingController(http.Controller):
         thread, error = _resolve_thread(request.env, thread_id)
         if error:
             return error
-        payload = request.get_json_data()
+        payload = json_body()
         body = (payload.get('body') or '').strip()
         if not body:
             return api_error('body is required.', status=400, code='missing_body')

@@ -6,7 +6,7 @@ from odoo import fields, http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, parse_int, require_auth
 
 
 def _user_can_access_student(env, student):
@@ -72,7 +72,7 @@ class BxiOnlineFeePaymentController(http.Controller):
     @http.route('/api/v1/payments/create-order', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_order(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         fees_detail_id = payload.get('fees_detail_id')
         amount = payload.get('amount')
         if not fees_detail_id or not amount:
@@ -102,7 +102,7 @@ class BxiOnlineFeePaymentController(http.Controller):
     @http.route('/api/v1/payments/verify', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def verify(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         payment_order_id = payload.get('payment_order_id')
         razorpay_payment_id = payload.get('razorpay_payment_id')
         razorpay_signature = payload.get('razorpay_signature')
@@ -128,7 +128,7 @@ class BxiOnlineFeePaymentController(http.Controller):
         if not client.verify_webhook_signature(raw_body, signature):
             return api_error('Invalid webhook signature.', status=400, code='invalid_signature')
 
-        payload = request.get_json_data()
+        payload = json_body()
         payment_entity = payload.get('payload', {}).get('payment', {}).get('entity', {})
         razorpay_order_id = payment_entity.get('order_id')
         razorpay_payment_id = payment_entity.get('id')
