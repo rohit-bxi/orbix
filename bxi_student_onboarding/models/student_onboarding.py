@@ -9,8 +9,10 @@ from odoo.exceptions import ValidationError
 
 STEP_ORDER = ['basic_info', 'academic_info', 'documents', 'done']
 NAME_PARTS = ('first_name', 'middle_name', 'last_name')
-# side -> (relationship name, gender of a new parent)
-PARENT_SIDES = {'father': ('Father', 'm'), 'mother': ('Mother', 'f')}
+# side -> (relationship name, gender of a new parent). "other" is anybody
+# else (a grandparent, an uncle): its relationship is chosen on the form.
+PARENT_SIDES = {'father': ('Father', 'm'), 'mother': ('Mother', 'f'), 'other': ('Other', 'o')}
+OTHER_DETAILS = ('other_relationship_id', 'other_occupation', 'other_phone', 'other_email')
 
 
 def split_name(full_name):
@@ -100,6 +102,19 @@ class BxiStudentOnboarding(models.Model):
         groups='openeducat_core.group_op_back_office_admin',
         help='A parent with this phone number is already in the system. Completing the onboarding links the '
              'student to this parent. Correct the phone number if it is not the same person.')
+    other_name = fields.Char("Other Person's Name")
+    other_relationship_id = fields.Many2one(
+        'op.parent.relationship', "Other Person's Relationship", ondelete='restrict',
+        help='What this person is to the student: grandfather, uncle... "Other" when left empty.')
+    other_occupation = fields.Char("Other Person's Occupation")
+    other_phone = fields.Char("Other Person's Phone")
+    other_email = fields.Char("Other Person's Email")
+    other_match_id = fields.Many2one(
+        'op.parent', string='Existing Record of the Other Person', compute='_compute_parent_matches',
+        compute_sudo=True, groups='openeducat_core.group_op_back_office_admin',
+        help='A person with this phone number, and the same name or relationship, is already in the system. '
+             'Completing the onboarding links the student to this person. Correct the phone number if it is not '
+             'the same person.')
 
     # Step 2 - Academic Details
     admission_number = fields.Char(
@@ -223,38 +238,63 @@ class BxiStudentOnboarding(models.Model):
 
     # -- parents ----------------------------------------------------------------
 
-    @api.depends('father_phone', 'mother_phone', 'father_name', 'mother_name', 'student_id')
+    @api.constrains('other_relationship_id')
+    def _check_other_relationship(self):
+        for record in self:
+            if record._is_own_parent_relationship(record.other_relationship_id):
+                raise ValidationError(_(
+                    'Enter the father and the mother in their own fields. Choose another relationship for the '
+                    'other person.'))
+
+    @api.model
+    def _is_own_parent_relationship(self, relationship):
+        """Father or Mother, which have their own fields."""
+        return (relationship.sudo().name or '').strip().lower() in ('father', 'mother')
+
+    @api.depends('father_phone', 'mother_phone', 'other_phone', 'father_name', 'mother_name', 'other_name',
+                 'other_relationship_id', 'student_id')
     def _compute_parent_matches(self):
         for record in self:
             for side in PARENT_SIDES:
                 record['%s_match_id' % side] = (
                     record._existing_parent(side) if record['%s_name' % side] and not record.student_id else False)
 
-    @api.model
     def _parent_relationship(self, side):
+        if side == 'other' and self.other_relationship_id:
+            return self.other_relationship_id.sudo()
         return self.env['op.parent.relationship'].sudo().search(
             [('name', '=ilike', PARENT_SIDES[side][0])], limit=1)
 
     def _existing_parent(self, side):
         """The parent already in the system with this side's phone number.
         One recorded as the other side's relationship is never taken (a
-        couple may share one number)."""
+        couple may share one number). The other person must also have the
+        same relationship or the same name: a whole family may share one."""
         Parent = self.env['op.parent'].sudo()
         digits = phone_digits(self['%s_phone' % side])
         if len(digits) < 7:
             return Parent
         relationship_name, gender = PARENT_SIDES[side]
-        other_names = {name.lower() for key, (name, _gender) in PARENT_SIDES.items() if key != side}
+        other_names = {name.lower() for key, (name, _gender) in PARENT_SIDES.items() if key not in (side, 'other')}
+        if side == 'other':
+            relationship_name = self._parent_relationship(side).name or relationship_name
         found = Parent
         for parent in Parent.search([('mobile', 'ilike', digits[-4:])]):
             if phone_digits(parent.mobile) != digits:
                 continue
             relationship = (parent.relationship_id.name or '').strip().lower()
-            if relationship == relationship_name.lower():
+            if relationship == relationship_name.strip().lower():
                 return parent
-            if relationship not in other_names and parent.gender == gender and not found:
+            if side == 'other':
+                if self._same_name(parent.name.name, self.other_name):
+                    found = found or parent
+            elif relationship not in other_names and parent.gender == gender and not found:
                 found = parent
         return found
+
+    @api.model
+    def _same_name(self, first, second):
+        return (first or '').lower().split() == (second or '').lower().split()
 
     @api.model
     def _email_owner(self, email):
@@ -270,7 +310,7 @@ class BxiStudentOnboarding(models.Model):
         their own; families often type one for everybody: it stays with
         the parent."""
         email = (self.email or '').strip()
-        family = [self.father_email, self.mother_email]
+        family = [self['%s_email' % side] for side in PARENT_SIDES]
         family += [self._existing_parent(side).email for side in PARENT_SIDES if self['%s_name' % side]]
         if email.lower() in [(other or '').strip().lower() for other in family if other]:
             return False, _("The student's email %s is also a parent's: it was kept on the parent only.", email)
@@ -282,9 +322,9 @@ class BxiStudentOnboarding(models.Model):
         return email or False, None
 
     def _link_parent(self, side, student):
-        """Link the student to the father / mother of the application: an
-        existing parent with the same phone number, else a new one.
-        Returns what the office should know about it, if anything."""
+        """Link the student to the father / mother / other person of the
+        application: an existing parent with the same phone number, else a
+        new one. Returns what the office should know about it, if anything."""
         self.ensure_one()
         name = (self['%s_name' % side] or '').strip()
         if not name:
@@ -297,9 +337,15 @@ class BxiStudentOnboarding(models.Model):
             'state_id': self.state_id.id, 'country_id': self.country_id.id,
         }
         relationship_name, gender = PARENT_SIDES[side]
+        parent = self._existing_parent(side)
+        if side == 'other' and parent and any(
+                self['%s_name' % own] and parent == self._existing_parent(own) for own in ('father', 'mother')):
+            return _('%s was also entered as the other person: kept once, as the father or mother.', parent.name.name)
         relationship = self._parent_relationship(side) or self.env['op.parent.relationship'].sudo().create(
             {'name': relationship_name})
-        parent = self._existing_parent(side)
+        if side == 'other' and parent and not self.other_relationship_id \
+                and not self._is_own_parent_relationship(parent.relationship_id):
+            relationship = parent.relationship_id  # nothing better was chosen
         if not parent:
             owner = self._email_owner(email)
             if owner:

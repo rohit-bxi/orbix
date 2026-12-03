@@ -112,6 +112,18 @@
                                         <field name="mother_match_id" string="Existing parent"
                                                invisible="not mother_match_id"/>
                                     </group>
+                                    <group string="Other">
+                                        <field name="other_name" string="Name"
+                                               required="state == 'basic_info' and (other_relationship_id or other_occupation or other_phone or other_email)"/>
+                                        <field name="other_relationship_id" string="Relationship"
+                                               domain="[('name', 'not =ilike', 'Father'), ('name', 'not =ilike', 'Mother')]"
+                                               options="{'no_open': True, 'no_create': True}"/>
+                                        <field name="other_occupation" string="Occupation"/>
+                                        <field name="other_phone" string="Phone" widget="phone"/>
+                                        <field name="other_email" string="Email" widget="email"/>
+                                        <field name="other_match_id" string="Existing parent"
+                                               invisible="not other_match_id"/>
+                                    </group>
                                 </group>
                             </div>
                         </div>
@@ -132,7 +144,7 @@
                                 <field name="enrollment_status"/>
                             </group>
                         </group>
-                        <group string="Guardian (other than father and mother)">
+                        <group string="Guardian (other than the people entered in step 1)">
                             <field name="parent_id"
                                    placeholder="Search an existing parent, or use &quot;Create and edit...&quot; to add one"/>
                         </group>
@@ -166,7 +178,7 @@
                 <field name="course_id"/>
                 <field name="batch_id"/>
                 <field name="father_phone" string="Parent Phone"
-                       filter_domain="['|', ('father_phone', 'ilike', self), ('mother_phone', 'ilike', self)]"/>
+                       filter_domain="['|', '|', ('father_phone', 'ilike', self), ('mother_phone', 'ilike', self), ('other_phone', 'ilike', self)]"/>
                 <filter name="source_website" string="Website" domain="[('source', '=', 'website')]"/>
                 <filter name="open" string="Not Completed" domain="[('state', '!=', 'done')]"/>
                 <group>
