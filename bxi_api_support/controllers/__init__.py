@@ -55,6 +55,7 @@ from . import digital_library
 from . import admission_application
 from . import student_records
 from . import student_books
+from . import student_notes
 from . import preferences
 from . import career_report
 from . import relationships

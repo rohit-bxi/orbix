@@ -11,7 +11,7 @@ from odoo.tests import tagged
 
 from odoo.addons.mail.tests.common import mail_new_test_user
 
-from ..controllers import student_books
+from ..controllers import file_links, student_books
 from .common import ApiSupportHttpCase
 
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
@@ -160,7 +160,7 @@ class TestStudentBooksApi(ApiSupportHttpCase):
                 '%s?token=%s.%s.%s.%s' % (base, uid, self.other.id, expires, signature),
                 '%s?token=%s.%s.%s.%s' % (base, uid, student, int(expires) + 9999, signature)):
             self._error(self.url_open(changed), 403, 'invalid_link')
-        with patch.object(student_books, 'LINK_TTL', -1):
+        with patch.object(file_links, 'LINK_TTL', -1):
             old = self._data(self._details(self.book))['files'][0]['view_url']
         self._error(self.url_open(old), 403, 'link_expired')
 

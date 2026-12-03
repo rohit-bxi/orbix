@@ -4,13 +4,14 @@
 """Study notes (bxi_student_learning) - the student app's Notes and Note
 Details screens, and teachers publishing notes for their classes."""
 from odoo import _, fields, http
+from odoo.fields import Domain
 from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, api_response, parse_int, require_auth
 
 from .academic import _is_coordinator_or_manager
 from .common import (
-    date_str, get_app_student, json_body, parse_pagination, ref, resolve_record, resolve_records, running_enrollment,
+    STUDENT_STAFF_GROUPS, date_str, get_app_student, json_body, parse_pagination, ref, resolve_record, resolve_records, running_enrollment,
     school_context,
 )
 from .notice import _notice_dict, _visible_domain as visible_notices_domain
@@ -29,7 +30,15 @@ def _attachment_list(attachments):
     return [{'id': a.id, 'name': a.name, 'mimetype': a.mimetype or None, 'size': a.file_size} for a in attachments]
 
 
-def _note_dict(note, detail=False):
+def student_notes_domain(env, students):
+    """The published notes any of `students` sees."""
+    domains = [env['bxi.study.note']._bxi_student_domain(enrollment)
+               for enrollment in (running_enrollment(student) for student in students) if enrollment]
+    return Domain.OR(domains) if domains else Domain.FALSE
+
+
+def _note_dict(note, detail=False, related_domain=None):
+    """`related_domain`: the notes the reader may see."""
     user = request.env.user
     data = {
         'id': note.id,
@@ -52,9 +61,9 @@ def _note_dict(note, detail=False):
         'bookmarked': user in note.bookmark_user_ids,
     }
     if detail:
-        related = request.env['bxi.study.note'].sudo().search([
+        related = request.env['bxi.study.note'].sudo().search(Domain([
             ('id', '!=', note.id), ('state', '=', 'published'), ('subject_id', '=', note.subject_id.id),
-            ('course_id', '=', note.course_id.id)], limit=3)
+            ('course_id', '=', note.course_id.id)]) & Domain(related_domain or []), limit=3)
         data.update({
             'content': note.content or None,
             'attachments': _attachment_list(note.attachment_ids),
@@ -62,6 +71,12 @@ def _note_dict(note, detail=False):
                         for r in related],
         })
     return data
+
+
+def note_pdf_response(note):
+    pdf, _type = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
+        'bxi_student_learning.action_report_study_note', note.ids)
+    return api_file_response(pdf, 'Note - %s.pdf' % note.name)
 
 
 def _comment_dict(comment):
@@ -81,6 +96,29 @@ def _comment_dict(comment):
 def _can_edit(env, note):
     context = school_context(env)
     return _is_coordinator_or_manager(env.user) or (context['faculty'] and note.faculty_id == context['faculty'])
+
+
+def _is_office(user):
+    return any(user.has_group(group) for group in STUDENT_STAFF_GROUPS)
+
+
+def _teaches(env, context, course_id, subject_id):
+    """Whether the teacher takes this subject in this class: by the subject
+    mapping or the timetable, or it is one of their subjects and the class
+    is assigned to them."""
+    teacher = context['faculty']
+    if env['bxi.subject.mapping'].sudo().search_count([
+            ('teacher_id', '=', teacher.id), ('class_id', '=', course_id), ('subject_id', '=', subject_id)], limit=1):
+        return True
+    if env['bxi.timetable.line'].sudo().search_count([
+            ('teacher_id', '=', teacher.id), ('timetable_id.course_id', '=', course_id),
+            ('subject_id', '=', subject_id)], limit=1):
+        return True
+    return course_id in context['teaching_courses'].ids and subject_id in teacher.faculty_subject_ids.ids
+
+
+def _not_teaching():
+    return api_error('You do not teach this subject in this class.', status=403, code='not_your_subject')
 
 
 def _note_vals(payload, note=None):
@@ -139,20 +177,20 @@ class BxiApiSupportStudyNotesController(http.Controller):
     def _note(self, note_id, for_edit=False):
         env = request.env
         note = env['bxi.study.note'].sudo().browse(note_id).exists()
-        if not note:
+        if not note.active:  # none, or deleted
             return None, api_error('Note not found.', status=404, code='not_found')
         if for_edit:
             if not _can_edit(env, note):
                 return None, api_error('Only the note\'s teacher or a coordinator can change it.', status=403,
                                        code='forbidden')
             return note, None
-        if _can_edit(env, note) or school_context(env)['faculty']:
+        if _can_edit(env, note):
             return note, None
-        for student in school_context(env)['students']:
-            enrollment = running_enrollment(student)
-            if enrollment and note in env['bxi.study.note'].sudo().search(
-                    note._bxi_student_domain(enrollment) + [('id', '=', note.id)]):
-                return note, None
+        context = school_context(env)
+        if note.state == 'published' and (context['faculty'] or _is_office(env.user)):
+            return note, None
+        if note.filtered_domain(student_notes_domain(env, context['students'])):
+            return note, None
         return None, api_error('Note not found.', status=404, code='not_found')
 
     # -- students -------------------------------------------------------------
@@ -177,6 +215,7 @@ class BxiApiSupportStudyNotesController(http.Controller):
             if error:
                 return error
             filters.append(('subject_id', '=', value))
+        q = (q or '').replace('\x00', '').strip()
         if q:
             filters += ['|', ('name', 'ilike', q), ('summary', 'ilike', q)]
         if bookmarked in ('1', 'true', 'True'):
@@ -228,7 +267,10 @@ class BxiApiSupportStudyNotesController(http.Controller):
         note, error = self._note(note_id)
         if error:
             return error
-        return api_response(_note_dict(note, detail=True))
+        env, context = request.env, school_context(request.env)
+        family_only = not (context['faculty'] or _is_coordinator_or_manager(env.user) or _is_office(env.user))
+        return api_response(_note_dict(
+            note, detail=True, related_domain=student_notes_domain(env, context['students']) if family_only else None))
 
     @http.route('/api/v1/notes/<int:note_id>/pdf', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -237,9 +279,7 @@ class BxiApiSupportStudyNotesController(http.Controller):
         note, error = self._note(note_id)
         if error:
             return error
-        pdf, _type = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
-            'bxi_student_learning.action_report_study_note', note.ids)
-        return api_file_response(pdf, 'Note - %s.pdf' % note.name)
+        return note_pdf_response(note)
 
     @http.route('/api/v1/notes/<int:note_id>/attachments/<int:attachment_id>', type='http', auth='public',
                 methods=['GET'], csrf=False)
@@ -321,7 +361,8 @@ class BxiApiSupportStudyNotesController(http.Controller):
     @http.route('/api/v1/notes', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_note(self, **kwargs):
-        """Teachers (their own) and coordinators: {"title", "subject_id",
+        """Teachers (for the subjects and classes they teach, else 403
+        not_your_subject) and coordinators: {"title", "subject_id",
         "class_id", "section_ids"?, "chapter"?, "priority"?, "tags"?,
         "summary"?, "key_points"? (list or lines), "content"? (HTML),
         "attachments"? [base64 | {data, filename}], "publish"? (default
@@ -347,6 +388,8 @@ class BxiApiSupportStudyNotesController(http.Controller):
             vals['faculty_id'] = context['faculty'].id
         else:
             return api_error('teacher_id is required.', status=400, code='missing_teacher_id')
+        if not coordinator and not _teaches(env, context, vals['course_id'], vals['subject_id']):
+            return _not_teaching()
 
         def create():
             note = env['bxi.study.note'].sudo().create(vals)
@@ -374,6 +417,13 @@ class BxiApiSupportStudyNotesController(http.Controller):
         vals, files, error = _note_vals(payload, note)
         if error:
             return error
+        course_id = vals.get('course_id', note.course_id.id)
+        subject_id = vals.get('subject_id', note.subject_id.id)
+        # Moved to another class or subject: one they teach.
+        if (course_id, subject_id) != (note.course_id.id, note.subject_id.id) \
+                and not _is_coordinator_or_manager(request.env.user) \
+                and not _teaches(request.env, school_context(request.env), course_id, subject_id):
+            return _not_teaching()
 
         def write():
             was_published = note.state == 'published'

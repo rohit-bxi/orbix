@@ -5,30 +5,21 @@
 see, one book's details with links to its PDFs, the route those links
 open, and staff uploading PDFs to a Smart Book.
 
-A file link carries its own proof (who asked, for which student, until
-when, signed), so a PDF viewer opens it without a login header. The
-student's and the caller's access is checked again when it is opened."""
-import time
-from datetime import datetime, timezone
-
+The file links (file_links.py) open without a login header."""
 from odoo import fields, http
 from odoo.http import request
 from odoo.tools.mimetypes import guess_mimetype
-from odoo.tools.misc import consteq, hmac
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_request, require_auth
 
 from .academic import _is_coordinator_or_manager, _smart_book_dict
 from .common import (
-    STUDENT_STAFF_GROUPS, atomic, can_view_student, date_str, get_app_student, ref, running_enrollment, school_context,
+    STUDENT_STAFF_GROUPS, atomic, date_str, get_app_student, ref, running_enrollment, school_context,
 )
+from .file_links import PDF, open_link, send_attachment, signed_link
 from .library import _is_library_staff
 
-LINK_TTL = 60 * 60
 LINK_SCOPE = 'bxi_api_support.book_file'
-PDF = 'application/pdf'
-# Shown in the browser / viewer; any other type is always a download.
-INLINE_MIMETYPES = (PDF, 'image/png', 'image/jpeg', 'image/gif', 'image/webp')
 # Textbooks are larger than the 10 MB other uploads allow.
 MAX_BOOK_BYTES = 50 * 1024 * 1024
 
@@ -80,30 +71,19 @@ def pdf_count(media):
     return len([a for a in media.sudo().attachment_ids if is_pdf(a)])
 
 
-def _sign(env, uid, student_id, media_id, attachment_id, expires):
-    return hmac(env(su=True), LINK_SCOPE, (uid, student_id, media_id, attachment_id, expires))
-
-
 def _file_dict(media, attachment, student):
     if attachment.type == 'url':
         # A link staff attached: it is opened where it lives.
         return {'id': attachment.id, 'name': attachment.name, 'kind': 'link', 'mimetype': None, 'size': None,
                 'view_url': attachment.url, 'download_url': attachment.url, 'expires_at': None}
-    uid, expires = request.env.uid, int(time.time()) + LINK_TTL
-    token = '%s.%s.%s.%s' % (uid, student.id, expires,
-                             _sign(request.env, uid, student.id, media.id, attachment.id, expires))
-    url = '%sapi/v1/student/books/%s/files/%s?token=%s' % (
-        request.httprequest.url_root, media.id, attachment.id, token)
-    return {
+    return dict({
         'id': attachment.id,
         'name': attachment.name,
         'kind': 'pdf' if is_pdf(attachment) else 'file',
         'mimetype': attachment.mimetype or None,
         'size': attachment.file_size,
-        'view_url': url,
-        'download_url': url + '&download=1',
-        'expires_at': date_str(datetime.fromtimestamp(expires, timezone.utc).replace(tzinfo=None)),
-    }
+    }, **signed_link(LINK_SCOPE, 'api/v1/student/books/%s/files/%s' % (media.id, attachment.id), student, media.id,
+                     attachment.id))
 
 
 def progress_dict(progress):
@@ -167,32 +147,15 @@ class BxiApiSupportStudentBooksController(http.Controller):
         Sent in parts when the viewer asks (Range). 403 link_expired after
         an hour, 403 invalid_link when the link was changed, 404 once the
         caller, the student or the file no longer has access."""
-        invalid = api_error('This link is not valid.', status=403, code='invalid_link')
-        try:
-            uid, student_id, expires, signature = (token or '').split('.')
-            uid, student_id, expires = int(uid), int(student_id), int(expires)
-        except ValueError:
-            return invalid
-        if not consteq(signature, _sign(request.env, uid, student_id, book_id, file_id, expires)):
-            return invalid
-        if expires < time.time():
-            return api_error('This link has expired: open the book again.', status=403, code='link_expired')
         gone = api_error('Book not found.', status=404, code='not_found')
-        user = request.env['res.users'].sudo().browse(uid).exists()
-        student = request.env['op.student'].sudo().browse(student_id).exists()
-        if not user.active or not student:
-            return gone
-        env = request.env(user=uid, su=False)
-        media = env['op.media'].sudo().search(student_books_domain(student) + [('id', '=', book_id)], limit=1)
+        student, error = open_link(LINK_SCOPE, token, book_id, file_id, gone)
+        if error:
+            return error
+        media = request.env['op.media'].sudo().search(student_books_domain(student) + [('id', '=', book_id)], limit=1)
         attachment = media.attachment_ids.filtered(lambda a: a.id == file_id and a.type == 'binary')
-        if not attachment or not can_view_student(env, student):
+        if not attachment:
             return gone
-        inline = attachment.mimetype in INLINE_MIMETYPES and download not in ('1', 'true', 'True')
-        stream = request.env['ir.binary'].sudo()._get_stream_from(attachment)
-        response = stream.get_response(as_attachment=not inline)
-        # A personal link: not to be kept by shared caches.
-        response.headers['Cache-Control'] = 'private, max-age=0'
-        return response
+        return send_attachment(attachment, download)
 
     @http.route('/api/v1/academic/smart-books/<int:book_id>/files', type='http', auth='public', methods=['POST'],
                 csrf=False)

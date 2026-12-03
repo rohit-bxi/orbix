@@ -62,3 +62,7 @@ access_bxi_school_value_staff,bxi.school.value.staff,model_bxi_school_value,base
 access_bxi_school_team_member_staff,bxi.school.team.member.staff,model_bxi_school_team_member,base.group_user,1,0,0,0
 access_bxi_device_usage_manager,bxi.device.usage.manager,model_bxi_device_usage,bxi_academic_management.group_academic_manager,1,0,0,1
 access_bxi_device_usage_office,bxi.device.usage.office,model_bxi_device_usage,openeducat_core.group_op_back_office_admin,1,0,0,1
+access_bxi_study_note_read_manager,bxi.study.note.read.manager,model_bxi_study_note_read,bxi_academic_management.group_academic_manager,1,1,1,1
+access_bxi_study_note_read_office,bxi.study.note.read.office,model_bxi_study_note_read,openeducat_core.group_op_back_office_admin,1,1,1,1
+access_bxi_study_note_read_coordinator,bxi.study.note.read.coordinator,model_bxi_study_note_read,bxi_academic_management.group_academic_coordinator,1,1,1,0
+access_bxi_study_note_read_teacher,bxi.study.note.read.teacher,model_bxi_study_note_read,openeducat_core.group_op_faculty,1,0,0,0
