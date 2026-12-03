@@ -50,9 +50,10 @@ class BxiApiSupportScholarshipController(http.Controller):
         limit, offset, error = parse_pagination(kwargs)
         if error:
             return error
-        domain = [] if _is_scholarship_staff(request.env.user) else [
-            ('student_id', 'in', get_own_student_ids(request.env))]
         Scholarship = request.env['bxi.student.scholarship'].sudo()
+        # The office's own drafts are not shown to families.
+        domain = [] if _is_scholarship_staff(request.env.user) else [
+            ('student_id', 'in', get_own_student_ids(request.env))] + Scholarship._family_domain()
         total = Scholarship.search_count(domain)
         scholarships = Scholarship.search(domain, limit=limit, offset=offset, order='valid_from desc')
         return api_response(
@@ -67,6 +68,8 @@ class BxiApiSupportScholarshipController(http.Controller):
             return api_error('Scholarship not found.', status=404, code='not_found')
         if not _is_scholarship_staff(request.env.user) and scholarship.student_id.id not in get_own_student_ids(request.env):
             return api_error('Not authorized for this scholarship.', status=403, code='forbidden')
+        if not _is_scholarship_staff(request.env.user) and not scholarship.filtered_domain(scholarship._family_domain()):
+            return api_error('Scholarship not found.', status=404, code='not_found')
         return api_response(_scholarship_dict(scholarship))
 
     @http.route('/api/v1/scholarships', type='http', auth='public', methods=['POST'], csrf=False)

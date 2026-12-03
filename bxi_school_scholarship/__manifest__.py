@@ -2,7 +2,7 @@
 
 {
     'name': 'School Scholarship Management',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Education',
     'summary': 'Assign, track and report scholarships awarded to students against their fee structure',
     'description': """
@@ -27,6 +27,9 @@
           utilization, type/class distribution and monthly disbursement
           trend, all computed live from program budgets and approved
           awards.
+        - Student app: programs with deadline, award, eligibility,
+          application process and resources; families apply with an essay
+          and documents, the office ticks interview steps and decides.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -50,6 +53,7 @@
         'wizard/scholarship_remove_wizard_views.xml',
         'report/scholarship_report.xml',
         'report/scholarship_report_template.xml',
+        'report/scholarship_family_reports.xml',
         'views/scholarship_dashboard_actions.xml',
         'views/scholarship_menu.xml',
     ],

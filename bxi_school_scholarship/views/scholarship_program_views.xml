@@ -7,6 +7,9 @@
             <list string="Scholarship Programs">
                 <field name="name"/>
                 <field name="scholarship_type"/>
+                <field name="category" optional="show"/>
+                <field name="deadline_date" optional="show"/>
+                <field name="is_published" optional="show"/>
                 <field name="default_coverage_type"/>
                 <field name="default_coverage_percentage"/>
                 <field name="default_max_amount_limit"/>
@@ -49,9 +52,72 @@
                             <field name="recipient_count"/>
                         </group>
                     </group>
-                    <group>
-                        <field name="description" placeholder="Reason/criteria for this scholarship program..."/>
-                    </group>
+                    <notebook>
+                        <page string="About">
+                            <field name="description" placeholder="Reason/criteria for this scholarship program..."/>
+                        </page>
+                        <page string="Student App">
+                            <group>
+                                <group string="In the App">
+                                    <field name="is_published"/>
+                                    <field name="subtitle" placeholder="e.g. Academic Excellence Award"/>
+                                    <field name="category"/>
+                                    <field name="course_ids" widget="many2many_tags" placeholder="Every class"/>
+                                    <field name="academic_year_id"/>
+                                </group>
+                                <group string="Award">
+                                    <field name="award_amount"/>
+                                    <field name="award_period"/>
+                                    <field name="duration_years"/>
+                                    <field name="renewable"/>
+                                    <field name="application_fee"/>
+                                </group>
+                                <group string="Dates">
+                                    <field name="open_date"/>
+                                    <field name="deadline_date"/>
+                                    <field name="decision_date"/>
+                                    <field name="disbursement_date"/>
+                                </group>
+                                <group string="The Family Must Provide">
+                                    <field name="requires_essay"/>
+                                    <field name="requires_marksheet"/>
+                                    <field name="requires_income_certificate"/>
+                                    <field name="requires_recommendation"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Eligibility">
+                            <field name="eligibility_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="kind"/>
+                                    <field name="name"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Application Process">
+                            <field name="step_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="description"/>
+                                    <field name="kind"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Resources">
+                            <field name="resource_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="description"/>
+                                    <field name="url"/>
+                                    <field name="file" filename="file_name"/>
+                                    <field name="file_name" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -61,5 +127,27 @@
         <field name="name">Scholarship Programs</field>
         <field name="res_model">bxi.scholarship.program</field>
         <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="view_scholarship_resource_list" model="ir.ui.view">
+        <field name="name">bxi.scholarship.resource.list</field>
+        <field name="model">bxi.scholarship.resource</field>
+        <field name="arch" type="xml">
+            <list string="Resources" editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="description"/>
+                <field name="program_id"/>
+                <field name="url"/>
+                <field name="file" filename="file_name"/>
+                <field name="file_name" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_scholarship_resource" model="ir.actions.act_window">
+        <field name="name">Resources</field>
+        <field name="res_model">bxi.scholarship.resource</field>
+        <field name="view_mode">list</field>
     </record>
 </odoo>

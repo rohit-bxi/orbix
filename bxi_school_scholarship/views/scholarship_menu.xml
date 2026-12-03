@@ -6,4 +6,5 @@
 
     <menuitem id="menu_scholarship_config" name="Configuration" parent="menu_scholarship_root" sequence="90" groups="group_scholarship_manager"/>
     <menuitem id="menu_scholarship_program" name="Scholarship Programs" parent="menu_scholarship_config" action="action_scholarship_program" sequence="10"/>
+    <menuitem id="menu_scholarship_resource" name="Resources" parent="menu_scholarship_config" action="action_scholarship_resource" sequence="20"/>
 </odoo>

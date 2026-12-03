@@ -52,7 +52,8 @@ class TestStudentSettingsApi(ApiSupportHttpCase):
     def test_preferences(self):
         data = self._data(self._get('/api/v1/me/preferences'))
         self.assertEqual(data['notifications'], {'assignment_reminders': True, 'exam_notifications': True,
-                                                 'grade_updates': True, 'study_reminders': True})
+                                                 'grade_updates': True, 'study_reminders': True,
+                                                 'scholarship_reminders': True})
         self.assertEqual(data['app'], {'language': 'en_US', 'theme': 'auto', 'offline_mode': False,
                                        'auto_sync': True})
         updated = self._data(self._post('/api/v1/me/preferences', {

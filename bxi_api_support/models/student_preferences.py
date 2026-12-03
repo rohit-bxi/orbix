@@ -26,6 +26,7 @@ NOTIFICATION_SWITCHES = {
     'exam_notifications': ('exam',),
     'grade_updates': ('result',),
     'study_reminders': ('study_reminder',),
+    'scholarship_reminders': ('scholarship_reminder',),
 }
 THEMES = [('light', 'Light'), ('dark', 'Dark'), ('auto', 'Auto')]
 DONE_SUBMISSION_STATES = ('submit', 'accept')

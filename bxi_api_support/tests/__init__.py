@@ -57,3 +57,4 @@ from . import test_student_records_api
 from . import test_student_settings_api
 from . import test_student_books_api
 from . import test_student_notes_api
+from . import test_student_scholarships_api

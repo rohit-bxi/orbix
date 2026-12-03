@@ -39,8 +39,8 @@ class BxiApiSupportPreferencesController(http.Controller):
     @require_auth
     def get_preferences(self, **kwargs):
         """The caller's settings. `notifications` switches: assignment
-        reminders, exam notifications, grade updates, study reminders - a
-        switch that is off stops the phone push; the in-app inbox still
+        reminders, exam notifications, grade updates, study reminders,
+        scholarship reminders - a switch that is off stops the phone push; the in-app inbox still
         lists the notification."""
         return api_response(_preferences(request.env.user))
 

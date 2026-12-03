@@ -39,6 +39,10 @@ class TestBxiApiSupportScholarship(ApiSupportHttpCase):
             'fixed_amount': 500.0, 'valid_until': (fields.Date.today() + timedelta(days=200)).isoformat(),
         })
 
+    def _submit(self, scholarship_id):
+        staff_headers = self._headers('scholarship_api_staff', 'ScholarStaffPass1!')
+        self.url_open(f'/api/v1/scholarships/{scholarship_id}/submit', headers=staff_headers, method='POST')
+
     def test_scholarships_require_auth(self):
         self.assertEqual(self.url_open('/api/v1/scholarships').status_code, 401)
 
@@ -80,9 +84,12 @@ class TestBxiApiSupportScholarship(ApiSupportHttpCase):
 
     def test_student_can_view_own_scholarship(self):
         scholarship_id = self._create_scholarship().json()['data']['id']
-        resp = self.url_open(
-            f'/api/v1/scholarships/{scholarship_id}', headers=self._headers('scholarship_api_student', 'StudentPass1!'))
-        self.assertEqual(resp.status_code, 200)
+        url = f'/api/v1/scholarships/{scholarship_id}'
+        student_headers = self._headers('scholarship_api_student', 'StudentPass1!')
+        # The office's own draft stays hidden until it is submitted.
+        self.assertEqual(self.url_open(url, headers=student_headers).status_code, 404)
+        self._submit(scholarship_id)
+        self.assertEqual(self.url_open(url, headers=student_headers).status_code, 200)
 
     def test_unrelated_user_cannot_view_scholarship(self):
         scholarship_id = self._create_scholarship().json()['data']['id']
@@ -108,6 +115,7 @@ class TestBxiApiSupportScholarship(ApiSupportHttpCase):
         staff = self.url_open('/api/v1/scholarships', headers=self._headers('scholarship_api_staff', 'ScholarStaffPass1!'))
         self.assertEqual(staff.status_code, 200, staff.text)
         self.assertIn(scholarship_id, [s['id'] for s in staff.json()['data']['scholarships']])
+        self._submit(scholarship_id)
         mine = self.url_open('/api/v1/scholarships', headers=self._headers('scholarship_api_student', 'StudentPass1!'))
         self.assertEqual([s['id'] for s in mine.json()['data']['scholarships']], [scholarship_id])
         self.assertEqual(self.url_open('/api/v1/scholarships', headers=self._headers('scholarship_api_other', 'OtherPass1!'))

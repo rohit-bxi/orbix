@@ -38,8 +38,9 @@ def signed_link(scope, path, student, record_id, file_id):
     }
 
 
-def open_link(scope, token, record_id, file_id, gone):
-    """(student, None), or (None, error):
+def open_link(scope, token, record_id, file_id, gone, allow=None):
+    """(student, None), or (None, error); `allow(env, student)` replaces
+    can_view_student for records fewer people may see:
     403 invalid_link / link_expired, or `gone` when that login or its
     access to the student is no more."""
     invalid = api_error('This link is not valid.', status=403, code='invalid_link')
@@ -56,7 +57,7 @@ def open_link(scope, token, record_id, file_id, gone):
     student = request.env['op.student'].sudo().browse(student_id).exists()
     if not user.active or not student:
         return None, gone
-    if not can_view_student(request.env(user=uid, su=False), student):
+    if not (allow or can_view_student)(request.env(user=uid, su=False), student):
         return None, gone
     return student, None
 
@@ -69,6 +70,9 @@ def private(response):
 
 def send_attachment(attachment, download):
     """The file, in parts when the viewer asks (Range)."""
-    inline = attachment.mimetype in INLINE_MIMETYPES and download not in ('1', 'true', 'True')
-    stream = request.env['ir.binary'].sudo()._get_stream_from(attachment)
+    return send_stream(request.env['ir.binary'].sudo()._get_stream_from(attachment), download)
+
+
+def send_stream(stream, download):
+    inline = stream.mimetype in INLINE_MIMETYPES and download not in ('1', 'true', 'True')
     return private(stream.get_response(as_attachment=not inline))

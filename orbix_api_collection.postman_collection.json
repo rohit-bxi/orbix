@@ -21603,6 +21603,469 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Scholarships (student)",
+          "item": [
+            {
+              "name": "Scholarship Tracker",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships?student_id={{student_id}}&q=&category=&status=&sort=deadline",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "q",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "category",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sort",
+                      "value": "deadline",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Totals, applications, upcoming deadlines and tips. status: in_progress, pending, approved, rejected. sort: deadline, amount, recent, name. total_amount = approved + pending."
+              },
+              "response": []
+            },
+            {
+              "name": "Export Report (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/export?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The student's applications as a PDF. 404 no_applications when there are none."
+              },
+              "response": []
+            },
+            {
+              "name": "Find New Scholarships",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/programs?student_id={{student_id}}&can_apply=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "programs"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "can_apply",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Published programs for the student's class, with can_apply and why not."
+              },
+              "response": []
+            },
+            {
+              "name": "View Requirements",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/programs/:program_id?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "programs",
+                    ":program_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "program_id",
+                      "value": "{{program_id}}"
+                    }
+                  ]
+                },
+                "description": "Eligibility, what to send, process, award and resources of one program."
+              },
+              "response": []
+            },
+            {
+              "name": "View Resources",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/resources?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "resources"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Guides and links. File links work without a login for one hour."
+              },
+              "response": []
+            },
+            {
+              "name": "Scholarship Details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    }
+                  ]
+                },
+                "description": "Details, View Application, Check Status and Continue Application."
+              },
+              "response": []
+            },
+            {
+              "name": "Download Award Letter (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/award-letter",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "award-letter"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    }
+                  ]
+                },
+                "description": "Only once approved (404 not_approved before)."
+              },
+              "response": []
+            },
+            {
+              "name": "Open Scholarship File (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/files/document/:document_id?token={{file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "files",
+                    "document",
+                    ":document_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{file_token}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Opened with the token inside view_url / download_url; no login header. kind is document or resource.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Start Application",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships"
+                  ]
+                },
+                "description": "Family only. 409 already_applied when there is a live application.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"program_id\": 1,\n  \"student_id\": 1,\n  \"essay\": \"Why I should get this scholarship.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Continue Application (save essay)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/update",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "update"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    }
+                  ]
+                },
+                "description": "Drafts only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"essay\": \"My updated essay.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Upload Application Document",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/documents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "documents"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    }
+                  ]
+                },
+                "description": "multipart/form-data works too. Images and PDFs, 5 MB each, 10 files at most. doc_type: income_certificate, marksheet, recommendation, other.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"doc_type\": \"marksheet\",\n  \"attachments\": [\n    {\n      \"name\": \"marksheet.pdf\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Application Document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/documents/:document_id/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "documents",
+                    ":document_id",
+                    "delete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    },
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Drafts only."
+              },
+              "response": []
+            },
+            {
+              "name": "Submit Application",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/submit",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "submit"
+                  ],
+                  "variable": [
+                    {
+                      "key": "scholarship_id",
+                      "value": "{{scholarship_id}}"
+                    }
+                  ]
+                },
+                "description": "400 incomplete (with what is missing) or deadline_passed. Cannot be changed afterwards."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     }
@@ -22032,6 +22495,14 @@
     },
     {
       "key": "note_file_token",
+      "value": ""
+    },
+    {
+      "key": "program_id",
+      "value": "1"
+    },
+    {
+      "key": "file_token",
       "value": ""
     }
   ]
