@@ -59,3 +59,4 @@ from . import student_notes
 from . import preferences
 from . import career_report
 from . import relationships
+from . import student_scholarships

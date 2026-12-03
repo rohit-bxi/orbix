@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Scholarship Details screen's "Download Award Letter". -->
+    <record id="action_report_award_letter" model="ir.actions.report">
+        <field name="name">Scholarship Award Letter</field>
+        <field name="model">bxi.student.scholarship</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_school_scholarship.report_award_letter</field>
+        <field name="report_file">bxi_school_scholarship.report_award_letter</field>
+        <field name="print_report_name">'Award Letter - %s' % object.name</field>
+        <field name="group_ids" eval="[(4, ref('group_scholarship_staff'))]"/>
+    </record>
+
+    <template id="report_award_letter">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Scholarship Award Letter</h2>
+                        <p>Reference: <span t-field="o.name"/></p>
+                        <p>Date: <span t-esc="o.decision_date or o.approval_date" t-options="{'widget': 'date'}"/></p>
+                        <p>Dear <strong t-field="o.student_id.name"/>,</p>
+                        <p>
+                            Congratulations! You have been awarded the
+                            <strong t-esc="o.program_id.name or 'scholarship'"/>
+                            for the academic year <span t-field="o.academic_year_id.name"/>.
+                        </p>
+                        <table class="table table-sm">
+                            <tr><td>Class</td><td><span t-field="o.class_id.name"/> <span t-field="o.section_id.name"/></td></tr>
+                            <tr t-if="o.award_amount"><td>Award</td><td><span t-field="o.award_amount"/></td></tr>
+                            <tr t-elif="o.coverage_type == 'percentage'"><td>Award</td><td><span t-esc="o.coverage_percentage"/>% of the fee</td></tr>
+                            <tr><td>Valid</td><td><span t-field="o.valid_from"/> to <span t-field="o.valid_until"/></td></tr>
+                        </table>
+                        <p>The award is given as a reduction of the school fee.</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- The Scholarship Tracking screen's "Export Report": one student's list. -->
+    <record id="action_report_scholarship_tracker" model="ir.actions.report">
+        <field name="name">Scholarship Tracker</field>
+        <field name="model">bxi.student.scholarship</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_school_scholarship.report_scholarship_tracker</field>
+        <field name="report_file">bxi_school_scholarship.report_scholarship_tracker</field>
+        <field name="group_ids" eval="[(4, ref('group_scholarship_staff'))]"/>
+    </record>
+
+    <template id="report_scholarship_tracker">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page">
+                    <h2>Scholarship Report</h2>
+                    <t t-set="student" t-value="docs[:1].student_id"/>
+                    <p><strong t-esc="student.name"/> · <span t-esc="docs[:1].class_id.name"/> <span t-esc="docs[:1].section_id.name"/></p>
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>Scholarship</th><th>Year</th><th>Status</th><th>Submitted</th><th>Decision</th><th class="text-end">Award</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="docs" t-as="o">
+                                <td t-esc="o.program_id.name or o.name"/>
+                                <td t-esc="o.academic_year_id.name"/>
+                                <td><span t-field="o.approval_status"/></td>
+                                <td><span t-field="o.submitted_date"/></td>
+                                <td><span t-field="o.decision_date"/></td>
+                                <td class="text-end"><span t-field="o.award_amount"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

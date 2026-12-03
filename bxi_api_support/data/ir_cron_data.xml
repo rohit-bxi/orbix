@@ -27,4 +27,13 @@
         <field name="interval_type">days</field>
         <field name="active" eval="True"/>
     </record>
+    <record id="ir_cron_scholarship_reminders" model="ir.cron">
+        <field name="name">Orbix: Scholarship Deadline Reminders (app)</field>
+        <field name="model_id" ref="bxi_school_scholarship.model_bxi_scholarship_program"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_bxi_deadline_reminders()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

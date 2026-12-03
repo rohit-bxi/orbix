@@ -18,6 +18,8 @@
                        decoration-danger="approval_status == 'rejected'"
                        decoration-muted="approval_status == 'draft'"/>
                 <field name="net_payable_amount" string="Balance"/>
+                <field name="origin" optional="hide"/>
+                <field name="submitted_date" optional="hide"/>
             </list>
         </field>
     </record>
@@ -122,6 +124,39 @@
                             </group>
                             <field name="document_ids" widget="many2many_binary"/>
                         </page>
+                        <page string="Application" groups="bxi_school_scholarship.group_scholarship_staff">
+                            <group>
+                                <group>
+                                    <field name="origin"/>
+                                    <field name="applicant_user_id"/>
+                                    <field name="progress" widget="progressbar"/>
+                                </group>
+                                <group>
+                                    <field name="submitted_date"/>
+                                    <field name="interview_date"/>
+                                    <field name="decision_date"/>
+                                    <field name="disbursement_date"/>
+                                </group>
+                            </group>
+                            <separator string="Essay / Statement"/>
+                            <field name="essay" nolabel="1"/>
+                            <separator string="Files from the Family"/>
+                            <field name="application_document_ids" readonly="1">
+                                <list>
+                                    <field name="doc_type"/>
+                                    <field name="attachment_id"/>
+                                </list>
+                            </field>
+                            <separator string="Steps Ticked by the Office"/>
+                            <button name="action_sync_steps" type="object" string="Refresh Steps" class="btn-link" icon="fa-refresh"/>
+                            <field name="step_line_ids">
+                                <list editable="bottom" create="0" delete="0">
+                                    <field name="name"/>
+                                    <field name="done"/>
+                                    <field name="done_date"/>
+                                </list>
+                            </field>
+                        </page>
                         <page string="Notifications &amp; Notes">
                             <group>
                                 <field name="notify_student"/>
@@ -151,6 +186,8 @@
                 <filter string="Draft" name="filter_draft" domain="[('approval_status', '=', 'draft')]"/>
                 <filter string="Pending" name="filter_pending" domain="[('approval_status', '=', 'pending')]"/>
                 <filter string="Approved" name="filter_approved" domain="[('approval_status', '=', 'approved')]"/>
+                <separator/>
+                <filter string="Applied in the App" name="filter_family" domain="[('origin', '=', 'family')]"/>
                 <separator/>
                 <filter string="Class" name="group_class" context="{'group_by': 'class_id'}"/>
                 <filter string="Section" name="group_section" context="{'group_by': 'section_id'}"/>

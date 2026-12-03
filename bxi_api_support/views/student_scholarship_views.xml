@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_student_scholarship_form_app" model="ir.ui.view">
+        <field name="name">bxi.student.scholarship.form.app</field>
+        <field name="model">bxi.student.scholarship</field>
+        <field name="inherit_id" ref="bxi_school_scholarship.view_student_scholarship_form"/>
+        <field name="arch" type="xml">
+            <field name="disbursement_date" position="after">
+                <field name="certificate_id" options="{'no_create': True}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

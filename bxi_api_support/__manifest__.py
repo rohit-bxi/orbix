@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix API Support',
-    'version': '19.0.11.6.0',
+    'version': '19.0.11.7.0',
     'category': 'Education',
     'summary': 'REST API for the Orbix mobile app across every Orbix school process',
     'description': """
@@ -92,6 +92,7 @@
         'data/ir_cron_data.xml',
         'views/people_account_views.xml',
         'views/people_account_wizard_views.xml',
+        'views/student_scholarship_views.xml',
         'report/hall_ticket.xml',
     ],
     'installable': True,
