@@ -1,0 +1,483 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
+# License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
+import base64
+import io
+import zipfile
+from datetime import timedelta
+from unittest.mock import patch
+
+from PIL import Image
+
+from odoo import fields
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import tagged
+
+from odoo.addons.bxi_api_support.controllers import file_links
+from odoo.addons.bxi_api_support.tests.common import ApiSupportHttpCase
+from odoo.addons.mail.tests.common import mail_new_test_user
+
+from ..controllers import lectures
+
+PASSWORD = 'LecPass1!'
+YOUTUBE = 'https://www.youtube.com/watch?v=abcdefghijk'
+
+
+class LecturesCase(ApiSupportHttpCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+
+        def user(login, groups='base.group_portal'):
+            return mail_new_test_user(cls.env, login=login, password=PASSWORD, groups=groups)
+
+        cls.student_user = user('le_student')
+        cls.parent_user = user('le_parent')
+        cls.other_user = user('le_other')
+        cls.teacher_user = user('le_teacher', 'base.group_user,openeducat_core.group_op_faculty')
+        cls.office_user = user('le_office', 'base.group_user,openeducat_core.group_op_back_office_admin')
+        cls.course, cls.section = cls._create_class('LE9')
+        cls.other_course, cls.other_section = cls._create_class('LE8')
+        cls.student = cls._create_student('LE-001', first_name='Riya', user=cls.student_user)
+        cls._enroll(cls.student, cls.course, cls.section)
+        cls.other = cls._create_student('LE-002', first_name='Other', user=cls.other_user)
+        cls._enroll(cls.other, cls.other_course, cls.other_section)
+        cls.parent = cls._create_parent(cls.parent_user, cls.student)
+        cls.teacher = cls._create_faculty(cls.teacher_user, first_name='Class')
+        cls.env['slide.channel'].search([('bxi_kind', '!=', 'course')]).is_published = False
+        cls.now = fields.Datetime.now()
+        cls.today = fields.Date.today()
+
+    @classmethod
+    def _channel(cls, kind='lecture', **vals):
+        base = {'name': 'DSA', 'bxi_kind': kind, 'is_published': True, 'channel_type': 'training'}
+        if kind == 'lecture':
+            base['bxi_class_ids'] = [(6, 0, cls.course.ids)]
+        return cls.env['slide.channel'].create(dict(base, **vals))
+
+    @classmethod
+    def _lesson(cls, channel, name='Arrays', minutes=10, **vals):
+        return cls.env['slide.slide'].create(dict({
+            'name': name, 'channel_id': channel.id, 'slide_category': 'video', 'is_published': True,
+            'completion_time': minutes / 60, 'bxi_video_url': YOUTUBE,
+            'sequence': len(channel.slide_ids) + 1}, **vals))
+
+    def _material(self, channel, name='Slides', content=b'%PDF-1.4 x', **vals):
+        base = {'name': name, 'channel_id': channel.id, 'kind': 'slides'}
+        if content:
+            base.update(file=base64.b64encode(content), file_name='s.pdf')
+        return self.env['bxi.learning.material'].create(dict(base, **vals))
+
+    def _get(self, url, login='le_student'):
+        return self.url_open(url, headers=self._headers(login, PASSWORD))
+
+    def _post(self, url, body=None, login='le_student'):
+        return self.url_open(url, headers=self._headers(login, PASSWORD), json=body or {}, method='POST')
+
+    def _data(self, resp, status=200):
+        self.assertEqual(resp.status_code, status, resp.text[:500])
+        return resp.json()['data']
+
+    def _error(self, resp, status, code):
+        self.assertEqual(resp.status_code, status, resp.text[:500])
+        self.assertEqual(resp.json()['error']['code'], code)
+
+    def _progress(self, lesson, student=None):
+        return self.env['bxi.learning.progress'].search([
+            ('slide_id', '=', lesson.id), ('student_id', '=', (student or self.student).id)])
+
+    def _past(self, lesson, seconds):
+        """Make the last report (or the opening) `seconds` ago."""
+        self._progress(lesson).write({
+            'opened_at': fields.Datetime.now() - timedelta(seconds=seconds),
+            'last_report_at': fields.Datetime.now() - timedelta(seconds=seconds)})
+
+
+@tagged('post_install', '-at_install')
+class TestOrientation(LecturesCase):
+    URL = '/api/v1/student/orientation'
+
+    def test_none(self):
+        data = self._data(self._get(self.URL))
+        self.assertIsNone(data['program'])
+        self.assertEqual((data['modules'], data['progress']['completion']), ([], 0))
+
+    def test_program(self):
+        program = self._channel('orientation', name='Welcome to ORBIX!', description_short='<p>Your program</p>')
+        tour = self._lesson(program, 'Campus Tour', 15, bxi_icon='campus', description='<p>Take a tour</p>',
+                            bxi_learning_objectives='- Buildings\n\nServices')
+        rest = [self._lesson(program, 'M%s' % i) for i in range(3)]
+        self._lesson(program, 'Draft', is_published=False)
+        self._material(program, 'Campus Map PDF', kind='map')
+        data = self._data(self._get(self.URL))
+        self.assertEqual(data['program'], {'id': program.id, 'title': 'Welcome to ORBIX!', 'subtitle': 'Your program'})
+        self.assertEqual(data['progress'], {'completed': 0, 'total': 4, 'completion': 0, 'time_spent_minutes': 0,
+                                            'time_spent_hours': 0})
+        self.assertEqual([m['title'] for m in data['modules']], ['Campus Tour', 'M0', 'M1', 'M2'])
+        self.assertEqual((data['modules'][0]['minutes'], data['modules'][0]['icon']), (15, 'campus'))
+        self.assertTrue(data['quick_links'][1]['url'])
+        self.assertEqual(data['resources'][0]['format'], 'PDF')
+
+        url = '%s/modules/%s' % (self.URL, tour.id)
+        detail = self._data(self._get(url))
+        self.assertEqual(detail['learning_objectives'], ['Buildings', 'Services'])
+        self.assertEqual((detail['description'], detail['views'], detail['status']['key']),
+                         ('Take a tour', 1, 'not_started'))
+        self.assertEqual(detail['video']['embed_url'], 'https://www.youtube.com/embed/abcdefghijk')
+        self.assertEqual((detail['previous'], detail['next']['id']), (None, rest[0].id))
+        self.assertEqual(self._data(self._get(url))['views'], 1, 'One view for a student.')
+
+        done = self._data(self._post(url + '/complete'))
+        self.assertEqual((done['status']['key'], done['percent']), ('completed', 100))
+        self.assertEqual((done['course_progress']['completed'], done['course_progress']['completion']), (1, 25))
+        first = self._progress(tour).completed_at
+        self._data(self._post(url + '/complete'))
+        self.assertEqual(self._progress(tour).completed_at, first)
+        self.assertFalse(self._data(self._get(url))['can_complete'])
+
+    def test_class_program_before_the_schools(self):
+        school = self._channel('orientation', name='School', sequence=1)
+        mine = self._channel('orientation', name='Mine', sequence=9, bxi_class_ids=[(6, 0, self.course.ids)])
+        self.assertEqual(self._data(self._get(self.URL))['program']['id'], mine.id)
+        self.assertEqual(self._data(self._get(self.URL, 'le_other'))['program']['id'], school.id)
+        lesson = self._lesson(mine)
+        self._error(self._get('%s/modules/%s' % (self.URL, lesson.id), 'le_other'), 404, 'not_found')
+        self._error(self._post('%s/modules/%s/complete' % (self.URL, lesson.id), login='le_other'), 404, 'not_found')
+
+    def test_other_school(self):
+        company = self.env['res.company'].create({'name': 'LE other school'})
+        self._channel('orientation', bxi_company_id=company.id)
+        self.assertIsNone(self._data(self._get(self.URL))['program'])
+
+    def test_watching(self):
+        lesson = self._lesson(self._channel('orientation'), minutes=10)
+        url = '%s/modules/%s/progress' % (self.URL, lesson.id)
+        self._data(self._post(url, {'position_seconds': 590, 'watched_seconds': 590}))
+        self.assertEqual(self._progress(lesson).watched_seconds, 0, 'No time has passed.')
+        self._past(lesson, 60)
+        data = self._data(self._post(url, {'position_seconds': 120, 'watched_seconds': 600}))
+        self.assertIn(self._progress(lesson).watched_seconds, range(118, 125), 'Double speed at most.')
+        self.assertEqual((data['status']['key'], data['position_seconds']), ('in_progress', 120))
+        self._past(lesson, 100000)
+        self._data(self._post(url, {'position_seconds': 100, 'watched_seconds': 86400}))
+        progress = self._progress(lesson)
+        self.assertLessEqual(progress.watched_seconds, 725, 'One report adds ten minutes at most.')
+        self.assertTrue(progress.completed, 'Everything seen, and the end reached.')
+
+    def test_jumping_to_the_end_is_not_watching(self):
+        lesson = self._lesson(self._channel('orientation'), minutes=10)
+        url = '%s/modules/%s/progress' % (self.URL, lesson.id)
+        data = self._data(self._post(url, {'position_seconds': 9999, 'watched_seconds': 0}))
+        self.assertEqual((data['percent'], data['position_seconds'], data['status']['key']), (0, 600, 'not_started'))
+        self._past(lesson, 300)
+        data = self._data(self._post(url, {'position_seconds': 600, 'watched_seconds': 300}))
+        self.assertEqual((round(data['percent']), data['course_progress']['time_spent_minutes']), (50, 5))
+
+    def test_no_duration(self):
+        lesson = self._lesson(self._channel('orientation'), minutes=0)
+        url = '%s/modules/%s' % (self.URL, lesson.id)
+        self.assertEqual(self._data(self._post(url + '/progress', {'position_seconds': 5}))['percent'], 0)
+        self.assertEqual(self._data(self._post(url + '/complete'))['percent'], 100)
+
+    def test_bad_values(self):
+        lesson = self._lesson(self._channel('orientation'))
+        url = '%s/modules/%s/progress' % (self.URL, lesson.id)
+        for bad in (None, 'x', -1, True, 10 ** 9, [1]):
+            self._error(self._post(url, {'position_seconds': bad}), 400, 'invalid_position_seconds')
+            if bad is not None:
+                self._error(self._post(url, {'position_seconds': 1, 'watched_seconds': bad}), 400,
+                            'invalid_watched_seconds')
+        self._error(self._post(url, {}), 400, 'invalid_position_seconds')
+
+    def test_parent_looks_only(self):
+        lesson = self._lesson(self._channel('orientation'))
+        url = '%s/modules/%s' % (self.URL, lesson.id)
+        self.assertEqual(self._data(self._get(self.URL, 'le_parent'))['student']['id'], self.student.id)
+        detail = self._data(self._get(url, 'le_parent'))
+        self.assertEqual((detail['views'], detail['can_complete']), (0, False))
+        for action, body in (('/complete', {}), ('/progress', {'position_seconds': 1})):
+            self._error(self._post(url + action, body, 'le_parent'), 403, 'students_only')
+        self.assertFalse(self._progress(lesson))
+
+    def test_staff(self):
+        self._channel('orientation')
+        self._error(self._get(self.URL, 'le_office'), 400, 'missing_student_id')
+        self._data(self._get('%s?student_id=%s' % (self.URL, self.student.id), 'le_office'))
+        self._error(self._get('%s?student_id=%s' % (self.URL, self.student.id), 'le_other'), 403, 'forbidden')
+        self.assertEqual(self.url_open(self.URL).status_code, 401)
+
+
+@tagged('post_install', '-at_install')
+class TestClassroomLectures(LecturesCase):
+    URL = '/api/v1/student/lectures'
+
+    def _url(self, lesson, action=''):
+        return '%s/%s%s' % (self.URL, lesson.id, action)
+
+    def test_courses(self):
+        subject = self.env['op.subject'].create({'name': 'LE CS', 'code': 'LECS', 'type': 'theory'})
+        dsa = self._channel(bxi_subject_id=subject.id, bxi_teacher_id=self.teacher.id)
+        one, two = self._lesson(dsa, 'One'), self._lesson(dsa, 'Two')
+        self._channel(name='Draft', is_published=False)
+        self._channel('course', name='Plain eLearning')
+        self._channel(name='Other class', bxi_class_ids=[(6, 0, self.other_course.ids)])
+        self._data(self._post(self._url(one, '/complete')))
+        rows = self._data(self._get(self.URL + '/courses'))['courses']
+        self.assertEqual([r['id'] for r in rows], [dsa.id])
+        self.assertEqual((rows[0]['progress']['completed'], rows[0]['progress']['completion'],
+                          rows[0]['next_lecture']['id'], rows[0]['teacher']['id']), (1, 50, two.id, self.teacher.id))
+
+    def test_sections(self):
+        second = self.env['op.batch'].create({
+            'name': 'LE9 B', 'code': 'LE9-B2', 'course_id': self.course.id,
+            'start_date': '2026-04-01', 'end_date': '2027-03-31'})
+        lesson = self._lesson(self._channel(bxi_section_ids=[(6, 0, second.ids)]))
+        self.assertEqual(self._data(self._get(self.URL + '/courses'))['courses'], [])
+        self._error(self._get(self._url(lesson)), 404, 'not_found')
+        lesson.channel_id.bxi_section_ids = self.section
+        self._data(self._get(self._url(lesson)))
+
+    def test_course(self):
+        dsa = self._channel()
+        day = timedelta(days=1)
+        self._lesson(dsa, 'Old', bxi_lecture_date=self.today - day)
+        today = self._lesson(dsa, 'Today', bxi_lecture_date=self.today)
+        self._material(dsa)
+        url = '%s/courses/%s' % (self.URL, dsa.id)
+        data = self._data(self._get(url))
+        self.assertEqual([r['number'] for r in data['lectures']], [1, 2])
+        self.assertEqual((len(data['materials']), data['can_download']), (1, True))
+        picked = self._data(self._get('%s?date=%s' % (url, self.today)))
+        self.assertEqual([(r['id'], r['number']) for r in picked['lectures']], [(today.id, 2)])
+        self.assertEqual(picked['progress']['total'], 2)
+        self.assertEqual(len(picked['lecture_dates']), 2)
+        self._error(self._get(url + '?date=x'), 400, 'invalid_date')
+        self._error(self._get(url, 'le_other'), 404, 'not_found')
+
+    def test_live(self):
+        dsa = self._channel()
+        hour = timedelta(hours=1)
+        lesson = self._lesson(dsa, bxi_video_url=False, bxi_live_url='https://meet.example.com/x',
+                              bxi_live_start=self.now + hour, bxi_live_end=self.now + 2 * hour)
+        detail = self._data(self._get(self._url(lesson)))
+        self.assertEqual((detail['status']['key'], detail['live']['status'], detail['live']['join_url'],
+                          detail['can_complete']), ('upcoming', 'upcoming', None, False))
+        self._error(self._post(self._url(lesson, '/complete')), 400, 'not_started')
+        self._error(self._post(self._url(lesson, '/progress'), {'position_seconds': 1}), 400, 'not_started')
+        lesson.bxi_live_start = self.now + timedelta(minutes=10)
+        self.assertTrue(self._data(self._get(self._url(lesson)))['live']['join_url'])
+        lesson.bxi_live_start = self.now - hour
+        detail = self._data(self._get(self._url(lesson)))
+        self.assertEqual((detail['is_live'], detail['live']['status']), (True, 'live'))
+        self.assertTrue(self._data(self._get(self.URL + '/courses'))['courses'][0]['is_live'])
+        lesson.write({'bxi_live_start': self.now - 2 * hour, 'bxi_live_end': self.now - hour})
+        detail = self._data(self._get(self._url(lesson)))
+        self.assertEqual((detail['is_live'], detail['live']['status'], detail['live']['join_url']),
+                         (False, 'ended', None))
+        self.assertTrue(detail['can_complete'])
+
+    def test_lecture_date_follows_the_schools_time_zone(self):
+        self.env.company.resource_calendar_id.tz = 'Asia/Kolkata'
+        lesson = self._lesson(self._channel(), bxi_live_url='https://x.example.com',
+                              bxi_live_start='2026-12-10 20:00:00', bxi_live_end='2026-12-10 21:00:00')
+        self.assertEqual(fields.Date.to_string(lesson.bxi_lecture_date), '2026-12-11')
+
+    def test_syllabus(self):
+        dsa = self._channel()
+        url = '%s/courses/%s/syllabus' % (self.URL, dsa.id)
+        self.env['bxi.curriculum'].search([('class_ids', 'in', self.course.ids)]).class_ids = [(3, self.course.id)]
+        self._error(self._get(url), 404, 'no_syllabus')
+        board = self.env['bxi.board'].create({'name': 'LE Board'})
+        curriculum = self.env['bxi.curriculum'].create({
+            'name': 'LE Curriculum', 'board_id': board.id, 'description': 'All', 'class_ids': [(6, 0, self.course.ids)]})
+        self._error(self._get(url), 404, 'no_syllabus')
+        curriculum.approval_status = 'approved'
+        self.assertEqual(self._data(self._get(url))['curriculum']['id'], curriculum.id)
+        self._material(dsa, 'Syllabus', kind='syllabus')
+        data = self._data(self._get(url))
+        self.assertEqual((data['type'], data['file']['name']), ('file', 'Syllabus'))
+
+    def test_download(self):
+        dsa = self._channel()
+        url = '%s/courses/%s/download' % (self.URL, dsa.id)
+        self._error(self._get(url), 404, 'no_files')
+        lesson, draft = self._lesson(dsa), self._lesson(dsa, 'Draft', is_published=False)
+        self._material(dsa, 'Same', b'one')
+        self._material(dsa, 'Same', b'two', slide_id=lesson.id)
+        self._material(dsa, '../../etc/x', b'three')
+        self._material(dsa, 'Hidden', b'no', slide_id=draft.id)
+        self._material(dsa, 'Link', None, link='https://example.com')
+        resp = self._get(url)
+        self.assertEqual((resp.status_code, resp.headers['Content-Type']), (200, 'application/zip'))
+        with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
+            names = archive.namelist()
+            self.assertEqual(len(names), 3)
+            self.assertIn('Same.pdf', names)
+            self.assertIn('Same (2).pdf', names)
+            self.assertFalse([n for n in names if '/' in n or n.startswith('.')])
+            self.assertEqual(archive.read('Same.pdf'), b'one')
+        with patch.object(lectures, 'MAX_ZIP_BYTES', 3):
+            self._error(self._get(url), 413, 'too_large')
+        self._error(self._get(url, 'le_other'), 404, 'not_found')
+
+    def test_file_links(self):
+        dsa = self._channel()
+        lesson = self._lesson(dsa)
+        pdf = self._material(dsa, slide_id=lesson.id)
+        other = self._material(dsa, 'Other')
+        row = self._data(self._get(self._url(lesson)))['files'][0]
+        self.assertEqual((row['format'], row['size']), ('PDF', len(b'%PDF-1.4 x')))
+        resp = self.url_open(row['view_url'])
+        self.assertEqual((resp.status_code, resp.content[:5]), (200, b'%PDF-'))
+        self.assertIn('attachment', self.url_open(row['download_url']).headers['Content-Disposition'])
+        moved = row['view_url'].replace('/files/%s' % pdf.id, '/files/%s' % other.id)
+        self._error(self.url_open(moved), 403, 'invalid_link')
+        self._error(self.url_open(row['view_url'].replace('/files/%s' % pdf.id, '/files/999999999')), 403,
+                    'invalid_link')
+        with patch.object(file_links.time, 'time', return_value=file_links.time.time() + 2 * 3600):
+            self._error(self.url_open(row['view_url']), 403, 'link_expired')
+        lesson.is_published = False
+        self._error(self.url_open(row['view_url']), 404, 'not_found')
+        lesson.is_published = True
+        dsa.bxi_class_ids = self.other_course
+        self._error(self.url_open(row['view_url']), 404, 'not_found')
+
+    def test_html_is_a_download(self):
+        dsa = self._channel()
+        self._material(dsa, 'Page', b'<html><script>alert(1)</script></html>', file_name='p.html')
+        row = self._data(self._get('%s/courses/%s' % (self.URL, dsa.id)))['materials'][0]
+        self.assertIn('attachment', self.url_open(row['view_url']).headers['Content-Disposition'])
+
+    def test_image(self):
+        dsa = self._channel()
+        out = io.BytesIO()
+        Image.new('RGB', (40, 30), 'blue').save(out, 'PNG')
+        lesson = self._lesson(dsa, image_1920=base64.b64encode(out.getvalue()))
+        url = self._data(self._get(self._url(lesson)))['image_url']
+        resp = self.url_open(url)
+        self.assertEqual((resp.status_code, resp.headers['Content-Type'].split('/')[0]), (200, 'image'))
+        self._error(self.url_open(url + 'x'), 403, 'invalid_link')
+        dsa.is_published = False
+        self._error(self.url_open(url), 404, 'not_found')
+
+    def test_notes_are_private(self):
+        lesson = self._lesson(self._channel())
+        url = self._url(lesson, '/my-notes')
+        self.assertIsNone(self._data(self._get(url))['note'])
+        self.assertEqual(self._data(self._post(url, {'note': ' Big O \x00'}))['note'], 'Big O')
+        self._data(self._post(url, {'note': 'Second'}))
+        self.assertEqual(self._data(self._get(url))['note'], 'Second')
+        self.assertEqual(self.env['bxi.lecture.note'].search_count([('slide_id', '=', lesson.id)]), 1)
+        for login in ('le_parent', 'le_office'):
+            query = '?student_id=%s' % self.student.id
+            self._error(self._get(url + query, login), 403, 'students_only')
+            self._error(self._post(url, {'note': 'x', 'student_id': self.student.id}, login), 403, 'students_only')
+        note = self.env['bxi.lecture.note'].search([('slide_id', '=', lesson.id)])
+        for user in (self.office_user, self.teacher_user, self.env.ref('base.user_admin')):
+            with self.assertRaises(AccessError):
+                note.with_user(user).read(['note'])
+        self._error(self._post(url, {'note': 5}), 400, 'invalid_note')
+        self._error(self._post(url, {'note': 'x' * 20001}), 400, 'note_too_long')
+        self.assertIsNone(self._data(self._post(url, {'note': ''}))['note'])
+        self.assertFalse(note.exists())
+
+    def test_question(self):
+        lesson = self._lesson(self._channel(bxi_teacher_id=self.teacher.id))
+        url = self._url(lesson, '/questions')
+        data = self._data(self._post(url, {'question': 'Why Big O?'}), 201)
+        self.assertEqual((data['teacher']['id'], data['lecture']['id'], data['state']),
+                         (self.teacher.id, lesson.id, 'open'))
+        self.assertEqual(self.env['bxi.student.doubt'].browse(data['id']).bxi_slide_id, lesson)
+        self.assertEqual(len(self.env['bxi.notification'].search([
+            ('user_id', '=', self.teacher_user.id), ('category', '=', 'doubt')])), 1)
+        self.assertIn(data['id'], [d['id'] for d in self._data(self._get('/api/v1/doubts'))['doubts']])
+        self._error(self._post(url, {'question': 'x'}, 'le_parent'), 403, 'students_only')
+        for bad in (None, '', '  ', 5):
+            self._error(self._post(url, {'question': bad}), 400, 'missing_question')
+        self._error(self._post(url, {'question': 'x' * 4001}), 400, 'question_too_long')
+
+    def test_share(self):
+        lesson = self._lesson(self._channel())
+        url = self._data(self._post(self._url(lesson, '/share')))['url']
+        self.assertEqual(self.url_open(url).status_code, 401)
+        self._error(self._get(url.replace(self.base_url(), ''), 'le_other'), 404, 'not_found')
+        self._data(self._get(url.replace(self.base_url(), '')))
+        self.env['ir.config_parameter'].set_param(lectures.SHARE_PARAM, 'https://portal.example.com/')
+        self.assertEqual(self._data(self._post(self._url(lesson, '/share'), login='le_parent'))['url'],
+                         'https://portal.example.com/lectures/%s' % lesson.id)
+
+    def test_kinds_do_not_mix(self):
+        module = self._lesson(self._channel('orientation'))
+        lecture = self._lesson(self._channel())
+        self._error(self._get(self._url(module)), 404, 'not_found')
+        self._error(self._get('/api/v1/student/orientation/modules/%s' % lecture.id), 404, 'not_found')
+
+    def test_video_links(self):
+        dsa = self._channel()
+        for link, provider, video_id in (
+                ('https://youtu.be/abcdefghijk?t=3', 'youtube', 'abcdefghijk'),
+                ('https://www.youtube.com/watch?list=x&v=abcdefghijk', 'youtube', 'abcdefghijk'),
+                ('https://vimeo.com/123456', 'vimeo', '123456'), ('https://example.com/a.mp4', 'link', None)):
+            lesson = self._lesson(dsa, bxi_video_url=link)
+            video = self._data(self._get(self._url(lesson)))['video']
+            self.assertEqual((video['provider'], video['video_id']), (provider, video_id), link)
+
+    # -- staff ------------------------------------------------------------------------
+
+    def test_never_open_on_the_website(self):
+        dsa = self._channel(visibility='public', enroll='public')
+        self.assertEqual((dsa.visibility, dsa.enroll), ('members', 'invite'))
+        dsa.write({'visibility': 'public', 'enroll': 'public'})
+        self.assertEqual((dsa.visibility, dsa.enroll), ('members', 'invite'))
+        plain = self._channel('course', visibility='public', enroll='public')
+        self.assertEqual(plain.visibility, 'public')
+        plain.write({'bxi_kind': 'lecture', 'bxi_class_ids': [(6, 0, self.course.ids)]})
+        self.assertEqual(plain.visibility, 'members')
+        (dsa | self._channel('course')).write({'visibility': 'connected'})
+        self.assertEqual(dsa.visibility, 'members')
+        lesson = self._lesson(dsa, is_preview=True)
+        self.assertFalse(lesson.with_user(self.student_user).search([('id', '=', lesson.id)]))
+        self._error(self._get('/api/v1/elearning/lessons/%s' % lesson.id), 404, 'not_found')
+
+    def test_checks(self):
+        with self.assertRaises(ValidationError):
+            self._channel(bxi_class_ids=False)
+        with self.assertRaises(ValidationError):
+            self._channel(bxi_section_ids=[(6, 0, self.other_section.ids)])
+        dsa = self._channel()
+        for vals in ({'bxi_live_url': 'javascript:alert(1)', 'bxi_live_start': self.now,
+                      'bxi_live_end': self.now + timedelta(hours=1)},
+                     {'bxi_live_url': 'https://x.example.com'},
+                     {'bxi_live_start': self.now, 'bxi_live_end': self.now},
+                     {'bxi_video_url': 'javascript:alert(1)'}):
+            with self.assertRaises(ValidationError):
+                self._lesson(dsa, **vals)
+        with self.assertRaises(ValidationError):
+            self._material(dsa, content=None)
+        with self.assertRaises(ValidationError):
+            self._material(dsa, content=None, link='javascript:alert(1)')
+        with self.assertRaises(ValidationError):
+            self._material(dsa, link='https://example.com')
+        lesson = self._lesson(dsa)
+        with self.assertRaises(ValidationError):
+            self._material(self._channel(name='Else'), slide_id=lesson.id)
+
+    def test_officer_sees_own_courses(self):
+        officer = mail_new_test_user(self.env, login='le_officer', password=PASSWORD,
+                                     groups='base.group_user,website_slides.group_website_slides_officer')
+        mine, other = self._channel(user_id=officer.id), self._channel(name='Other')
+        own, theirs = self._material(mine), self._material(other)
+        visible = self.env['bxi.learning.material'].with_user(officer).search([('id', 'in', (own | theirs).ids)])
+        self.assertEqual(visible, own)
+        lesson = self._lesson(mine)
+        self._data(self._get(self._url(lesson)))
+        progress = self._progress(lesson).with_user(officer)
+        self.assertEqual(progress.percent, 0)
+        with self.assertRaises(AccessError):
+            progress.write({'completed': True})
+
+    def test_students_have_no_model_access(self):
+        for model in ('bxi.learning.material', 'bxi.learning.progress', 'bxi.lecture.note'):
+            with self.assertRaises(AccessError):
+                self.env[model].with_user(self.student_user).search([])

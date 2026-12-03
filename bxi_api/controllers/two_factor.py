@@ -18,7 +18,7 @@ from odoo.exceptions import AccessDenied
 from odoo.http import request
 from odoo.tools.misc import consteq, hmac
 
-from .auth import api_error, api_response, json_field, rate_limit, require_auth, require_recent_auth
+from .auth import api_error, api_response, json_body, json_field, rate_limit, require_auth, require_recent_auth
 
 MFA_TOKEN_TTL = 300
 MFA_SCOPE = 'bxi_api.login_2fa'
@@ -73,7 +73,7 @@ class BxiApiTwoFactorController(http.Controller):
         the same body as /auth/login."""
         from .main import BxiApiAuthController
 
-        payload = request.get_json_data() or {}
+        payload = json_body()
         code = _code(payload)
         if not payload.get('mfa_token') or code is None:
             return api_error('mfa_token and a 6-digit code are required.', status=400, code='missing_credentials')
@@ -118,7 +118,7 @@ class BxiApiTwoFactorController(http.Controller):
     def enable(self, **kwargs):
         """{"setup_id", "code"}: the first code from the authenticator app
         turns two-factor authentication on."""
-        payload = request.get_json_data() or {}
+        payload = json_body()
         code = _code(payload)
         try:
             setup_id = int(payload.get('setup_id'))
@@ -146,7 +146,7 @@ class BxiApiTwoFactorController(http.Controller):
         user = request.env.user.sudo()
         if not user.totp_enabled:
             return api_error('Two-factor authentication is already off.', status=400, code='2fa_not_enabled')
-        code = _code(request.get_json_data() or {})
+        code = _code(json_body())
         if code is None:
             return api_error('A 6-digit code is required.', status=400, code='missing_fields')
         if not check_totp(user, code):

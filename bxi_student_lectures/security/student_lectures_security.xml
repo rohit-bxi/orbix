@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="rule_learning_material_officer" model="ir.rule">
+        <field name="name">Learning Material: officers, their own courses</field>
+        <field name="model_id" ref="model_bxi_learning_material"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_learning_material_manager" model="ir.rule">
+        <field name="name">Learning Material: managers, all</field>
+        <field name="model_id" ref="model_bxi_learning_material"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
+    <record id="rule_learning_progress_officer" model="ir.rule">
+        <field name="name">Lecture Progress: officers, their own courses</field>
+        <field name="model_id" ref="model_bxi_learning_progress"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_learning_progress_manager" model="ir.rule">
+        <field name="name">Lecture Progress: managers, all</field>
+        <field name="model_id" ref="model_bxi_learning_progress"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
+</odoo>

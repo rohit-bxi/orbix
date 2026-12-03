@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_slide_channel_form_bxi_lectures" model="ir.ui.view">
+        <field name="name">slide.channel.form.bxi.lectures</field>
+        <field name="model">slide.channel</field>
+        <field name="inherit_id" ref="website_slides.view_slide_channel_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='description']" position="before">
+                <page name="bxi_school_app" string="School App">
+                    <group>
+                        <group>
+                            <field name="bxi_kind"/>
+                            <field name="bxi_subject_id" invisible="bxi_kind != 'lecture'"/>
+                            <field name="bxi_teacher_id" invisible="bxi_kind != 'lecture'"/>
+                        </group>
+                        <group invisible="bxi_kind == 'course'">
+                            <field name="bxi_class_ids" widget="many2many_tags" required="bxi_kind == 'lecture'"
+                                   options="{'no_create': True}"/>
+                            <field name="bxi_section_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="bxi_company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="bxi_material_ids" invisible="bxi_kind == 'course'"
+                           domain="[('slide_id', '=', False)]">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="kind"/>
+                            <field name="description" optional="show"/>
+                            <field name="file" filename="file_name"/>
+                            <field name="file_name" column_invisible="1"/>
+                            <field name="link"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_slide_slide_form_bxi_lectures" model="ir.ui.view">
+        <field name="name">slide.slide.form.bxi.lectures</field>
+        <field name="model">slide.slide</field>
+        <field name="inherit_id" ref="website_slides.view_slide_slide_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='description']" position="after">
+                <page name="bxi_school_app" string="School App">
+                    <group>
+                        <group string="Lecture">
+                            <field name="bxi_kind" invisible="1"/>
+                            <field name="bxi_lecture_date"/>
+                            <field name="bxi_icon"/>
+                        </group>
+                        <group string="Live Class">
+                            <field name="bxi_live_url" placeholder="https://"/>
+                            <field name="bxi_live_start" required="bxi_live_url"/>
+                            <field name="bxi_live_end" required="bxi_live_url"/>
+                        </group>
+                    </group>
+                    <field name="bxi_material_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="kind"/>
+                            <field name="file" filename="file_name"/>
+                            <field name="file_name" column_invisible="1"/>
+                            <field name="link"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_orientation_program" model="ir.actions.act_window">
+        <field name="name">Orientation Programs</field>
+        <field name="res_model">slide.channel</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('bxi_kind', '=', 'orientation')]</field>
+        <field name="context">{'default_bxi_kind': 'orientation'}</field>
+    </record>
+    <record id="action_lecture_course" model="ir.actions.act_window">
+        <field name="name">Classroom Lectures</field>
+        <field name="res_model">slide.channel</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('bxi_kind', '=', 'lecture')]</field>
+        <field name="context">{'default_bxi_kind': 'lecture'}</field>
+    </record>
+</odoo>

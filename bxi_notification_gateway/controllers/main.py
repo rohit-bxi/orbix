@@ -6,7 +6,9 @@ from odoo import http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_field, rate_limit, require_auth
+from odoo.addons.bxi_api.controllers.auth import (
+    api_error, api_response, json_body, json_field, rate_limit, require_auth,
+)
 from odoo.addons.bxi_api.controllers.main import BxiApiAuthController
 
 
@@ -40,7 +42,7 @@ class BxiOtpController(http.Controller):
     @http.route('/api/v1/otp/request', type='http', auth='public', methods=['POST'], csrf=False)
     @rate_limit('otp_request', limit=5)
     def request_otp(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         phone = (payload.get('phone') or '').strip()
         if not phone:
             return api_error('phone is required.', status=400, code='missing_phone')
@@ -61,7 +63,7 @@ class BxiOtpController(http.Controller):
     # fast one IP can try codes for a phone number.
     @rate_limit('otp_verify', limit=10, key=json_field('phone'))
     def verify_otp(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         phone = (payload.get('phone') or '').strip()
         code = (payload.get('otp') or '').strip()
         if not phone or not code:
@@ -79,7 +81,7 @@ class BxiOtpController(http.Controller):
         checked (and consumed) before the phone is matched to an account,
         so this route can't be used to probe which numbers are registered.
         """
-        payload = request.get_json_data()
+        payload = json_body()
         phone = (payload.get('phone') or '').strip()
         code = (payload.get('otp') or '').strip()
         if not phone or not code:
@@ -130,7 +132,7 @@ class BxiOtpController(http.Controller):
         Always answers `requested: true`, whether or not the account
         exists, so it can't be used to discover registered logins or
         numbers."""
-        payload = request.get_json_data()
+        payload = json_body()
         phone = (payload.get('phone') or '').strip()
         login = (payload.get('login') or '').strip()
         if not phone and not login:
@@ -145,7 +147,7 @@ class BxiOtpController(http.Controller):
     @http.route('/api/v1/auth/password/reset', type='http', auth='public', methods=['POST'], csrf=False)
     @rate_limit('password_reset', limit=10)
     def reset_password(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         phone = (payload.get('phone') or '').strip()
         login = (payload.get('login') or '').strip()
         code = (payload.get('otp') or '').strip()

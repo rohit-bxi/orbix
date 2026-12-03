@@ -6,7 +6,9 @@ from odoo import fields, http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, rate_limit, require_auth, require_step_up
+from odoo.addons.bxi_api.controllers.auth import (
+    api_error, api_response, json_body, rate_limit, require_auth, require_step_up,
+)
 
 from ..models.aadhaar import AadhaarInUseError, mask_aadhaar
 
@@ -119,7 +121,7 @@ class BxiIdentityVerificationController(http.Controller):
     @require_auth
     @require_step_up
     def submit_aadhar(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         subject_type = payload.get('subject_type')
         subject_id = payload.get('subject_id')
         raw_number = payload.get('aadhar_number', payload.get('aadhaar_number'))
@@ -176,7 +178,7 @@ class BxiIdentityVerificationController(http.Controller):
         'pending'). A verified number can then be used for Aadhaar login."""
         if not _is_reviewer(request.env.user):
             return api_error('Not authorized to review Aadhaar numbers.', status=403, code='forbidden')
-        payload = request.get_json_data() or {}
+        payload = json_body()
         decision = payload.get('decision')
         if decision not in ('verify', 'reject'):
             return api_error('decision must be verify or reject.', status=400, code='invalid_decision')
@@ -204,7 +206,7 @@ class BxiIdentityVerificationController(http.Controller):
     @require_auth
     @require_step_up
     def submit_face(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         subject_type = payload.get('subject_type')
         subject_id = payload.get('subject_id')
         image = payload.get('image')
@@ -232,7 +234,7 @@ class BxiIdentityVerificationController(http.Controller):
         - unknown number, wrong date, or a record without a date of birth -
         gets the same answer, so the route can't be used to look students up.
         """
-        payload = request.get_json_data()
+        payload = json_body()
         parent = _own_parent_record(request.env)
         if not parent:
             return api_error('No parent record is linked to this account.', status=403, code='not_a_parent')
@@ -261,7 +263,7 @@ class BxiIdentityVerificationController(http.Controller):
     @require_auth
     @require_step_up
     def unlink_student(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         student_id = payload.get('student_id')
         if not student_id:
             return api_error('student_id is required.', status=400, code='missing_fields')

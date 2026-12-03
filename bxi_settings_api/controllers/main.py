@@ -5,7 +5,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, require_auth
 
 # group -> {field_name: (config_parameter key, is_secret)}
 SETTINGS_REGISTRY = {
@@ -48,7 +48,7 @@ class BxiSettingsApiController(http.Controller):
         if not request.env.user.has_group('base.group_system'):
             return api_error('Not authorized. Full administration access is required.', status=403, code='forbidden')
 
-        payload = request.get_json_data()
+        payload = json_body()
         ICP = request.env['ir.config_parameter'].sudo()
         updated = []
         for group, fields_map in payload.items():

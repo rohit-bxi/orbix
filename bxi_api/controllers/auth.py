@@ -19,6 +19,7 @@ from functools import wraps
 
 import psycopg2
 import psycopg2.errors
+from werkzeug.exceptions import abort
 
 import odoo.modules.module
 from odoo.exceptions import AccessError, MissingError, UserError
@@ -52,6 +53,25 @@ def api_file_response(content, filename, mimetype='application/pdf'):
     ])
 
 
+def json_body():
+    """The request's JSON object, or {} when it has no body.
+
+    Anything else - broken JSON, or a list, text or number where an object
+    is expected - ends the request with a 400. Reading the body with
+    ``request.get_json_data()`` instead turned all of these into a 500."""
+    if not request.httprequest.get_data():
+        return {}
+    try:
+        payload = request.get_json_data()
+    except (ValueError, RecursionError):
+        abort(api_error('The request body is not valid JSON.', status=400, code='invalid_json'))
+    if payload is None:
+        return {}
+    if not isinstance(payload, dict):
+        abort(api_error('Send a JSON object.', status=400, code='invalid_payload'))
+    return payload
+
+
 def parse_request(max_bytes=MAX_UPLOAD_BYTES):
     """Return (payload, files, error) for a POST that may carry files, each
     at most `max_bytes`.
@@ -75,18 +95,20 @@ def parse_request(max_bytes=MAX_UPLOAD_BYTES):
                 'mimetype': storage.mimetype or 'application/octet-stream',
             })
     else:
-        payload = request.get_json_data() if httprequest.get_data() else {}
-        payload = payload or {}
-        for entry in payload.pop('attachments', None) or []:
+        payload = json_body()
+        entries = payload.pop('attachments', None) or []
+        if not isinstance(entries, list):
+            return payload, [], api_error('attachments must be a list.', status=400, code='invalid_attachment')
+        for entry in entries:
             try:
                 content = base64.b64decode(entry.get('data') or '', validate=True)
-            except (binascii.Error, ValueError, AttributeError):
+            except (binascii.Error, ValueError, AttributeError, TypeError):
                 return payload, [], api_error(
                     'Attachment data must be base64-encoded.', status=400, code='invalid_attachment')
             files.append({
-                'name': entry.get('name') or 'upload',
+                'name': str(entry.get('name') or 'upload'),
                 'content': content,
-                'mimetype': entry.get('mimetype') or 'application/octet-stream',
+                'mimetype': str(entry.get('mimetype') or 'application/octet-stream'),
             })
     for file in files:
         if len(file['content']) > max_bytes:

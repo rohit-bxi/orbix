@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_learning_material_officer,bxi.learning.material.officer,model_bxi_learning_material,website_slides.group_website_slides_officer,1,1,1,1
+access_learning_progress_officer,bxi.learning.progress.officer,model_bxi_learning_progress,website_slides.group_website_slides_officer,1,0,0,0
+access_lecture_note_none,bxi.lecture.note.none,model_bxi_lecture_note,base.group_user,0,0,0,0

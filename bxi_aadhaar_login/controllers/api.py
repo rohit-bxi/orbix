@@ -14,7 +14,7 @@ from odoo import http
 from odoo.exceptions import AccessDenied
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, rate_limit, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, rate_limit, require_auth
 from odoo.addons.bxi_api.controllers.main import BxiApiAuthController
 from odoo.addons.bxi_identity_verification.models.aadhaar import clean_aadhaar, looks_like_aadhaar, normalize_aadhaar
 from odoo.addons.bxi_notification_gateway.models.otp_request import OTP_TTL_MINUTES
@@ -82,7 +82,7 @@ class BxiAadhaarAuthController(BxiApiAuthController):
     def login(self, **kwargs):
         """Also accepts {"login_type": "aadhaar", "login": "<Aadhaar>",
         "password", "device_name"?} - see is_aadhaar_login."""
-        payload = request.get_json_data() or {}
+        payload = json_body()
         if isinstance(payload, dict) and is_aadhaar_login(payload):
             return self._aadhaar_password_login(payload)
         return super().login(**kwargs)
@@ -128,7 +128,7 @@ class BxiAadhaarAuthController(BxiApiAuthController):
         account may use - so it can't be used to find registered numbers.
         Codes are limited to one a minute and five an hour per account; a
         repeat inside that window keeps the previous code valid."""
-        payload = request.get_json_data() or {}
+        payload = json_body()
         number = payload.get('aadhaar')
         if not isinstance(number, str) or not normalize_aadhaar(number):
             return _invalid_aadhaar()
@@ -164,7 +164,7 @@ class BxiAadhaarAuthController(BxiApiAuthController):
     @rate_limit('aadhaar_otp_login', limit=10)
     def aadhaar_otp_login(self, **kwargs):
         """{"aadhaar", "otp", "device_name"?} -> the normal login response."""
-        payload = request.get_json_data() or {}
+        payload = json_body()
         number = payload.get('aadhaar')
         code = str(payload.get('otp') or '').strip()
         if not number or not code:
@@ -212,7 +212,7 @@ class BxiAadhaarAuthController(BxiApiAuthController):
         otp_in_response is the testing switch (all schools on this server)."""
         if not request.env.user.has_group('base.group_system'):
             return api_error('Not authorized.', status=403, code='forbidden')
-        payload = request.get_json_data() or {}
+        payload = json_body()
         vals = {}
         for key, field_name in SETTING_FIELDS.items():
             if key in payload:

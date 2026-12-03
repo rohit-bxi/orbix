@@ -5,7 +5,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_body, parse_int, require_auth
 
 ROLE_TAG_XMLIDS = {
     'student': 'bxi_teacher_support.tag_role_student',
@@ -120,7 +120,7 @@ class BxiTeacherSupportController(http.Controller):
     @http.route('/api/v1/support/tickets', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_ticket(self, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         subject = (payload.get('subject') or '').strip()
         if not subject:
             return api_error('subject is required.', status=400, code='missing_subject')
@@ -158,7 +158,7 @@ class BxiTeacherSupportController(http.Controller):
     @http.route('/api/v1/support/tickets/<int:ticket_id>/reply', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def reply_ticket(self, ticket_id, **kwargs):
-        payload = request.get_json_data()
+        payload = json_body()
         body = (payload.get('body') or '').strip()
         if not body:
             return api_error('body is required.', status=400, code='missing_body')
