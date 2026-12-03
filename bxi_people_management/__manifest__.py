@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix People Management',
-    'version': '19.0.1.6.0',
+    'version': '19.0.1.7.0',
     'category': 'Education',
     'summary': 'Teacher profile, assignment and workload details for the user-management screens',
     'description': """
@@ -24,6 +24,8 @@
           students saved with the app's "Save Draft".
         - Parent: status, department / class from the children, Aadhaar
           Card / PAN Card / ID Proof documents and the Draft flag.
+        - Student documents uploaded by families: automatic checks of the
+          file, the school's verification and share links.
         - Parent - student relationship per linked student (Father of one,
           Guardian of another), and the relationships the app offers
           (Mother, Father, Guardian, Grandparents, Other).
@@ -47,6 +49,8 @@
         'views/staff_responsibility_views.xml',
         'views/op_faculty_views.xml',
         'views/op_student_parent_views.xml',
+        'views/student_document_views.xml',
+        'report/student_document_report.xml',
     ],
     'post_init_hook': 'post_init_hook',
     'installable': True,

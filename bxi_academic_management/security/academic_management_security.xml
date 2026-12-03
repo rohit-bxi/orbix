@@ -35,4 +35,58 @@
         <field name="perm_create">0</field>
         <field name="perm_unlink">0</field>
     </record>
+
+    <record id="student_remark_rule_company" model="ir.rule">
+        <field name="name">Report Card Remark: Multi-company</field>
+        <field name="model_id" ref="model_bxi_student_remark"/>
+        <field name="domain_force">[('company_id', 'in', [False] + company_ids)]</field>
+    </record>
+
+    <record id="student_remark_rule_teacher" model="ir.rule">
+        <field name="name">Report Card Remark: Teacher own remarks</field>
+        <field name="model_id" ref="model_bxi_student_remark"/>
+        <field name="domain_force">[('faculty_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+    </record>
+
+    <record id="ptm_request_rule_company" model="ir.rule">
+        <field name="name">PTM Request: Multi-company</field>
+        <field name="model_id" ref="model_bxi_ptm_request"/>
+        <field name="domain_force">[('company_id', 'in', [False] + company_ids)]</field>
+    </record>
+
+    <record id="ptm_request_rule_teacher" model="ir.rule">
+        <field name="name">PTM Request: Teacher own requests</field>
+        <field name="model_id" ref="model_bxi_ptm_request"/>
+        <field name="domain_force">[('teacher_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+    </record>
+
+    <record id="student_remark_rule_coordinator" model="ir.rule">
+        <field name="name">Report Card Remark: Academic coordinator all</field>
+        <field name="model_id" ref="model_bxi_student_remark"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_academic_coordinator'))]"/>
+    </record>
+
+    <record id="student_remark_rule_manager" model="ir.rule">
+        <field name="name">Report Card Remark: Academic manager all</field>
+        <field name="model_id" ref="model_bxi_student_remark"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_academic_manager'))]"/>
+    </record>
+
+    <record id="ptm_request_rule_coordinator" model="ir.rule">
+        <field name="name">PTM Request: Academic coordinator all</field>
+        <field name="model_id" ref="model_bxi_ptm_request"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_academic_coordinator'))]"/>
+    </record>
+
+    <record id="ptm_request_rule_manager" model="ir.rule">
+        <field name="name">PTM Request: Academic manager all</field>
+        <field name="model_id" ref="model_bxi_ptm_request"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_academic_manager'))]"/>
+    </record>
 </odoo>

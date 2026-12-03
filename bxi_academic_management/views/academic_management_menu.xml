@@ -42,11 +42,37 @@
               action="action_ptm_meeting"
               sequence="10"/>
 
+    <menuitem id="menu_ptm_request"
+              name="Meeting Requests"
+              parent="menu_event_root"
+              action="action_ptm_request"
+              sequence="20"/>
+
+    <menuitem id="menu_student_remark"
+              name="Report Card Remarks"
+              parent="menu_academic_management_root"
+              action="action_student_remark"
+              sequence="28"/>
+
     <menuitem id="menu_holiday"
               name="Holiday"
               parent="menu_academic_management_root"
               action="action_academic_holiday"
               sequence="40"/>
+
+    <!-- Teachers have no Academic Management menu. -->
+    <menuitem id="menu_ptm_request_teacher"
+              name="Meeting Requests"
+              parent="openeducat_core.menu_op_school_root"
+              action="action_ptm_request"
+              groups="openeducat_core.group_op_faculty"
+              sequence="30"/>
+    <menuitem id="menu_student_remark_teacher"
+              name="Report Card Remarks"
+              parent="openeducat_core.menu_op_school_root"
+              action="action_student_remark"
+              groups="openeducat_core.group_op_faculty"
+              sequence="31"/>
 
     <!-- Unify the standard Library "Media/Books" entry into the single Smart Book
          screen instead of keeping two separate menus/UIs for op.media records. -->

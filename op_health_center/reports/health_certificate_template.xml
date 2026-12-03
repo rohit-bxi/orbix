@@ -235,7 +235,7 @@
                                     <td class="lbl">Height / Weight</td>
                                     <td t-out="'%s cm / %s kg' % (latest_checkup['height_cm'] or '—', latest_checkup['weight_kg'] or '—')"/>
                                     <td class="lbl">BMI</td>
-                                    <td t-out="'%.1f (%s)' % (latest_checkup['bmi'], latest_checkup['bmi_category']) if latest_checkup['bmi'] else '—'"/>
+                                    <td t-out="'%.1f%s' % (latest_checkup['bmi'], ' (%s)' % latest_checkup['bmi_category'] if latest_checkup['bmi_category'] else '') if latest_checkup['bmi'] else '—'"/>
                                 </tr>
                             </table>
                         </div>

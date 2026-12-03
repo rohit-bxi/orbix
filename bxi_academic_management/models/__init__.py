@@ -8,3 +8,5 @@ from . import ptm_meeting
 from . import resource_calendar_leaves
 from . import subject_mapping
 from . import exam_schedule
+from . import student_remark
+from . import ptm_request

@@ -60,3 +60,6 @@ from . import preferences
 from . import career_report
 from . import relationships
 from . import student_scholarships
+from . import student_health
+from . import student_report_card
+from . import student_documents

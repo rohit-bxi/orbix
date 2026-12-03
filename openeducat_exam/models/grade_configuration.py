@@ -29,12 +29,39 @@ class OpGradeConfiguration(models.Model):
     min_per = fields.Integer('Minimum Percentage', required=True)
     max_per = fields.Integer('Maximum Percentage', required=True)
     result = fields.Char('Result to Display', required=True)
+    grade_point = fields.Float(
+        'Grade Point', digits=(4, 2),
+        help='GPA points of this grade, e.g. 4.0. Only the lowest grade may '
+             'have 0: while another one does, no GPA is shown.')
+
+    def _has_grade_points(self):
+        """Whether a GPA can be worked out: only the lowest grade may be
+        worth 0 points."""
+        return len(self) > 1 and all(
+            grade.grade_point for grade in self.sorted('min_per')[1:])
+
+    @api.constrains("grade_point")
+    def _check_grade_point(self):
+        for record in self:
+            if record.grade_point < 0:
+                raise ValidationError(_("Grade Point cannot be negative."))
+
+    def _for_percentage(self, percentage):
+        """The grade of `percentage` among these. Ranges are whole numbers,
+        so 80-89 covers everything below 90: 89.5 is not left without a
+        grade."""
+        for grade in self.sorted('min_per', reverse=True):
+            if grade.min_per <= percentage < grade.max_per + 1:
+                return grade
+        # Bonus marks: above 100 is the top grade.
+        return self.sorted('min_per', reverse=True)[:1] if percentage > 100 else self.browse()
 
     @api.constrains("max_per")
     def max_per_validation(self):
-        if self.max_per > 100:
-            raise ValidationError(_(
-                "Maximum percentage should not be greater than 100"))
-        if self.max_per < self.min_per:
-            raise ValidationError(_(
-                "Minimum percentage should be not greater than Maximum percentage"))
+        for record in self:
+            if record.max_per > 100:
+                raise ValidationError(_(
+                    "Maximum percentage should not be greater than 100"))
+            if record.max_per < record.min_per:
+                raise ValidationError(_(
+                    "Minimum percentage should be not greater than Maximum percentage"))

@@ -22066,6 +22066,578 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Health Report (student)",
+          "item": [
+            {
+              "name": "Health Report",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/health-report?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "health-report"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Vital signs, lab results, vaccines, allergies and medicines. Family and health staff only (403 for others)."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Report Card (student)",
+          "item": [
+            {
+              "name": "Academic Report Card",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/report-card?student_id={{student_id}}&academic_year_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "report-card"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "academic_year_id",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Subjects, grades, GPA and remarks. class_percentile is null when fewer than 10 students of the section have results."
+              },
+              "response": []
+            },
+            {
+              "name": "Download Report Card (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/report-card/pdf?student_id={{student_id}}&academic_year_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "report-card",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "academic_year_id",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The report card as a PDF file."
+              },
+              "response": []
+            },
+            {
+              "name": "Write Remark (teacher)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/report-card/remarks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "report-card",
+                    "remarks"
+                  ]
+                },
+                "description": "Teachers of the section only. subject_id and academic_year_id are optional. Sending it again changes the remark; an empty remark removes it. 400 no_academic_year when the school has no current year.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": 1,\n  \"subject_id\": 1,\n  \"remark\": \"Works hard and helps others.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Meeting Requests",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/meeting-requests?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "meeting-requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requests of this student and the teachers a parent may ask."
+              },
+              "response": []
+            },
+            {
+              "name": "Request a Meeting (parent)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/meeting-requests",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "meeting-requests"
+                  ]
+                },
+                "description": "Parents only (403 parents_only). teacher_id is optional: the class teacher by default. preferred_time: morning, afternoon, evening. 409 already_requested while a request for this teacher is open.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": 1,\n  \"teacher_id\": 1,\n  \"reason\": \"Discuss maths progress.\",\n  \"preferred_date\": \"2027-01-15\",\n  \"preferred_time\": \"morning\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Documents (student)",
+          "item": [
+            {
+              "name": "Documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents?student_id={{student_id}}&status=&doc_type=&limit=20&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "doc_type",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Totals and uploads, newest first. status: processing, needs_review, verified, rejected. Family and back office only."
+              },
+              "response": []
+            },
+            {
+              "name": "Upload Documents",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents"
+                  ]
+                },
+                "description": "Family only. multipart/form-data works too. PDF, JPG, PNG or DOCX, 10 MB each, 5 at a time, 50 for one student. doc_type is optional. 409 duplicate_document for a file sent before.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": 1,\n  \"attachments\": [\n    {\n      \"name\": \"transcript.pdf\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Document Details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Automatic checks, school record and links."
+              },
+              "response": []
+            },
+            {
+              "name": "Open File (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/file?token=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "file"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "No login: use the signed link from the document card."
+              },
+              "response": []
+            },
+            {
+              "name": "Replace File",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/replace",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "replace"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Family only, one file. Not for a verified document.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"attachments\": [\n    {\n      \"name\": \"transcript.pdf\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "delete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Family only. Not for a verified document."
+              },
+              "response": []
+            },
+            {
+              "name": "Share Document",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/share",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "share"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Family only, verified documents only. days: 1 to 30, default 7. Send {\"revoke\": true} to close every link.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"days\": 7\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Open Shared Document (no login)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/shared/:share_token",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    "shared",
+                    ":share_token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "share_token",
+                      "value": "{{share_token}}"
+                    }
+                  ]
+                },
+                "description": "404 when the link is wrong, closed or expired."
+              },
+              "response": []
+            },
+            {
+              "name": "Generate Certificate (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/certificate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "certificate"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "A letter saying the school checked this document. Verified documents only."
+              },
+              "response": []
+            },
+            {
+              "name": "Report Issue",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/report-issue",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "documents",
+                    ":document_id",
+                    "report-issue"
+                  ],
+                  "variable": [
+                    {
+                      "key": "document_id",
+                      "value": "{{document_id}}"
+                    }
+                  ]
+                },
+                "description": "Family only. Opens a support ticket.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"The document type is wrong.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ]
     }
@@ -22503,6 +23075,10 @@
     },
     {
       "key": "file_token",
+      "value": ""
+    },
+    {
+      "key": "share_token",
       "value": ""
     }
   ]

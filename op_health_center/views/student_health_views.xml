@@ -43,6 +43,36 @@
                             <field name="last_checkup_date" readonly="1"/>
                         </group>
                     </group>
+                    <group string="Allergies">
+                        <field name="allergy_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="name"/>
+                                <field name="severity"/>
+                                <field name="note"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Medicines">
+                        <field name="medication_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="name"/>
+                                <field name="dosage"/>
+                                <field name="start_date"/>
+                                <field name="end_date"/>
+                            </list>
+                        </field>
+                    </group>
+                    <group string="Lab Results">
+                        <field name="lab_result_ids" nolabel="1" colspan="2">
+                            <list editable="bottom">
+                                <field name="test_date"/>
+                                <field name="name"/>
+                                <field name="value"/>
+                                <field name="reference_range"/>
+                                <field name="status"/>
+                            </list>
+                        </field>
+                    </group>
                     <group string="Medical Notes">
                         <field name="medical_notes" nolabel="1"/>
                     </group>

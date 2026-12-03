@@ -53,7 +53,8 @@
                             <field name="height_cm"/>
                             <field name="weight_kg"/>
                             <field name="bmi" readonly="1"/>
-                            <field name="bmi_category" readonly="1"/>
+                            <field name="bmi_category"/>
+                            <field name="body_fat"/>
                             <field name="blood_pressure"/>
                         </group>
                     </group>
@@ -65,6 +66,7 @@
                         </group>
                         <group string="Outcome">
                             <field name="fitness_status"/>
+                            <field name="health_score"/>
                         </group>
                     </group>
                     <group string="Remarks">

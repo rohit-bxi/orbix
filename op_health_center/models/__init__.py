@@ -6,6 +6,7 @@ from . import health_vaccination
 from . import health_checkup
 from . import health_profile_mixin
 from . import student_health
+from . import student_medical
 from . import faculty_health
 from . import health_dashboard
 from . import bxi_health_dashboard

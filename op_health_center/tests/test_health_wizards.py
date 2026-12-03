@@ -12,7 +12,7 @@ class TestHealthWizards(TransactionCase):
         cls.student = cls.env['op.student'].create({
             'first_name': 'Wendy', 'last_name': 'Wiz',
             'gr_no': 'HLTW-001', 'gender': 'f',
-            'birth_date': '2013-06-20', 'blood_group': 'O+',
+            'birth_date': '2000-01-01', 'blood_group': 'O+',
         })
         cls.vaccine_type = cls.env['op.health.vaccine.type'].create({
             'name': 'Polio', 'code': 'POL',
