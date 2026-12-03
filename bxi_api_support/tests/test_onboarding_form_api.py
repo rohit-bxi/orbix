@@ -138,6 +138,70 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
             self._fields(email=None, phone=None, blood_group=None, street2=None), self._files(without=('image',))))
         self.assertFalse(record.email or record.phone or record.blood_group or record.image_1920)
 
+    # -- the person other than father and mother -----------------------------------
+
+    def _other(self, **overrides):
+        return dict({'other_name': 'Hari Formtest', 'other_relationship_id': self.uncle.id,
+                     'other_occupation': 'Farmer', 'other_phone': '9800044444', 'other_email': 'Hari@Example.com'},
+                    **overrides)
+
+    @property
+    def uncle(self):
+        Relationship = self.env['op.parent.relationship']
+        return Relationship.search([('name', '=', 'Form Uncle')]) or Relationship.create({'name': 'Form Uncle'})
+
+    def test_apply_with_other_person(self):
+        record = self._application(self._post(self._fields(**self._other())))
+        self.assertEqual((record.other_name, record.other_relationship_id, record.other_occupation,
+                          record.other_phone, record.other_email),
+                         ('Hari Formtest', self.uncle, 'Farmer', '9800044444', 'hari@example.com'))
+        row = self.url_open('/api/v1/onboarding/%s' % record.id, headers=self._admin()).json()['data']
+        self.assertEqual(row['other'], {
+            'name': 'Hari Formtest', 'occupation': 'Farmer', 'phone': '9800044444', 'email': 'hari@example.com',
+            'existing_parent': None, 'relationship': {'id': self.uncle.id, 'name': 'Form Uncle'}})
+        for q in ('Hari Form', '9800044444'):
+            rows = self.url_open('/api/v1/onboarding?q=%s' % q, headers=self._admin()).json()['data']['onboarding']
+            self.assertEqual([(r['id'], r['other_name'], r['other_phone']) for r in rows],
+                             [(record.id, 'Hari Formtest', '9800044444')])
+
+    def test_apply_other_person_is_optional(self):
+        blank = dict.fromkeys(self._other(), '')
+        record = self._application(self._post(self._fields(**blank)))
+        self.assertFalse(record.other_name or record.other_phone or record.other_relationship_id)
+
+    def test_apply_other_person_wrong_values(self):
+        father = self.env['op.parent.relationship'].search([('name', '=ilike', 'father')], limit=1) \
+            or self.env['op.parent.relationship'].create({'name': 'Father'})
+        for values, code in (
+                ({'other_name': None}, 'missing_other_name'), ({'other_phone': ' '}, 'missing_other_phone'),
+                ({'other_phone': '12'}, 'invalid_other_phone'), ({'other_email': 'nope'}, 'invalid_other_email'),
+                ({'other_name': 'x' * 129}, 'invalid_other_name'),
+                ({'other_relationship_id': 99999999}, 'invalid_other_relationship_id'),
+                ({'other_relationship_id': 'uncle'}, 'invalid_other_relationship_id'),
+                ({'other_relationship_id': father.id}, 'invalid_other_relationship_id')):
+            self._assert_error(self._post(self._fields(**self._other(**values))), 400, code)
+
+    def test_form_options_relationships(self):
+        uncle = self.uncle
+        names = {r['id']: r['name'] for r in self.url_open('/api/v1/onboarding/form-options').json()['data'][
+            'relationships']}
+        self.assertEqual(names[uncle.id], 'Form Uncle')
+        self.assertFalse({'father', 'mother'} & {name.lower() for name in names.values()})
+
+    def test_office_other_person(self):
+        resp = self._json('/api/v1/onboarding', dict(self._other(), first_name='Tara'), self._admin())
+        self.assertEqual(resp.status_code, 201, resp.text)
+        url = '/api/v1/onboarding/%s/update' % resp.json()['data']['id']
+        data = self._json(url, {'other_relationship_id': '', 'other_occupation': 'Pilot'}, self._admin()).json()['data']
+        self.assertEqual((data['other']['relationship'], data['other']['occupation'], data['other']['name']),
+                         (None, 'Pilot', 'Hari Formtest'))
+
+    def test_relationship_of_an_application_is_not_deleted(self):
+        self._application(self._post(self._fields(**self._other())))
+        resp = self._json('/api/v1/masters/relationships/%s/delete' % self.uncle.id, {}, self._admin())
+        self._assert_error(resp, 409, 'relationship_in_use')
+        self.assertEqual(resp.json()['error']['application_count'], 1)
+
     def test_nursery_needs_no_previous_school_papers(self):
         files = self._files(without=('marksheet', 'transfer_certificate'))
         self._assert_error(self._post(files=files), 400, 'missing_marksheet')

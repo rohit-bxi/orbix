@@ -92,7 +92,8 @@ class BxiApiSupportRelationshipsController(http.Controller):
     @require_auth
     def update_relationship(self, relationship_id, **kwargs):
         """{"name"}: rename a relationship (office), also for the parents
-        who have it. 409 relationship_protected for Father and Mother."""
+        who have it. 409 relationship_protected for Father, Mother and
+        Other."""
         if not is_manager(request.env.user):
             return _forbidden()
         record, error = _relationship(relationship_id)
@@ -113,8 +114,9 @@ class BxiApiSupportRelationshipsController(http.Controller):
     @require_auth
     def delete_relationship(self, relationship_id, **kwargs):
         """Delete a relationship nobody has (office). 409
-        relationship_in_use, with parent_count, when parents have it; 409
-        relationship_protected for Father and Mother."""
+        relationship_in_use, with parent_count, when parents or admission
+        applications have it; 409 relationship_protected for Father, Mother
+        and Other."""
         if not is_manager(request.env.user):
             return _forbidden()
         record, error = _relationship(relationship_id)
@@ -127,6 +129,13 @@ class BxiApiSupportRelationshipsController(http.Controller):
             return request.make_json_response({'success': False, 'error': {
                 'message': '%s is used by %s parent(s): change their relationship first.' % (record.name, count),
                 'code': 'relationship_in_use', 'parent_count': count}}, status=409)
+        applications = request.env['bxi.student.onboarding'].sudo().search_count(
+            [('other_relationship_id', '=', record.id)])
+        if applications:
+            return request.make_json_response({'success': False, 'error': {
+                'message': '%s is used by %s admission application(s): change their relationship first.' % (
+                    record.name, applications),
+                'code': 'relationship_in_use', 'parent_count': 0, 'application_count': applications}}, status=409)
         _result, error = atomic(record.unlink)
         if error:
             return error

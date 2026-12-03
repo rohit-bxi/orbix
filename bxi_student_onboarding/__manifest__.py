@@ -2,7 +2,7 @@
 
 {
     'name': 'Student Onboarding',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Education',
     'summary': 'Guided 3-step backend wizard for onboarding new students',
     'description': """
@@ -12,7 +12,7 @@
         - Face capture reuses the existing webcam "CLICK IMAGE" widget
         - Website admission form: applications arrive here marked "Website"
         - On completion, creates the Student record, links/creates the father,
-          mother and guardian, and carries over the uploaded documents
+          mother, other person and guardian, and carries over the uploaded documents
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',

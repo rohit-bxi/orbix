@@ -246,6 +246,87 @@ class TestStudentOnboarding(TransactionCase):
         self.assertEqual(len(record.student_id.parent_ids), 3)
         self.assertIn(self.parent, record.student_id.parent_ids)
 
+    def _other_vals(self, **overrides):
+        return dict({'other_name': 'Hari Doe', 'other_occupation': 'Farmer', 'other_phone': '9811166677',
+                     'other_email': 'hari.doe@example.com', 'other_relationship_id': self.relationship.id}, **overrides)
+
+    def test_other_person_is_created_with_the_relationship(self):
+        record = self._complete(**self._other_vals())
+        parents = self._by_relationship(record.student_id)
+        self.assertEqual(set(parents), {'Father', 'Mother', 'Onboarding Guardian'})
+        other = parents['Onboarding Guardian']
+        self.assertEqual((other.name.name, other.name.function, other.mobile, other.email, other.city),
+                         ('Hari Doe', 'Farmer', '9811166677', 'hari.doe@example.com', 'Delhi'))
+        self.assertTrue(other.name.is_parent)
+        self.assertFalse(other.user_id, 'No login is created.')
+
+    def test_other_person_without_a_relationship(self):
+        record = self._complete(**self._other_vals(other_relationship_id=False))
+        self.assertEqual(set(self._by_relationship(record.student_id)), {'Father', 'Mother', 'Other'})
+
+    def test_other_person_of_a_sibling_is_linked(self):
+        first = self._complete(**self._other_vals())
+        other = self._by_relationship(first.student_id)['Onboarding Guardian']
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(
+            full_name='Tim Doe', email=False, **self._other_vals(other_phone='+91 98111-66677')))
+        self.assertEqual(record.other_match_id, other)
+        record.action_complete_onboarding()
+        self.assertEqual(other.student_ids, first.student_id + record.student_id)
+        # No relationship chosen: the one already known is kept.
+        third = self._complete(full_name='Kim Doe', **self._other_vals(other_relationship_id=False))
+        self.assertEqual(third.student_id.parent_ids, first.student_id.parent_ids)
+        self.assertEqual(other.relationship_id, self.relationship)
+
+    def test_other_person_sharing_a_phone_is_somebody_else(self):
+        first = self._complete()
+        record = self._complete(full_name='Tim Doe', **self._other_vals(other_phone='9811122233'))
+        self.assertEqual(len(record.student_id.parent_ids), 3)
+        self.assertEqual(self._by_relationship(record.student_id)['Onboarding Guardian'].name.name, 'Hari Doe')
+        self.assertEqual(first.student_id.parent_ids & record.student_id.parent_ids, first.student_id.parent_ids)
+
+    def test_father_entered_again_as_other_person(self):
+        record = self._complete(**self._other_vals(other_name='ravi  DOE', other_phone='9811122233'))
+        self.assertEqual(set(self._by_relationship(record.student_id)), {'Father', 'Mother'})
+        self.assertIn('kept once', ' '.join(record.message_ids.mapped('body')))
+
+    def test_uncle_who_is_the_father_of_another_student(self):
+        cousin = self._complete()
+        uncle = self._by_relationship(cousin.student_id)['Father']
+        record = self._complete(
+            full_name='Tim Roe', father_name='Amit Roe', father_phone='9700011111', father_email=False,
+            mother_name=False, **self._other_vals(other_name='Ravi Doe', other_phone='9811122233', other_email=False))
+        self.assertIn(uncle, record.student_id.parent_ids)
+        self.assertEqual(uncle.relationship_id.name, 'Father', 'Still the father of the cousin.')
+
+    def test_other_person_is_not_father_or_mother(self):
+        relationship = self.env['op.parent.relationship'].search([('name', '=ilike', 'father')], limit=1) \
+            or self.env['op.parent.relationship'].create({'name': 'Father'})
+        with self.assertRaises(ValidationError):
+            self.env['bxi.student.onboarding'].create(self._other_vals(other_relationship_id=relationship.id))
+
+    def test_student_email_same_as_other_person(self):
+        record = self._complete(email='hari.doe@example.com', **self._other_vals())
+        self.assertFalse(record.student_id.email)
+        self.assertEqual(self._by_relationship(record.student_id)['Onboarding Guardian'].email, 'hari.doe@example.com')
+
+    def test_teacher_chooses_the_relationship(self):
+        teacher = self._user('ob_rel_teacher', 'openeducat_core.group_op_faculty')
+        form = Form(self.env['bxi.student.onboarding'].with_user(teacher))
+        form.first_name = 'Asha'
+        form.other_name = 'Hari Doe'
+        form.other_relationship_id = self.relationship
+        self.assertEqual(form.save().other_relationship_id, self.relationship)
+        self.assertTrue(self.env['op.parent.relationship'].with_user(teacher).name_search('Onboarding Guardian'))
+
+    def test_other_details_need_a_name(self):
+        form = Form(self.env['bxi.student.onboarding'])
+        form.first_name = 'Asha'
+        form.other_phone = '9811166677'
+        with self.assertRaises(AssertionError):
+            form.save()
+        form.other_name = 'Hari Doe'
+        self.assertEqual(form.save().other_name, 'Hari Doe')
+
     def test_one_email_for_the_whole_family(self):
         record = self._complete(email='Family@example.com', father_email='family@example.com',
                                 mother_email='family@example.com')

@@ -21,6 +21,7 @@ from odoo.tools.mimetypes import guess_mimetype
 from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, call_action, parse_int, rate_limit, require_auth,
 )
+from odoo.addons.bxi_student_onboarding.models.student_onboarding import OTHER_DETAILS
 
 from .academic import _screen_date
 from .common import check_selection, date_str, parse_pagination, ref, resolve_record
@@ -59,12 +60,14 @@ TEXT_FIELDS = {
     'first_name': 64, 'middle_name': 64, 'last_name': 64, 'full_name': 200,
     'street': 200, 'street2': 200, 'city': 100, 'zip': 12,
     'father_name': 128, 'father_occupation': 100, 'mother_name': 128, 'mother_occupation': 100,
+    'other_name': 128, 'other_occupation': 100,
 }
 OFFICE_TEXT_FIELDS = {'admission_number': 64, 'roll_number': 32}
-EMAIL_FIELDS = ('email', 'father_email', 'mother_email')
-PHONE_FIELDS = ('phone', 'father_phone', 'mother_phone')
+EMAIL_FIELDS = ('email', 'father_email', 'mother_email', 'other_email')
+PHONE_FIELDS = ('phone', 'father_phone', 'mother_phone', 'other_phone')
 SELECTION_FIELDS = ('gender', 'blood_group')
-RECORD_FIELDS = {'course_id': 'op.course', 'state_id': 'res.country.state', 'country_id': 'res.country'}
+RECORD_FIELDS = {'course_id': 'op.course', 'state_id': 'res.country.state', 'country_id': 'res.country',
+                 'other_relationship_id': 'op.parent.relationship'}
 OFFICE_RECORD_FIELDS = {'batch_id': 'op.batch', 'parent_id': 'op.parent', 'nationality': 'res.country'}
 # Other names the same value may be sent under.
 ALIASES = {'class_id': 'course_id', 'section_id': 'batch_id'}
@@ -76,7 +79,10 @@ FORM_REQUIRED = (
     'father_name', 'father_occupation', 'father_phone', 'father_email',
     'mother_name', 'mother_occupation', 'mother_phone', 'mother_email',
 )
-FORM_FIELDS = set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2'}
+# Somebody else than father and mother: left out, or with these two.
+OTHER_REQUIRED = ('other_name', 'other_phone')
+FORM_FIELDS = (set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2', 'other_name'}
+               | set(OTHER_DETAILS))
 
 
 def _is_onboarding_admin(user):
@@ -290,6 +296,8 @@ def _parse_fields(payload, office=False, record=None):
         elif key in record_fields:
             found, error = resolve_record(env, record_fields[key], None if _blank(value) else value, sent)
             vals[key] = found.id if found else False
+            if not error and key == 'other_relationship_id' and Onboarding._is_own_parent_relationship(found):
+                error = _invalid(sent, 'Use the father_ and mother_ fields for the father and the mother.')
         if error:
             return None, error
     if not vals.get('admission_number', True):
@@ -364,6 +372,8 @@ def _onboarding_row(record):
         'father_phone': record.father_phone or None,
         'mother_name': record.mother_name or None,
         'mother_phone': record.mother_phone or None,
+        'other_name': record.other_name or None,
+        'other_phone': record.other_phone or None,
         'submitted_on': date_str(record.create_date),
         'student_id': record.student_id.id or None,
     }
@@ -389,6 +399,7 @@ def _onboarding_dict(record):
         },
         father=_parent_dict(record, 'father', show_match),
         mother=_parent_dict(record, 'mother', show_match),
+        other=dict(_parent_dict(record, 'other', show_match), relationship=ref(record.other_relationship_id)),
         guardian=ref(record.parent_id),
         photo_url='/api/v1/onboarding/%s/photo' % record.id if record.image_1920 else None,
         documents={key: [_file_dict(record, a) for a in record[field]] for key, field in DOCUMENTS.items()},
@@ -422,6 +433,10 @@ class BxiApiSupportOnboardingController(http.Controller):
                         for course in env['op.course'].sudo().search([], order='name')],
             'genders': options('gender'),
             'blood_groups': options('blood_group'),
+            # For other_relationship_id: father and mother have their own fields.
+            'relationships': [{'id': r.id, 'name': r.name}
+                              for r in env['op.parent.relationship'].sudo().search([], order='name')
+                              if not Onboarding._is_own_parent_relationship(r)],
             'countries': [{'id': c.id, 'name': c.name, 'code': c.code or None, 'phone_code': c.phone_code or None}
                           for c in env['res.country'].sudo().search([], order='name')],
             'country_id': country.id or None,
@@ -441,7 +456,9 @@ class BxiApiSupportOnboardingController(http.Controller):
         plus the files `image`, `aadhaar_card`, `birth_certificate`,
         `marksheet` and `transfer_certificate` (PDF, JPG or PNG, 5 MB each,
         up to 3 per document); or JSON with base64 in `image` and
-        `documents`. 400 missing_<field> / invalid_<field>; 409
+        `documents`. A person other than father and mother is optional:
+        `other_name` and `other_phone`, with `other_relationship_id`,
+        `other_occupation` and `other_email` if known. 400 missing_<field> / invalid_<field>; 409
         already_applied for the same child and father's phone. Answers only
         the application number."""
         payload, uploads, error = _read_body()
@@ -453,6 +470,10 @@ class BxiApiSupportOnboardingController(http.Controller):
             # Not every country has states to choose from.
             if _blank(payload.get(key)) and key != 'state_id':
                 return api_error('%s is required.' % _label(key), status=400, code='missing_%s' % key)
+        if any(not _blank(payload.get(key)) for key in ('other_name',) + OTHER_DETAILS):
+            for key in OTHER_REQUIRED:
+                if _blank(payload.get(key)):
+                    return api_error('%s is required.' % _label(key), status=400, code='missing_%s' % key)
         vals, error = _parse_fields(payload)
         if error:
             return error
@@ -528,8 +549,9 @@ class BxiApiSupportOnboardingController(http.Controller):
             domain.append(('course_id', '=', course.id))
         q = (kwargs.get('q') or '').replace('\x00', '').strip()
         if q:
-            domain += ['|'] * 5 + [(field, 'ilike', q) for field in (
-                'full_name', 'admission_number', 'father_name', 'father_phone', 'mother_name', 'mother_phone')]
+            domain += ['|'] * 7 + [(field, 'ilike', q) for field in (
+                'full_name', 'admission_number', 'father_name', 'father_phone', 'mother_name', 'mother_phone',
+                'other_name', 'other_phone')]
         total = Onboarding.search_count(domain)
         records = Onboarding.search(domain, limit=limit, offset=offset, order='id desc')
         return api_response(
