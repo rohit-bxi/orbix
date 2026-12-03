@@ -6,3 +6,4 @@ from . import op_faculty
 from . import faculty_document
 from . import op_student_parent
 from . import parent_student_link
+from . import student_document

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Document Details screen's "Generate Certificate". -->
+    <record id="action_report_student_document" model="ir.actions.report">
+        <field name="name">Document Verification Letter</field>
+        <field name="model">bxi.student.document</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_people_management.report_student_document</field>
+        <field name="report_file">bxi_people_management.report_student_document</field>
+        <field name="print_report_name">'Verification - %s' % object.name</field>
+        <field name="binding_model_id" ref="model_bxi_student_document"/>
+        <field name="group_ids" eval="[(4, ref('openeducat_core.group_op_back_office_admin'))]"/>
+    </record>
+
+    <template id="report_student_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2>Document Verification Letter</h2>
+                        <t t-if="o.state == 'verified'">
+                            <p>Date: <span t-field="o.reviewed_at" t-options="{'widget': 'date'}"/></p>
+                            <p>The school has checked this document and recorded it as verified.</p>
+                            <table class="table table-sm">
+                                <tr><td>Student</td><td><span t-field="o.student_id.name"/></td></tr>
+                                <tr t-if="o.student_id.gr_no"><td>Student ID</td><td><span t-field="o.student_id.gr_no"/></td></tr>
+                                <tr><td>Document</td><td><span t-field="o.name"/></td></tr>
+                                <tr><td>Type</td><td><span t-field="o.doc_type"/></td></tr>
+                                <tr><td>Uploaded</td><td><span t-field="o.uploaded_at" t-options="{'widget': 'date'}"/></td></tr>
+                                <tr><td>File check code</td><td><span t-esc="(o.checksum or '')[:16]"/></td></tr>
+                            </table>
+                            <p>This letter only says that the school checked the document named above.</p>
+                        </t>
+                        <p t-else="">This document is not verified.</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

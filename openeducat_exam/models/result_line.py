@@ -36,7 +36,9 @@ class OpResultLine(models.Model):
     evaluation_type = fields.Selection(
         related='exam_id.session_id.evaluation_type', store=True)
     marks = fields.Integer('Marks', required=True)
-    grade = fields.Char('Grade', readonly=True, compute='_compute_grade')
+    # sudo: a student reads the grade, not the school's grade setup.
+    grade = fields.Char('Grade', readonly=True, compute='_compute_grade',
+                        compute_sudo=True)
     student_id = fields.Many2one('op.student', 'Student', required=True)
     status = fields.Selection([('pass', 'Pass'), ('fail', 'Fail')], 'Status',
                               compute='_compute_status', store=True)
@@ -52,23 +54,18 @@ class OpResultLine(models.Model):
             if record.marks < 0.0:
                 raise ValidationError(_("Enter proper Marks or Percentage!"))
 
-    @api.depends('marks')
+    def _percentage(self):
+        self.ensure_one()
+        total = self.exam_id.total_marks
+        return 100.0 * self.marks / total if total else 0.0
+
+    @api.depends('marks', 'evaluation_type', 'exam_id.total_marks',
+                 'marksheet_line_id.marksheet_reg_id.result_template_id.grade_ids')
     def _compute_grade(self):
         for record in self:
-            if record.evaluation_type == 'grade':
-                grades = record.marksheet_line_id.marksheet_reg_id. \
-                    result_template_id.grade_ids
-                if grades:
-                    for grade in grades:
-                        if grade.min_per <= record.marks and \
-                                grade.max_per >= record.marks:
-                            record.grade = grade.result
-                        else:
-                            record.grade = None
-                else:
-                    record.grade = None
-            else:
-                record.grade = None
+            grades = record.marksheet_line_id.marksheet_reg_id.result_template_id.grade_ids
+            record.grade = grades._for_percentage(record._percentage()).result \
+                if record.evaluation_type == 'grade' else False
 
     @api.depends('marks')
     def _compute_status(self):

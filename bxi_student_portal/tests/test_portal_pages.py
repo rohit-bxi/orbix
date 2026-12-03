@@ -43,6 +43,17 @@ class TestStudentPortalPages(HttpCase, TestStudentPortalCommon):
         self.assertIn('80.0', resp.text)
         self.assertNotIn('40.0', resp.text)
 
+    def test_exams_page_opens_for_graded_exams(self):
+        """A student may read the grade, though not the grade setup."""
+        line = self._make_marksheet(self.student, 80, register_state='validated')
+        line.marksheet_reg_id.exam_session_id.evaluation_type = 'grade'
+        line.invalidate_recordset()
+        self.assertEqual(line.evaluation_type, 'grade')
+        line.with_user(self.student.user_id).read(['grade'])
+        line.result_line.with_user(self.student.user_id).read(['grade'])
+        self.authenticate(self.student.user_id.login, 'PortalPass1!')
+        self.assertEqual(self.url_open('/my/academics/exams').status_code, 200)
+
     def test_assignments_page_hides_draft_shows_published(self):
         published = self._make_assignment(self.student, state='publish')
         self._make_assignment(self.student, state='draft')

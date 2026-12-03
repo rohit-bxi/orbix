@@ -43,7 +43,9 @@ class OpMarksheetLine(models.Model):
     generated_date = fields.Date(
         'Generated Date', required=True,
         default=fields.Date.today())
-    grade = fields.Char('Grade', readonly=True, compute='_compute_grade')
+    # sudo: a student reads the grade, not the school's grade setup.
+    grade = fields.Char('Grade', readonly=True, compute='_compute_grade',
+                        compute_sudo=True)
     status = fields.Selection([
         ('pass', 'Pass'),
         ('fail', 'Fail')
@@ -68,23 +70,16 @@ class OpMarksheetLine(models.Model):
             total_exam_marks = sum(
                 [int(x.exam_id.total_marks) for x in record.result_line])
             record.percentage = \
-                record.total_marks and \
-                (100 * record.total_marks) / total_exam_marks or 0.0
+                (100 * record.total_marks) / total_exam_marks \
+                if total_exam_marks else 0.0
 
-    @api.depends('percentage')
+    @api.depends('percentage', 'evaluation_type',
+                 'marksheet_reg_id.result_template_id.grade_ids')
     def _compute_grade(self):
         for record in self:
-            if record.evaluation_type == 'grade':
-                grades = record.marksheet_reg_id.result_template_id.grade_ids
-                for grade in grades:
-                    if grade.min_per <= record.percentage and \
-                            grade.max_per >= record.percentage:
-                        record.grade = grade.result
-                        break
-                    else:
-                        record.grade = None
-            else:
-                record.grade = None
+            grades = record.marksheet_reg_id.result_template_id.grade_ids
+            record.grade = grades._for_percentage(record.percentage).result \
+                if record.evaluation_type == 'grade' else False
 
     @api.depends('result_line.status')
     def _compute_status(self):

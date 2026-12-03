@@ -2,7 +2,7 @@
 
 {
     'name': 'Academic Management',
-    'version': '19.0.4.2.0',
+    'version': '19.0.4.3.0',
     'category': 'Education',
     'summary': 'Curriculum boards, class assignment, smart books and subject-teacher mapping',
     'description': """
@@ -15,6 +15,7 @@
         - Subject Mapping: map Subject + Class + Curriculum to a Teacher
         - Exams: one exam across several classes, kept in step with a draft exam session per class
         - Event: schedule Parent-Teacher Meetings for one or more Classes
+        - Meeting requests from parents, and the teachers' report card remarks
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -38,6 +39,7 @@
         'views/media_curriculum_views.xml',
         'views/subject_mapping_views.xml',
         'views/ptm_meeting_views.xml',
+        'views/report_card_views.xml',
         'views/holiday_views.xml',
         'views/exam_schedule_views.xml',
         'views/academic_management_menu.xml',

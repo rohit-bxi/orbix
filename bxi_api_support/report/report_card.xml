@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rendered by the API only: it passes the figures (card, header). -->
+    <record id="action_report_report_card" model="ir.actions.report">
+        <field name="name">Academic Report Card</field>
+        <field name="model">op.student</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_api_support.report_report_card</field>
+        <field name="report_file">bxi_api_support.report_report_card</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <template id="report_report_card">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="card">
+                    <h2>Academic Report Card</h2>
+                    <p>
+                        <strong t-esc="header['name']"/>
+                        <t t-if="header['class']"> · <t t-esc="header['class']['name']"/></t>
+                        <t t-if="header['section']"> <t t-esc="header['section']['name']"/></t>
+                        <t t-if="year_name"> · <t t-esc="year_name"/></t>
+                    </p>
+                    <table class="table table-sm">
+                        <tr><td>Overall GPA</td><td><span t-esc="card['summary']['overall_gpa'] if card['summary']['overall_gpa'] is not None else '-'"/></td></tr>
+                        <tr><td>Overall Grade</td><td><span t-esc="card['summary']['overall_grade'] or '-'"/></td></tr>
+                        <tr><td>Average Score</td><td><span t-esc="card['summary']['average_score']"/>% (<span t-esc="card['summary']['average_label']"/>)</td></tr>
+                        <tr><td>Exams Completed</td><td><span t-esc="card['summary']['exams_completed']"/> of <span t-esc="card['summary']['exams_total']"/></td></tr>
+                        <tr t-if="card['grade_summary']['class_percentile'] is not None"><td>Class Percentile</td><td><span t-esc="card['grade_summary']['class_percentile']"/></td></tr>
+                    </table>
+                    <h4>Subjects</h4>
+                    <table class="table table-sm">
+                        <thead><tr><th>Subject</th><th>Exam</th><th class="text-end">Marks</th><th class="text-end">%</th><th>Grade</th></tr></thead>
+                        <tbody>
+                            <t t-foreach="card['subjects']" t-as="row">
+                                <tr t-foreach="row['tests']" t-as="test">
+                                    <td><span t-if="test_first" t-esc="row['subject']['name']"/></td>
+                                    <td><span t-esc="test['session']"/></td>
+                                    <td class="text-end"><span t-if="test['absent']">Absent</span><span t-else=""><t t-esc="test['marks']"/> / <t t-esc="test['total_marks']"/></span></td>
+                                    <td class="text-end"><span t-esc="test['percentage']"/></td>
+                                    <td></td>
+                                </tr>
+                                <tr>
+                                    <td><strong t-esc="row['subject']['name']"/></td>
+                                    <td><strong>Overall</strong></td>
+                                    <td></td>
+                                    <td class="text-end"><strong t-esc="row['percentage']"/></td>
+                                    <td><strong t-esc="row['grade'] or '-'"/></td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                    <t t-if="card['achievements']">
+                        <h4>Achievements</h4>
+                        <ul><li t-foreach="card['achievements']" t-as="item"><strong t-esc="item['title']"/>: <span t-esc="item['detail']"/></li></ul>
+                    </t>
+                    <t t-if="card['remarks']">
+                        <h4>Teachers' Remarks</h4>
+                        <p t-foreach="card['remarks']" t-as="remark">
+                            <span t-esc="remark['remark']"/><br/>
+                            <em><t t-esc="remark['teacher']['name']"/><t t-if="remark['subject']">, <t t-esc="remark['subject']['name']"/></t></em>
+                        </p>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

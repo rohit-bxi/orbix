@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix API Support',
-    'version': '19.0.11.7.0',
+    'version': '19.0.11.8.0',
     'category': 'Education',
     'summary': 'REST API for the Orbix mobile app across every Orbix school process',
     'description': """
@@ -86,6 +86,8 @@
         # Teacher/student/parent user management
         'bxi_people_management',
         'bxi_identity_verification',
+        # "Report Issue" opens a support ticket
+        'bxi_teacher_support',
     ],
     'data': [
         'security/ir.model.access.csv',
@@ -94,6 +96,7 @@
         'views/people_account_wizard_views.xml',
         'views/student_scholarship_views.xml',
         'report/hall_ticket.xml',
+        'report/report_card.xml',
     ],
     'installable': True,
     'application': False,

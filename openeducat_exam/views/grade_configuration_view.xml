@@ -10,6 +10,7 @@
                     <field name="min_per"/>
                     <field name="max_per"/>
                     <field name="result"/>
+                    <field name="grade_point"/>
                 </list>
             </field>
         </record>
@@ -29,6 +30,7 @@
                             </group>
                             <group>
                                 <field name="max_per"/>
+                                <field name="grade_point"/>
                             </group>
                         </group>
                     </sheet>

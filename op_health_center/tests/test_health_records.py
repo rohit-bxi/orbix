@@ -166,9 +166,15 @@ class TestHealthRecords(TransactionCase):
 
     # -- checkup -----------------------------------------------------
 
+    def _adult(self):
+        return self.env['op.student'].create({
+            'first_name': 'Ada', 'last_name': 'Adult', 'gr_no': 'HLT-ADULT', 'gender': 'f',
+            'birth_date': '2000-01-01',
+        })
+
     def test_checkup_bmi_and_category_computed(self):
         checkup = self.env['op.health.checkup'].create({
-            'type': 'student', 'student_id': self.student.id,
+            'type': 'student', 'student_id': self._adult().id,
             'height_cm': 150.0, 'weight_kg': 45.0,
         })
         self.assertAlmostEqual(checkup.bmi, 20.0, places=1)
@@ -176,10 +182,32 @@ class TestHealthRecords(TransactionCase):
 
     def test_checkup_bmi_category_underweight(self):
         checkup = self.env['op.health.checkup'].create({
-            'type': 'student', 'student_id': self.student.id,
+            'type': 'student', 'student_id': self._adult().id,
             'height_cm': 170.0, 'weight_kg': 45.0,
         })
         self.assertEqual(checkup.bmi_category, 'underweight')
+
+    def test_checkup_child_gets_no_adult_bmi_category(self):
+        vals = {'type': 'student', 'student_id': self.student.id, 'height_cm': 140.0, 'weight_kg': 35.0}
+        checkup = self.env['op.health.checkup'].create(vals)
+        self.assertAlmostEqual(checkup.bmi, 17.86, places=2)
+        self.assertFalse(checkup.bmi_category)
+        # The nurse's own choice stays, next to a computed BMI.
+        chosen = self.env['op.health.checkup'].create(dict(vals, bmi_category='normal'))
+        self.assertEqual(chosen.bmi_category, 'normal')
+        self.assertAlmostEqual(chosen.bmi, 17.86, places=2)
+
+    def test_checkup_rejects_bad_percentages(self):
+        vals = {'type': 'student', 'student_id': self.student.id}
+        for bad in ({'body_fat': 120}, {'health_score': 101}, {'health_score': -1}):
+            with self.assertRaises(ValidationError):
+                self.env['op.health.checkup'].create(dict(vals, **bad))
+
+    def test_allergy_raises_the_medical_alert(self):
+        self.assertFalse(self.student.medical_alert)
+        self.env['op.health.allergy'].with_user(self.health_user).create({
+            'student_id': self.student.id, 'name': 'Penicillin', 'severity': 'severe'})
+        self.assertTrue(self.student.medical_alert)
 
     def test_checkup_rejects_non_positive_height(self):
         with self.assertRaises(ValidationError):

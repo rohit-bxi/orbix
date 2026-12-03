@@ -1,6 +1,6 @@
 {
     'name': 'Health Center',
-    'version': '19.0.1.0.1',
+    'version': '19.0.1.1.0',
     'category': 'Education',
     'summary': 'Health & Medical Records management for Students and Teachers',
     'description': """
@@ -11,6 +11,7 @@
         - Clinic / infirmary visit log with a state workflow
         - Vaccination and immunization tracking
         - Periodic health checkups (BMI, vision, dental, fitness)
+        - Lab results, allergies and medicines of a student
         - Health Staff (Nurse/Doctor) registry with dedicated access control
         - Reporting dashboard and printable medical certificates
         """,

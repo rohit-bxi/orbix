@@ -21,3 +21,9 @@ access_bxi_exam_schedule_coordinator,bxi.exam.schedule.coordinator,model_bxi_exa
 access_bxi_exam_schedule_manager,bxi.exam.schedule.manager,model_bxi_exam_schedule,group_academic_manager,1,1,1,1
 access_bxi_exam_schedule_exam_user,bxi.exam.schedule.exam.user,model_bxi_exam_schedule,openeducat_exam.group_op_exam_user,1,1,1,0
 access_bxi_exam_schedule_exam_admin,bxi.exam.schedule.exam.admin,model_bxi_exam_schedule,openeducat_exam.group_op_exam_admin,1,1,1,1
+access_bxi_student_remark_coordinator,bxi.student.remark.coordinator,model_bxi_student_remark,group_academic_coordinator,1,1,1,0
+access_bxi_student_remark_manager,bxi.student.remark.manager,model_bxi_student_remark,group_academic_manager,1,1,1,1
+access_bxi_student_remark_faculty,bxi.student.remark.faculty,model_bxi_student_remark,openeducat_core.group_op_faculty,1,1,1,1
+access_bxi_ptm_request_coordinator,bxi.ptm.request.coordinator,model_bxi_ptm_request,group_academic_coordinator,1,1,1,0
+access_bxi_ptm_request_manager,bxi.ptm.request.manager,model_bxi_ptm_request,group_academic_manager,1,1,1,1
+access_bxi_ptm_request_faculty,bxi.ptm.request.faculty,model_bxi_ptm_request,openeducat_core.group_op_faculty,1,1,0,0
