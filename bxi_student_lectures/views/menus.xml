@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_orientation_program" name="Orientation Programs"
+              parent="bxi_student_learning.menu_student_app_root" action="action_orientation_program" sequence="40"
+              groups="website_slides.group_website_slides_officer"/>
+    <menuitem id="menu_lecture_course" name="Classroom Lectures"
+              parent="bxi_student_learning.menu_student_app_root" action="action_lecture_course" sequence="50"
+              groups="website_slides.group_website_slides_officer"/>
+    <menuitem id="menu_learning_progress" name="Lecture Progress"
+              parent="bxi_student_learning.menu_student_app_root" action="action_learning_progress" sequence="60"
+              groups="website_slides.group_website_slides_officer"/>
+</odoo>

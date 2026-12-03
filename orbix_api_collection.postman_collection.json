@@ -22638,6 +22638,663 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Orientation Program (student)",
+          "item": [
+            {
+              "name": "Orientation Program",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Program, progress, modules, quick links and resources. program is null when there is none."
+              },
+              "response": []
+            },
+            {
+              "name": "Module Details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation/modules/:module_id?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation",
+                    "modules",
+                    ":module_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "module_id",
+                      "value": "{{module_id}}"
+                    }
+                  ]
+                },
+                "description": "Video, views, description, what you'll learn. Opening it counts as one view for the student."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Watch Progress",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation/modules/:module_id/progress",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation",
+                    "modules",
+                    ":module_id",
+                    "progress"
+                  ],
+                  "variable": [
+                    {
+                      "key": "module_id",
+                      "value": "{{module_id}}"
+                    }
+                  ]
+                },
+                "description": "Student's own login only. watched_seconds = seconds played since the last report; more than could have been played is not counted. Completed at 90% watched. 400 not_started for a coming live class.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"position_seconds\": 600,\n  \"watched_seconds\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Mark as Complete",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation/modules/:module_id/complete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation",
+                    "modules",
+                    ":module_id",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "module_id",
+                      "value": "{{module_id}}"
+                    }
+                  ]
+                },
+                "description": "Student's own login only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Classroom Lectures (student)",
+          "item": [
+            {
+              "name": "Lecture Courses",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/courses?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    "courses"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Courses of the student's class and section."
+              },
+              "response": []
+            },
+            {
+              "name": "Lecture Course (with date filter)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/courses/:lecture_course_id?student_id={{student_id}}&date=2026-12-04",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    "courses",
+                    ":lecture_course_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-12-04",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_course_id",
+                      "value": "{{lecture_course_id}}"
+                    }
+                  ]
+                },
+                "description": "Lectures and materials. date: YYYY-MM-DD."
+              },
+              "response": []
+            },
+            {
+              "name": "Download All Materials (ZIP)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/courses/:lecture_course_id/download?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    "courses",
+                    ":lecture_course_id",
+                    "download"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_course_id",
+                      "value": "{{lecture_course_id}}"
+                    }
+                  ]
+                },
+                "description": "404 no_files; 413 too_large above 100 MB."
+              },
+              "response": []
+            },
+            {
+              "name": "View Syllabus",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/courses/:lecture_course_id/syllabus?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    "courses",
+                    ":lecture_course_id",
+                    "syllabus"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_course_id",
+                      "value": "{{lecture_course_id}}"
+                    }
+                  ]
+                },
+                "description": "type: file, link or curriculum. 404 no_syllabus."
+              },
+              "response": []
+            },
+            {
+              "name": "Lecture Details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "Video, live class, description, slides. live.join_url is given from 15 minutes before the start until the end."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Watch Progress",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/progress",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "progress"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "Student's own login only. watched_seconds = seconds played since the last report; more than could have been played is not counted. Completed at 90% watched. 400 not_started for a coming live class.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"position_seconds\": 600,\n  \"watched_seconds\": 30\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Mark as Complete",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/complete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "complete"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "Student's own login only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "My Notes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/my-notes",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "my-notes"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "The student's own notes; 403 students_only for anyone else."
+              },
+              "response": []
+            },
+            {
+              "name": "Save My Notes",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/my-notes",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "my-notes"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "Replaces the notes; empty removes them. 20,000 characters at most.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"Big O describes growth.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Ask Question",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/questions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "questions"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "Goes to the teacher. The answer comes back under Doubts.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"question\": \"Why do we need Big O?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Share Lecture",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/lectures/:lecture_id/share",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "lectures",
+                    ":lecture_id",
+                    "share"
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "A link that needs a login of the class.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Open Material (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/learning/files/:material_id?token=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "learning",
+                    "files",
+                    ":material_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "material_id",
+                      "value": "{{material_id}}"
+                    }
+                  ]
+                },
+                "description": "No login: use view_url or download_url as it comes."
+              },
+              "response": []
+            },
+            {
+              "name": "Open Lecture Picture (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/learning/images/:lecture_id?token=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "learning",
+                    "images",
+                    ":lecture_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "lecture_id",
+                      "value": "{{lecture_id}}"
+                    }
+                  ]
+                },
+                "description": "No login: use image_url as it comes."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     }
@@ -23080,6 +23737,22 @@
     {
       "key": "share_token",
       "value": ""
+    },
+    {
+      "key": "module_id",
+      "value": "1"
+    },
+    {
+      "key": "lecture_course_id",
+      "value": "1"
+    },
+    {
+      "key": "lecture_id",
+      "value": "1"
+    },
+    {
+      "key": "material_id",
+      "value": "1"
     }
   ]
 }
