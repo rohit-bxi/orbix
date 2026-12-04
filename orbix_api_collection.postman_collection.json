@@ -985,6 +985,37 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "App Version Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/app/version?platform=android&version=2.0.0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "app",
+                "version"
+              ],
+              "query": [
+                {
+                  "key": "platform",
+                  "value": "android"
+                },
+                {
+                  "key": "version",
+                  "value": "2.0.0"
+                }
+              ]
+            },
+            "description": "No login needed; call at app start. Returns latest, minimum, store_url, message, update_available (older than latest: show 'Update Now') and force_update (below minimum: block until updated). Versions are set in Settings > Orbix Notifications > App Versions; raising the latest version sends an 'App Update Available' notification (category app_update, System tab) to phones registered with an older app_version. 400 invalid_platform (android|ios)."
+          },
+          "response": []
         }
       ]
     },
@@ -11669,7 +11700,7 @@
                 }
               ]
             },
-            "description": "Inbox, newest first; meta.unread has the unread count. ?tab=assignments|exams|announcements|achievements|system; each notification has tab and urgent."
+            "description": "Inbox, newest first; meta.unread has the unread count. ?tab=assignments|exams|announcements|achievements|system; each notification has tab and urgent. Each card: tab, urgent, label (Urgent / Assignment / Exam / Announcement / Achievement / System - Urgent wins) and action {label, screen, res_model, res_id} for the button (View Assignment, View Details, Read More, View Badge, Update Now...). A 'due tomorrow' homework reminder is urgent until the homework is handed in."
           },
           "response": []
         },
@@ -11778,7 +11809,7 @@
                 "counts"
               ]
             },
-            "description": "Tab counts {assignments, exams, announcements, achievements, system}, all, unread and quick_actions {urgent, achievements, assignments_due_soon, completed_tasks}."
+            "description": "Tab counts {assignments, exams, announcements, achievements, system}, all, unread and quick_actions {urgent, achievements, assignments_due_soon, completed_tasks}. quick_actions.urgent also counts unread due-soon homework reminders for homework not yet handed in."
           },
           "response": []
         }
@@ -14311,7 +14342,71 @@
                 }
               ]
             },
-            "description": "Holidays, exams, events and PTMs on one timeline (default: next 90 days). Also homework deadlines (type assignment) and online tests (type assessment); a student login may leave student_id out."
+            "description": "Smart Calendar. Everything on the student's calendar, sorted by start: holiday, exam, ptm, event (only events for the student's own class/section, everyone or all students; a parent also gets all-parents events), assignment (homework due), assessment (online test) and lab (lab session of the section). Range: ?month=YYYY-MM (the whole Sunday-Saturday weeks of the month grid; adds month, first_day, last_day) or date_from..date_to (school days, default the next 90 days). Each item: start/end (UTC), start_local/end_local and date/end_date (school clock), all_day, color (red exam, blue quiz/event, purple homework, green lab, yellow holiday, orange PTM), subject where there is one. Response also has timezone and today. 400 invalid_month / invalid_date. A student login may leave student_id out."
+          },
+          "response": []
+        },
+        {
+          "name": "Smart Calendar: Month Grid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/calendar?student_id={{student_id}}&month=2027-03",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}"
+                },
+                {
+                  "key": "month",
+                  "value": "2027-03"
+                }
+              ]
+            },
+            "description": "The month view: ?month=YYYY-MM covers the whole Sunday-Saturday weeks the grid draws (e.g. 2027-03 -> 2027-02-28..2027-04-03). Group items by date for the cells."
+          },
+          "response": []
+        },
+        {
+          "name": "Smart Calendar: Today's Events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/calendar?student_id={{student_id}}&date_from=2027-03-15&date_to=2027-03-15",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}"
+                },
+                {
+                  "key": "date_from",
+                  "value": "2027-03-15"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2027-03-15"
+                }
+              ]
+            },
+            "description": "Today's Events: date_from = date_to = today (the response's `today`). Show start_local - end_local."
           },
           "response": []
         },
@@ -14337,7 +14432,7 @@
                 "holidays"
               ]
             },
-            "description": "Add Holiday screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD; whole days in the school time zone). Optional description. date_from / date_to and UTC date-times still work. Response: id, name, description, start_date, end_date (the school's days, for the Edit screen) plus the stored UTC date_from / date_to. 400 missing_*, invalid_start_date / invalid_end_date, invalid_dates; 409 holiday_exists (same name) or holiday_overlaps (another holiday on those dates - Odoo allows one per day), each with existing_holiday_id. Academic coordinators and managers.",
+            "description": "Add Holiday screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD; whole days in the school time zone). Optional description. date_from / date_to and UTC date-times still work. Response: id, name, description, start_date, end_date (the school's days, for the Edit screen) plus the stored UTC date_from / date_to. 400 missing_*, invalid_start_date / invalid_end_date, invalid_dates; 409 holiday_exists (same name) or holiday_overlaps (another holiday on those dates - Odoo allows one per day), each with existing_holiday_id. Academic coordinators and managers. Optional notify (default true): students, parents and teachers get a \"School holiday: <name>\" notification (category holiday, Announcements tab); send false for a bulk import. 400 invalid_notify.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Independence Day\",\n  \"start_date\": \"15/08/2026\",\n  \"end_date\": \"15/08/2026\",\n  \"description\": \"National Holiday\"\n}"
@@ -23291,6 +23386,61 @@
                   ]
                 },
                 "description": "No login: use image_url as it comes."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Achievement Badges (student)",
+          "description": "Badges from school-editable rules (Student App > Configuration > Badges), awarded daily and when this screen opens; each award sends an \"Achievement unlocked!\" notification (category achievement, View Badge -> award id).",
+          "item": [
+            {
+              "name": "Student Badges",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/badges?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "badges"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "earned (newest first: id = award id, title e.g. 'Subject Master: Mathematics', subject, awarded_on, value) and locked (badges still to earn, closest first, with progress {current, target, percent}); counts {earned, badges}. Opening it awards anything just earned. A student login may leave student_id out."
+              },
+              "response": []
+            },
+            {
+              "name": "Badge Detail (View Badge)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/badges/{{award_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "badges",
+                    "{{award_id}}"
+                  ]
+                },
+                "description": "One earned badge - the notification's res_id. 404 not_found for someone else's badge."
               },
               "response": []
             }

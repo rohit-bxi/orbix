@@ -8,3 +8,4 @@ from . import res_users
 from . import fcm_client
 from . import api_device
 from . import notification
+from . import app_version

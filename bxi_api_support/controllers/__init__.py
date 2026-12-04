@@ -63,3 +63,4 @@ from . import student_scholarships
 from . import student_health
 from . import student_report_card
 from . import student_documents
+from . import student_badges

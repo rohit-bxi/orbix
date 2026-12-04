@@ -349,7 +349,8 @@ class BxiApiSupportAcademicAdminController(http.Controller):
     @require_auth
     def create_holiday(self, **kwargs):
         """The Add Holiday screen: {"name", "start_date", "end_date",
-        "description"?} - days as DD/MM/YYYY or YYYY-MM-DD, whole days in
+        "description"?, "notify"? (default true: tell students, parents
+        and teachers)} - days as DD/MM/YYYY or YYYY-MM-DD, whole days in
         the school's time zone ("date_from" / "date_to", and UTC
         date-times, still work). A school-wide closure: it shows on every
         family's and teacher's calendar. 409 holiday_exists (same name) or
@@ -360,6 +361,9 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         payload = json_body() or {}
         if 'name' not in payload:
             return api_error('name is required.', status=400, code='missing_name')
+        notify = payload.get('notify', True)
+        if not isinstance(notify, bool):
+            return api_error('notify must be true or false.', status=400, code='invalid_notify')
         for key, field, _end in HOLIDAY_BOUNDS:
             if key not in payload and field not in payload:
                 return api_error(f'{key} is required.', status=400, code=f'missing_{key}')
@@ -367,7 +371,9 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         if error:
             return error
         vals.update(resource_id=False, calendar_id=False, company_id=env.company.id)
-        leave, error = atomic(lambda: _holiday_model(env).create(vals))
+        # Students, parents and teachers get a "School holiday" notification
+        # unless the screen sends "notify": false (e.g. a bulk import).
+        leave, error = atomic(lambda: _holiday_model(env).with_context(bxi_no_notify=not notify).create(vals))
         if error:
             return error
         return api_response(_holiday_dict(leave), status=201)
