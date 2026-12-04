@@ -106,8 +106,12 @@ class OpAssignment(models.Model):
         res = super().act_publish()
         for assignment in self:
             students = assignment.sudo().allocation_ids
-            _notify(self.env, students._bxi_family_users(), _('New homework: %s', assignment.name),
-                    _('Due %s', fields.Datetime.to_string(assignment.submission_date) or '-'), 'homework', assignment)
+            if assignment.bxi_is_project:
+                title, category = _('New project: %s', assignment.name), 'project'
+            else:
+                title, category = _('New homework: %s', assignment.name), 'homework'
+            _notify(self.env, students._bxi_family_users(), title,
+                    _('Due %s', fields.Datetime.to_string(assignment.submission_date) or '-'), category, assignment)
         return res
 
 

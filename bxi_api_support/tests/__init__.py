@@ -61,3 +61,4 @@ from . import test_student_scholarships_api
 from . import test_student_screens_api
 from . import test_bad_bodies
 from . import test_calendar_notifications_api
+from . import test_student_projects_api

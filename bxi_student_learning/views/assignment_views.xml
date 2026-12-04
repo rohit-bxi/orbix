@@ -23,4 +23,26 @@
             </xpath>
         </field>
     </record>
+
+    <record id="view_op_assignment_type_form_bxi_project" model="ir.ui.view">
+        <field name="name">grading.assignment.type.form.bxi.project</field>
+        <field name="model">grading.assignment.type</field>
+        <field name="inherit_id" ref="openeducat_assignment.view_op_assignment_type_form"/>
+        <field name="arch" type="xml">
+            <field name="assign_type" position="after">
+                <field name="bxi_is_project"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_op_assignment_type_tree_bxi_project" model="ir.ui.view">
+        <field name="name">grading.assignment.type.list.bxi.project</field>
+        <field name="model">grading.assignment.type</field>
+        <field name="inherit_id" ref="openeducat_assignment.view_op_assignment_type_tree"/>
+        <field name="arch" type="xml">
+            <field name="assign_type" position="after">
+                <field name="bxi_is_project"/>
+            </field>
+        </field>
+    </record>
 </odoo>

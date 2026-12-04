@@ -11845,7 +11845,7 @@
                 }
               ]
             },
-            "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=."
+            "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project."
           },
           "response": []
         },
@@ -11871,7 +11871,7 @@
                 }
               ]
             },
-            "description": "Without student_id: the teacher's own (managers: all)."
+            "description": "Without student_id: the teacher's own (managers: all). ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project."
           },
           "response": []
         },
@@ -12028,7 +12028,7 @@
                 "assignments"
               ]
             },
-            "description": "Draft, allocated to the whole section (or student_ids). Publish to notify families.",
+            "description": "Draft, allocated to the whole section (or student_ids). Publish to notify families. Optional Task Details: chapter, difficulty (easy|medium|hard), learning_objectives and requirements (text, one per line, or a list). Use the Project assignment type for a project (masters/assignment-types bxi_is_project).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Fractions worksheet\",\n  \"description\": \"Page 12, Q1-10\",\n  \"batch_id\": 1,\n  \"subject_id\": 1,\n  \"assignment_type_id\": 1,\n  \"marks\": 10,\n  \"submission_date\": \"2026-11-05 18:00:00\"\n}"
@@ -23441,6 +23441,180 @@
                   ]
                 },
                 "description": "One earned badge - the notification's res_id. 404 not_found for someone else's badge."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Project Workspace (student)",
+          "description": "Projects are homework whose type is marked Project (Assignment Types > Project). Teachers create, publish and mark them with the Homework requests (assignment_type_id = the Project type; ?kind=project on the list). Students save drafts and submit here.",
+          "item": [
+            {
+              "name": "Project Workspace",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/projects?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "projects"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "summary {total, completed, in_progress (incl. changes requested), submitted, not_started, overdue, average_grade %, by_status}, subjects (filter chips), projects newest due first: title, subject, teacher, due_at, days_left, status {key, label}, progress {step, of, percent}, grade {marks, out_of, percent}, file_count, submitted_at, is_late. Filters: status=not_started|in_progress|changes_requested|submitted|completed|rejected|overdue, subject_id, q; limit/offset. Parents read too."
+              },
+              "response": []
+            },
+            {
+              "name": "Project Details",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/projects/{{project_id}}?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "projects",
+                    "{{project_id}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "The brief (description, chapter, difficulty, learning_objectives, requirements, max_marks, brief_files), submission {state, description, files, feedback}, grade, timeline, can_upload / can_submit, limits. Files download with download_url (bearer)."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Draft (upload files)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/projects/{{project_id}}/draft",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "projects",
+                    "{{project_id}}",
+                    "draft"
+                  ]
+                },
+                "description": "Student login only. Multipart files, or JSON attachments [{name, data (base64), mimetype}], and/or description. Not sent to the teacher until Submit. 25 MB a file, 20 files. 400 missing_content / too_many_files / project_closed / already_submitted, 403 forbidden (parents), 413 file_too_large.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Work in progress\",\n  \"attachments\": [\n    {\n      \"name\": \"design.pdf\",\n      \"data\": \"JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8Pj4KJSVFT0YK\",\n      \"mimetype\": \"application/pdf\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Draft File",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/projects/{{project_id}}/files/{{attachment_id}}/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "projects",
+                    "{{project_id}}",
+                    "files",
+                    "{{attachment_id}}",
+                    "delete"
+                  ]
+                },
+                "description": "Remove one of the student's own files before handing in. 404 not_found.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Submit Project",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/projects/{{project_id}}/submit",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "projects",
+                    "{{project_id}}",
+                    "submit"
+                  ]
+                },
+                "description": "Hand it in (files / description sent here are added first). Needs a file or a description. After the teacher's request-changes the student can upload and submit again; accept with marks makes it Completed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Final version\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               },
               "response": []
             }

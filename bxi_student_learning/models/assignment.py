@@ -3,14 +3,38 @@
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 """Homework details the app's Task Details screen shows that OpenEduCat
 has no field for: chapter, difficulty, learning objectives and
-requirements."""
-from odoo import fields, models
+requirements; and projects - homework whose type is marked "Project",
+which the app's Project Workspace lists."""
+from odoo import api, fields, models
 
 DIFFICULTIES = [('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard')]
 
 
+class GradingAssignmentType(models.Model):
+    _inherit = 'grading.assignment.type'
+
+    bxi_is_project = fields.Boolean(
+        'Project', help="Homework of this type is a project: it shows on the student app's Project Workspace.")
+
+    @api.model
+    def _bxi_setup_project_type(self):
+        """Run on install/upgrade: mark the school's "Project" type, or
+        create one, unless some type is already marked."""
+        if self.search_count([('bxi_is_project', '=', True)], limit=1):
+            return
+        types = self.search([('name', '=ilike', 'project')]) or self.search([('name', 'ilike', 'project')])
+        if types:
+            types.write({'bxi_is_project': True})
+            return
+        code = next(c for c in ('PROJECT', 'PRJ', 'BXI-PROJECT', 'BXI-PRJ-1')
+                    if not self.search_count([('code', '=', c)], limit=1))
+        self.create({'name': 'Project', 'code': code, 'bxi_is_project': True})
+
+
 class OpAssignment(models.Model):
     _inherit = 'op.assignment'
+
+    bxi_is_project = fields.Boolean(related='assignment_type.bxi_is_project', store=True, string='Project')
 
     bxi_chapter = fields.Char('Chapter')
     bxi_difficulty = fields.Selection(DIFFICULTIES, string='Difficulty')

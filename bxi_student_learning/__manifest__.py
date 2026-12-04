@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Orbix Student Learning',
-    'version': '19.0.1.3.0',
+    'version': '19.0.1.4.0',
     'category': 'Education',
     'summary': 'Study notes, doubts, reading progress, career guidance, student community, school info '
                'and the online admission application behind the Orbix student app',
@@ -20,7 +20,8 @@
         - A student community per section, with teacher moderation and
           reporting.
         - Extra homework details (chapter, difficulty, objectives,
-          requirements).
+          requirements), and projects: homework whose type is marked
+          "Project" (the app's Project Workspace).
         - The school's "About" page content (mission, values, team).
         - The online admission application: steps, typed documents and a
           personal statement on top of OpenEduCat admissions.
@@ -47,6 +48,7 @@
         'data/career_data.xml',
         'data/career_usage_data.xml',
         'data/badge_data.xml',
+        'data/assignment_type_data.xml',
         'report/study_note_report.xml',
         'views/study_note_views.xml',
         'views/doubt_views.xml',

@@ -22,7 +22,7 @@ def _school_time(env, value):
 
 # Settings switch -> the bxi.notification categories it silences.
 NOTIFICATION_SWITCHES = {
-    'assignment_reminders': ('homework', 'homework_reminder'),
+    'assignment_reminders': ('homework', 'project', 'homework_reminder'),
     'exam_notifications': ('exam',),
     'grade_updates': ('result',),
     'study_reminders': ('study_reminder',),
