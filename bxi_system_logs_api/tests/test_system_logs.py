@@ -161,3 +161,17 @@ class TestBxiSystemLogsApi(HttpCase):
         body = resp.json()
         self.assertTrue(body['success'])
         self.assertEqual(body['data']['entries'], [])
+
+    def test_date_filters(self):
+        headers = self._headers('logs_admin', 'AdminPass1!')
+        for query in ('date_from=yesterday', 'date_to=2026-02-30'):
+            resp = self.url_open('/api/v1/admin/system-logs?%s' % query, headers=headers)
+            self.assertEqual(resp.status_code, 400, query)
+        today = odoo_fields.Date.to_string(odoo_fields.Date.today())
+        resp = self.url_open(f'/api/v1/admin/system-logs?model=res.partner&res_id={self.partner.id}'
+                             f'&date_from={today}&date_to={today}', headers=headers)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['data']['entries'], 'A bare date_to covers the whole day.')
+        resp = self.url_open(f'/api/v1/admin/system-logs?model=res.partner&res_id={self.partner.id}'
+                             f'&date_to=2000-01-01T00:00:00Z', headers=headers)
+        self.assertEqual(resp.json()['data']['entries'], [])

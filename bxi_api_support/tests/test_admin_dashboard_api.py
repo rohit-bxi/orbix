@@ -355,3 +355,76 @@ class TestBxiApiSupportAdminDashboard(ApiSupportHttpCase):
                                     {'registration_ids': [confirmed.id]}).json()['error']['code'], 'not_in_event')
         self.assertEqual(self._post(f'/api/v1/admin/events/{other_event.id}/attendance',
                                     {'registration_ids': [confirmed.id]}, teacher).status_code, 403)
+
+    def test_event_cancel_and_reopen(self):
+        event = self.env['event.event'].browse(self._post('/api/v1/admin/events', self._event_payload()).json()['data']['id'])
+        Registration = self.env['event.registration']
+        open_reg = Registration.create({'event_id': event.id, 'student_id': self.students[0].id, 'name': 'P0',
+                                        'state': 'open'})
+        done = Registration.create({'event_id': event.id, 'student_id': self.students[1].id, 'name': 'P1',
+                                    'state': 'done'})
+        url = '/api/v1/admin/events/%s/' % event.id
+        teacher = self._headers('adm_teacher', 'TeacherPass1!')
+        self.assertEqual(self._post(url + 'cancel', {}, headers=teacher).status_code, 403)
+        self.assertEqual(self._post(url + 'cancel', {'reason': 5}).json()['error']['code'], 'invalid_reason')
+        resp = self._post(url + 'cancel', {'reason': 'Heavy rain expected.'})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        data = resp.json()['data']
+        self.assertEqual((data['cancelled_registrations'], data['paid_registrations_to_refund']), (1, []))
+        self.assertEqual((event.kanban_state, open_reg.state, done.state), ('cancel', 'cancel', 'done'))
+        note = self.env['bxi.notification'].search([('user_id', '=', self.parent_user.id), ('category', '=', 'event')])
+        self.assertEqual(len(note), 1)
+        self.assertIn('Heavy rain', note.body)
+        self.assertEqual(self._post(url + 'cancel', {}).json()['error']['code'], 'already_cancelled')
+        resp = self._post(url + 'reopen', {})
+        self.assertEqual((resp.status_code, event.kanban_state), (200, 'normal'))
+        self.assertEqual(self._post(url + 'reopen', {}).json()['error']['code'], 'not_cancelled')
+        past = self.env['event.event'].create({
+            'name': 'Adm Done Fair', 'date_begin': fields.Datetime.now() - timedelta(days=3),
+            'date_end': fields.Datetime.now() - timedelta(days=2), 'event_category': 'other'})
+        self.assertEqual(self._post('/api/v1/admin/events/%s/cancel' % past.id, {}).json()['error']['code'],
+                         'event_over')
+        self.assertEqual(self._post('/api/v1/admin/events/999999/cancel', {}).status_code, 404)
+
+    # -- fee category detail / delete, class archive, sections list --------------------
+
+    def test_fee_category_detail_and_delete(self):
+        data = self._get('/api/v1/admin/fee-categories/%s' % self.category.id).json()['data']
+        self.assertEqual(([s['id'] for s in data['structures']], data['can_delete']), (self.structure.ids, False))
+        resp = self._post('/api/v1/admin/fee-categories/%s/delete' % self.category.id, {})
+        self.assertEqual(resp.json()['error']['code'], 'category_in_use')
+        spare = self.env['bxi.fee.category'].create({'name': 'Adm Spare', 'code': 'ADM-SPR',
+                                                     'product_id': self.product.id})
+        self.assertTrue(self._get('/api/v1/admin/fee-categories/%s' % spare.id).json()['data']['can_delete'])
+        teacher = self._headers('adm_teacher', 'TeacherPass1!')
+        self.assertEqual(self._post('/api/v1/admin/fee-categories/%s/delete' % spare.id, {}, teacher).status_code, 403)
+        self.assertTrue(self._post('/api/v1/admin/fee-categories/%s/delete' % spare.id, {}).json()['data']['deleted'])
+        self.assertFalse(spare.exists())
+        self.assertEqual(self._get('/api/v1/admin/fee-categories/999999').status_code, 404)
+
+    def test_class_archive_and_sections_list(self):
+        resp = self._post('/api/v1/admin/classes/%s/archive' % self.course.id, {})
+        self.assertEqual(resp.json()['error']['code'], 'class_has_students')
+        resp = self._post('/api/v1/admin/classes/%s/update' % self.course.id, {'active': False})
+        self.assertEqual(resp.json()['error']['code'], 'class_has_students')
+        empty, section = self._create_class('ADME')
+        resp = self._post('/api/v1/admin/classes/%s/archive' % empty.id, {})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual((empty.active, section.active), (False, False))
+        self.assertEqual(self._post('/api/v1/admin/classes/%s/restore' % empty.id, {}).status_code, 200)
+        self.assertEqual((empty.active, section.active), (True, True))
+        teacher = self._headers('adm_teacher', 'TeacherPass1!')
+        self.assertEqual(self._post('/api/v1/admin/classes/%s/archive' % empty.id, {}, teacher).status_code, 403)
+
+        rows = self._get('/api/v1/admin/sections?class_id=%s' % self.course.id).json()
+        self.assertEqual([r['id'] for r in rows['data']['items']], self.batch.ids)
+        self.assertEqual(rows['data']['items'][0]['student_count'], len(self.students))
+        self.batch.class_teacher_id = self.faculty
+        ids = [r['id'] for r in self._get('/api/v1/admin/sections?without_class_teacher=1&q=ADM').json()['data']['items']]
+        self.assertNotIn(self.batch.id, ids)
+        self.assertIn(section.id, ids)
+        ids = [r['id'] for r in self._get('/api/v1/admin/sections?class_teacher_id=%s' % self.faculty.id).json()['data']['items']]
+        self.assertEqual(ids, self.batch.ids)
+        self.assertEqual(self._get('/api/v1/admin/sections?class_id=abc').status_code, 400)
+        self.assertEqual(self._get('/api/v1/admin/sections', self._headers('adm_parent', 'ParentPass1!')).status_code,
+                         403)

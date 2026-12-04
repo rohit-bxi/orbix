@@ -168,3 +168,19 @@ class TestBxiApiSupportLibraryAdmin(ApiSupportHttpCase):
         self.assertIn(self.author.id, [a['id'] for a in authors])
         types = self.url_open('/api/v1/masters/library-card-types', headers=self._lib()).json()['data']['items']
         self.assertIn(self.card_type.id, [t['id'] for t in types])
+
+    def test_malformed_dates_are_refused(self):
+        resp = self._post('/api/v1/library/cards', {'student_id': self.student.id, 'card_type_id': self.card_type.id,
+                                                    'issue_date': '31/31/2026'})
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'invalid_issue_date'))
+        self._post('/api/v1/library/cards', {'student_id': self.student.id, 'card_type_id': self.card_type.id})
+        book = self._book().json()['data']
+        resp = self._post('/api/v1/library/issue', {'media_unit_id': book['copies'][0]['id'],
+                                                    'student_id': self.student.id, 'return_date': 'next week'})
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'invalid_return_date'))
+        loan = self._post('/api/v1/library/issue', {'media_unit_id': book['copies'][0]['id'],
+                                                    'student_id': self.student.id}).json()['data']
+        resp = self._post(f"/api/v1/library/loans/{loan['id']}/return", {'return_date': '2026-13-45'})
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'invalid_return_date'))
+        resp = self._post(f"/api/v1/library/loans/{loan['id']}/return", {})
+        self.assertEqual(resp.status_code, 200, resp.text)

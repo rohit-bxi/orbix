@@ -359,6 +359,43 @@ class BxiApiSupportAdminFeesController(http.Controller):
             return error
         return api_response(_category_dict(category), status=201)
 
+    def _category_usage(self, category):
+        return request.env['bxi.fee.structure.category.line'].sudo().search([('category_id', '=', category.id)])
+
+    @http.route('/api/v1/admin/fee-categories/<int:category_id>', type='http', auth='public', methods=['GET'],
+                csrf=False)
+    @require_auth
+    def get_category(self, category_id, **kwargs):
+        """One category, with the fee structures that use it."""
+        if not _allowed(request.env.user, GROUPS):
+            return _forbidden()
+        category, error = self._get_category(category_id)
+        if error:
+            return error
+        structures = self._category_usage(category).structure_id
+        return api_response(dict(_category_dict(category), structure_count=len(structures),
+                                 structures=[{'id': s.id, 'name': s.name, 'state': s.state} for s in structures],
+                                 can_delete=not structures))
+
+    @http.route('/api/v1/admin/fee-categories/<int:category_id>/delete', type='http', auth='public',
+                methods=['POST'], csrf=False)
+    @require_auth
+    def delete_category(self, category_id, **kwargs):
+        """Only a category no fee structure uses; archive the others
+        ("active": false on .../update)."""
+        if not _allowed(request.env.user, GROUPS):
+            return _forbidden()
+        category, error = self._get_category(category_id)
+        if error:
+            return error
+        if self._category_usage(category):
+            return api_error('Fee structures use this category: archive it instead.', status=400,
+                             code='category_in_use')
+        _, error = atomic(lambda: category.unlink())
+        if error:
+            return error
+        return api_response({'id': category_id, 'deleted': True})
+
     @http.route('/api/v1/admin/fee-categories/<int:category_id>/update', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def update_category(self, category_id, **kwargs):

@@ -11,7 +11,9 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, parse_int, require_auth
 
-from .common import date_str, get_viewable_student, parse_pagination, ref, safe_create, school_context, json_body
+from .common import (
+    date_str, get_viewable_student, parse_date, parse_pagination, ref, safe_create, school_context, json_body,
+)
 
 LIBRARY_STAFF_GROUPS = ('openeducat_library.group_op_library', 'openeducat_library.group_op_library_user')
 ACTIVE_LOAN_STATES = ('issue', 'reserve')
@@ -241,6 +243,11 @@ class BxiApiSupportLibraryController(http.Controller):
         if not card:
             return api_error('This borrower has no library card.', status=400, code='no_library_card')
         today = fields.Date.context_today(unit)
+        due = today + timedelta(days=card.library_card_type_id.duration or 14)
+        if payload.get('return_date'):
+            due, error = parse_date(payload['return_date'], 'return_date')
+            if error:
+                return error
         wizard, error = safe_create(request.env['issue.media'].sudo(), {
             'media_id': unit.media_id.id,
             'media_unit_id': unit.id,
@@ -249,8 +256,7 @@ class BxiApiSupportLibraryController(http.Controller):
             'faculty_id': card.faculty_id.id,
             'library_card_id': card.id,
             'issued_date': today,
-            'return_date': payload.get('return_date') or today + timedelta(
-                days=card.library_card_type_id.duration or 14),
+            'return_date': due,
         })
         if error:
             return error
@@ -272,8 +278,12 @@ class BxiApiSupportLibraryController(http.Controller):
         if movement.state != 'issue':
             return api_error('This book is not currently issued.', status=400, code='invalid_transition')
         payload = json_body()
-        return_date = (payload or {}).get('return_date') or fields.Date.context_today(movement)
-        _, error = call_action(movement, 'return_media', return_date=fields.Date.to_date(return_date))
+        return_date = fields.Date.context_today(movement)
+        if payload.get('return_date'):
+            return_date, error = parse_date(payload['return_date'], 'return_date')
+            if error:
+                return error
+        _, error = call_action(movement, 'return_media', return_date=return_date)
         if error:
             return error
         return api_response(_loan_dict(movement))

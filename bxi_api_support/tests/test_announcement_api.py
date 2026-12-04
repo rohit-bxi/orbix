@@ -98,3 +98,24 @@ class TestBxiApiSupportAnnouncement(ApiSupportHttpCase):
         self.assertTrue(announcement.active)
         listing = self.url_open('/api/v1/announcements', headers=headers).json()['data']['announcements']
         self.assertIn(ann_id, [a['id'] for a in listing])
+
+    def test_update_draft_only(self):
+        headers = self._manager_headers()
+        ann_id = self.url_open('/api/v1/announcements', headers=headers, json={
+            'title': 'Sports Day', 'body': 'Friday.', 'category': 'general'}).json()['data']['id']
+        url = f'/api/v1/announcements/{ann_id}/update'
+        resp = self.url_open(url, headers=headers, json={'title': 'Sports Day moved', 'body': 'Now Saturday.'})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        record = self.env['bxi.announcement'].browse(ann_id)
+        self.assertEqual(record.title, 'Sports Day moved')
+        for body, code in (({'title': ''}, 'missing_title'), ({'category': 'gossip'}, 'invalid_category'),
+                           ({'schedule_date': 'never'}, 'invalid_schedule_date')):
+            resp = self.url_open(url, headers=headers, json=body)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+        other = self._headers('ann_api_other', 'OtherPass1!')
+        self.assertEqual(self.url_open(url, headers=other, json={'title': 'x'}).status_code, 403)
+        self.url_open(f'/api/v1/announcements/{ann_id}/publish', headers=headers, method='POST')
+        resp = self.url_open(url, headers=headers, json={'title': 'x'})
+        self.assertEqual(resp.json()['error']['code'], 'not_editable')
+        self.assertEqual(self.url_open('/api/v1/announcements/999999/update', headers=headers,
+                                       json={'title': 'x'}).status_code, 404)

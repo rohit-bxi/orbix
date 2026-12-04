@@ -35,10 +35,20 @@ class BxiSystemLogsApiController(http.Controller):
             if error:
                 return error
             domain.append(('mail_message_id.res_id', '=', res_id_val))
-        if date_from:
-            domain.append(('mail_message_id.date', '>=', odoo_fields.Datetime.from_string(date_from)))
-        if date_to:
-            domain.append(('mail_message_id.date', '<=', odoo_fields.Datetime.from_string(date_to)))
+        for key, value, operator in (('date_from', date_from, '>='), ('date_to', date_to, '<=')):
+            if not value:
+                continue
+            try:
+                moment = odoo_fields.Datetime.to_datetime(value.replace('T', ' ').rstrip('Z'))
+            except ValueError:
+                moment = None
+            if not moment:
+                return api_error('%s must be YYYY-MM-DD or YYYY-MM-DD HH:MM:SS (UTC).' % key, status=400,
+                                 code='invalid_%s' % key)
+            if key == 'date_to' and len(value.strip()) == 10:
+                # A bare day includes the whole day.
+                moment = moment.replace(hour=23, minute=59, second=59)
+            domain.append(('mail_message_id.date', operator, moment))
 
         limit_val = 100
         if limit:

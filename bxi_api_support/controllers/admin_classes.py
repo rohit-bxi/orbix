@@ -366,10 +366,90 @@ class BxiApiSupportAdminClassesController(http.Controller):
         vals, error = _class_vals(env, json_body() or {}, course)
         if error:
             return error
+        if vals.get('active') is False and course.active:
+            return self._archive(course, True, vals)
         _, error = atomic(lambda: course.write(vals))
         if error:
             return error
         return api_response(self._class_detail(course))
+
+    def _archive(self, course, archive, vals=None):
+        """Archive a class with its sections (and any other `vals`), or
+        bring both back. A class with students enrolled now stays (400
+        class_has_students)."""
+        env = request.env
+        if archive:
+            running = env['op.student.course'].sudo().search_count(
+                [('course_id', '=', course.id), ('state', '=', 'running')])
+            if running:
+                return api_error('%d students are enrolled in this class: move or finish them first.' % running,
+                                 status=400, code='class_has_students')
+        sections = env['op.batch'].sudo().with_context(active_test=False).search([('course_id', '=', course.id)])
+
+        def apply():
+            if archive:
+                sections.filtered('active').write({'active': False})
+                course.write(dict(vals or {}, active=False))
+            else:
+                course.write({'active': True})
+                sections.filtered(lambda b: not b.active).write({'active': True})
+            return True
+
+        _, error = atomic(apply)
+        if error:
+            return error
+        return api_response(self._class_detail(course))
+
+    @http.route('/api/v1/admin/classes/<int:course_id>/<any("archive", "restore"):action>', type='http',
+                auth='public', methods=['POST'], csrf=False)
+    @require_auth
+    def archive_class(self, course_id, action, **kwargs):
+        """archive: the class and its sections leave the lists (not
+        while students are enrolled). restore: both come back."""
+        if not _allowed(request.env.user, EDIT_GROUPS):
+            return _forbidden()
+        course, error = self._get('op.course', course_id, 'Class')
+        if error:
+            return error
+        return self._archive(course, action == 'archive')
+
+    @http.route('/api/v1/admin/sections', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def list_sections(self, q=None, class_id=None, academic_year_id=None, class_teacher_id=None, active='1',
+                      without_class_teacher=None, **kwargs):
+        """Every section with its class, class teacher, strength and
+        capacity. Filters: `q` (name or code), `class_id`,
+        `academic_year_id`, `class_teacher_id`, `without_class_teacher=1`,
+        `active` (1 default, 0 archived, all)."""
+        env = request.env
+        if not _allowed(env.user, VIEW_GROUPS):
+            return _forbidden()
+        limit, offset, error = parse_pagination(kwargs)
+        if error:
+            return error
+        domain = _active_domain(active)
+        if q:
+            domain &= Domain('name', 'ilike', q) | Domain('code', 'ilike', q)
+        for key, value, model, field in (('class_id', class_id, 'op.course', 'course_id'),
+                                         ('class_teacher_id', class_teacher_id, 'op.faculty', 'class_teacher_id')):
+            record, error = resolve_record(env, model, value, key)
+            if error:
+                return error
+            if record:
+                domain &= Domain(field, '=', record.id)
+        if academic_year_id:
+            year, error = resolve_record(env, 'op.academic.year', academic_year_id, 'academic_year_id')
+            if error:
+                return error
+            domain &= _year_domain(year)
+        if without_class_teacher in ('1', 'true'):
+            domain &= Domain('class_teacher_id', '=', False)
+        Batch = env['op.batch'].sudo().with_context(active_test=False)
+        total = Batch.search_count(domain)
+        sections = Batch.search(domain, limit=limit, offset=offset, order='course_id, name, id')
+        strength = _strength(env, 'batch_id', sections.ids)
+        return api_response({'items': [_section_dict(b, strength) for b in sections]},
+                            meta={'total': total, 'limit': limit, 'offset': offset})
 
     @http.route('/api/v1/admin/sections', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

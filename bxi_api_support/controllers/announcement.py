@@ -7,7 +7,7 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
 
-from .common import audience_domain, parse_pagination, safe_create, json_body
+from .common import atomic, audience_domain, check_selection, parse_datetime, parse_ids, parse_pagination, safe_create, json_body
 
 MANAGER_GROUP = 'bxi_school_announcement.group_announcement_manager'
 
@@ -100,6 +100,49 @@ class BxiApiSupportAnnouncementController(http.Controller):
         if error:
             return error
         return api_response(_announcement_dict(announcement), status=201)
+
+    @http.route('/api/v1/announcements/<int:announcement_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def update_announcement(self, announcement_id, **kwargs):
+        """Edit a draft or scheduled announcement: any create field. A
+        published one goes back to draft first (POST .../reset-to-draft)."""
+        if not _is_announcement_manager(request.env.user):
+            return api_error('Not authorized to manage announcements.', status=403, code='forbidden')
+        announcement = request.env['bxi.announcement'].sudo().browse(announcement_id)
+        if not announcement.exists():
+            return api_error('Announcement not found.', status=404, code='not_found')
+        if announcement.state not in ('draft', 'scheduled'):
+            return api_error('Only a draft or scheduled announcement can be edited: reset it to draft first.',
+                             status=400, code='not_editable')
+        payload = json_body() or {}
+        vals = {}
+        for key in CREATE_FIELDS:
+            if key not in payload:
+                continue
+            value = payload[key]
+            if key in ('title', 'body') and (not isinstance(value, str) or not value.strip()):
+                return api_error('%s cannot be empty.' % key, status=400, code='missing_%s' % key)
+            if key in ('category', 'priority', 'target_audience'):
+                error = check_selection(announcement, key, value)
+                if error:
+                    return error
+            if key in ('course_ids', 'batch_ids'):
+                ids, error = parse_ids(value or [], key)
+                if error:
+                    return error
+                value = [(6, 0, ids)]
+            if key == 'schedule_date' and value:
+                value, error = parse_datetime(value, key)
+                if error:
+                    return error
+            if key.startswith('channel_'):
+                value = bool(value)
+            vals[key] = value or False if key == 'schedule_date' else value
+        _, error = atomic(lambda: announcement.write(vals))
+        if error:
+            return error
+        return api_response(_announcement_dict(announcement))
 
     @http.route('/api/v1/announcements/<int:announcement_id>/publish', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

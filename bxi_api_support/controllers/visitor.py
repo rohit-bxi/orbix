@@ -140,6 +140,18 @@ class BxiApiSupportVisitorController(http.Controller):
             return error
         return api_response(_visit_dict(visit), status=201)
 
+    @http.route('/api/v1/visits/<int:visit_id>', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def get_visit(self, visit_id, **kwargs):
+        """One visit: the visitor, the host, check-in and check-out."""
+        error = _gate_guard()
+        if error:
+            return error
+        visit = request.env['visit.data'].sudo().browse(visit_id)
+        if not visit.exists():
+            return api_error('Visit not found.', status=404, code='not_found')
+        return api_response(_visit_dict(visit))
+
     @http.route('/api/v1/visits/<int:visit_id>/checkout', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def check_out(self, visit_id, **kwargs):

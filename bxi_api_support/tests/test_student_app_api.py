@@ -354,3 +354,37 @@ class TestStudentAppApi(ApiSupportHttpCase):
             'email': 'sam@sa.test', 'gender': 'm'}))
         self.assertTrue(self._data(self._post('/api/v1/admissions/applications/%s/discard' % draft['id'], {}))[
             'discarded'])
+
+    def test_community_moderation(self):
+        post = self._data(self._post('/api/v1/community/posts', {'title': 'Exam tips', 'body': 'Share yours'}))
+        self.assertTrue(post['is_mine'])
+        url = '/api/v1/community/posts/%s' % post['id']
+        reply = self._data(self._post(url + '/replies', {'body': 'Sleep well.'}, 'sa_teacher', 'TeacherPass1!'))
+        reply_id = reply['replies'][0]['id']
+        self.assertTrue(reply['replies'][0]['is_mine'], 'The teacher reads their own reply.')
+        seen = self._data(self._get(url))
+        self.assertFalse(seen['replies'][0]['is_mine'], 'Seen by the student.')
+
+        # The review list: moderators only, reported posts only.
+        self._error(self._get('/api/v1/community/reports'), 403, 'forbidden')
+        self.assertEqual(self._data(self._get('/api/v1/community/reports', 'sa_teacher', 'TeacherPass1!'))['posts'], [])
+        self._post(url + '/report', {'reason': 'off topic'}, 'sa_parent', 'ParentPass1!')
+        for login, password in (('sa_teacher', 'TeacherPass1!'), ('sa_coord', 'CoordPass1!')):
+            rows = self._data(self._get('/api/v1/community/reports?state=visible', login, password))['posts']
+            self.assertEqual([r['id'] for r in rows], [post['id']], login)
+            self.assertEqual((rows[0]['report_count'], rows[0]['reports'][0]['reason']), (1, 'off topic'))
+        self._error(self._get('/api/v1/community/reports?state=gone', 'sa_teacher', 'TeacherPass1!'), 400,
+                    'invalid_state')
+
+        # A reply: its author or a moderator; a post: the same.
+        self._error(self._post('/api/v1/community/replies/%s/delete' % reply_id, {}), 403, 'forbidden')
+        self._error(self._post('/api/v1/community/replies/%s/delete' % reply_id, {}, 'sa_other', 'OtherPass1!'), 404,
+                    'not_found')
+        self._error(self._post(url + '/delete', {}, 'sa_other', 'OtherPass1!'), 404, 'not_found')
+        self._error(self._post(url + '/delete', {}, 'sa_parent', 'ParentPass1!'), 403, 'forbidden')
+        shown = self._data(self._post('/api/v1/community/replies/%s/delete' % reply_id, {}, 'sa_teacher',
+                                      'TeacherPass1!'))
+        self.assertEqual(shown['reply_count'], 0)
+        self.assertTrue(self._data(self._post(url + '/delete', {}))['deleted'])
+        self.assertFalse(self.env['bxi.community.post'].browse(post['id']).exists())
+        self._error(self._post('/api/v1/community/replies/999999/delete', {}), 404, 'not_found')

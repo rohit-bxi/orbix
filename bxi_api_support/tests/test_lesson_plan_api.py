@@ -147,3 +147,17 @@ class TestBxiApiSupportLessonPlan(ApiSupportHttpCase):
         detail = self.url_open(f'/api/v1/lesson-plans/{plan_id}', headers=self._headers('lp_api_coordinator', 'CoordPass1!'))
         self.assertEqual(detail.status_code, 200, detail.text)
         self.assertEqual(detail.json()['data']['teacher'], self.faculty.display_name)
+
+    def test_delete_plan_unless_approved(self):
+        teacher = self._headers('lp_api_teacher', 'TeacherPass1!')
+        plan_id = self._create_plan().json()['data']['id']
+        url = f'/api/v1/lesson-plans/{plan_id}/delete'
+        other = self._headers('lp_api_other_teacher', 'OtherTeacherPass1!')
+        self.assertEqual(self.url_open(url, headers=other, method='POST').status_code, 403)
+        self.assertEqual(self.url_open(url, headers=teacher, method='POST').json()['data']['deleted'], True)
+        self.assertFalse(self.env['bxi.lesson.plan'].browse(plan_id).exists())
+        plan_id = self._create_plan().json()['data']['id']
+        self.url_open(f'/api/v1/lesson-plans/{plan_id}/review', headers=self._headers('lp_api_coordinator', 'CoordPass1!'),
+                      json={'decision': 'approved', 'feedback': 'Good.'})
+        resp = self.url_open(f'/api/v1/lesson-plans/{plan_id}/delete', headers=teacher, method='POST')
+        self.assertEqual(resp.json()['error']['code'], 'plan_approved')

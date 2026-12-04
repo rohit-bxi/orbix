@@ -1,13 +1,19 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
-from odoo import http
+from datetime import datetime, time
+
+import pytz
+
+from odoo import fields, http
 from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, parse_int, require_auth
 
+from .academic_admin import _school_tz
 from .common import (
-    get_own_faculty, get_own_student_ids, parse_pagination, resolve_teacher_for_create, safe_create, teacher_permission, json_body,
+    atomic, get_own_faculty, get_own_student_ids, parse_date, parse_ids, parse_pagination, resolve_record,
+    resolve_teacher_for_create, safe_create, teacher_permission, json_body,
 )
 
 COORDINATOR_GROUP = 'bxi_academic_management.group_academic_coordinator'
@@ -89,6 +95,14 @@ def _submission_dict(submission):
     }
 
 
+def _session_started(session):
+    """True once the test's start time (school time) has passed."""
+    tz = _school_tz(request.env(su=True))
+    whole, minutes = divmod(int(round((session.exam_time or 0) * 60)), 60)
+    start = tz.localize(datetime.combine(session.exam_date, time(min(whole, 23), minutes % 60)))
+    return start.astimezone(pytz.utc).replace(tzinfo=None) <= fields.Datetime.now()
+
+
 class BxiApiSupportAssessmentController(http.Controller):
 
     # -- Exams ---------------------------------------------------------------
@@ -142,6 +156,46 @@ class BxiApiSupportAssessmentController(http.Controller):
             vals['teacher_id'] = teacher_id
         exam = request.env['bxi.exam'].sudo().create(vals)
         return api_response(_exam_dict(exam), status=201)
+
+    @http.route('/api/v1/assessments/exams/<int:exam_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def update_exam(self, exam_id, **kwargs):
+        """Edit a draft online test: name, class_id, subject_id, duration
+        (minutes). A published one goes back to draft first."""
+        exam = request.env['bxi.exam'].sudo().browse(exam_id)
+        if not exam.exists():
+            return api_error('Exam not found.', status=404, code='not_found')
+        if not _is_coordinator_or_manager(request.env.user) and exam.teacher_id.user_id != request.env.user:
+            return api_error('Not authorized for this exam.', status=403, code='forbidden')
+        if exam.state != 'draft':
+            return api_error('Only a draft test can be edited: reset it to draft first.', status=400,
+                             code='not_editable')
+        payload = json_body() or {}
+        vals = {}
+        if 'name' in payload:
+            if not isinstance(payload['name'], str) or not payload['name'].strip():
+                return api_error('name cannot be empty.', status=400, code='missing_name')
+            vals['name'] = payload['name'].strip()
+        for key, model, field in (('class_id', 'op.course', 'class_id'), ('subject_id', 'op.subject', 'subject_id')):
+            if key in payload:
+                record, error = resolve_record(request.env, model, payload[key], key)
+                if error:
+                    return error
+                if not record:
+                    return api_error('%s is required.' % key, status=400, code='missing_%s' % key)
+                vals[field] = record.id
+        if 'duration' in payload:
+            duration, error = parse_int(payload['duration'], 'duration')
+            if error:
+                return error
+            if not 1 <= duration <= 600:
+                return api_error('duration must be 1 to 600 minutes.', status=400, code='invalid_duration')
+            vals['duration'] = duration
+        _, error = atomic(lambda: exam.write(vals))
+        if error:
+            return error
+        return api_response(_exam_dict(exam))
 
     @http.route('/api/v1/assessments/exams/<int:exam_id>/publish', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
@@ -222,6 +276,78 @@ class BxiApiSupportAssessmentController(http.Controller):
         if error:
             return error
         return api_response(_session_dict(session), status=201)
+
+    @http.route('/api/v1/assessments/sessions/<int:session_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def update_session(self, session_id, **kwargs):
+        """Reschedule or change who sits a test before it starts:
+        exam_date (YYYY-MM-DD), exam_time (hours, 9.5 = 09:30, school time),
+        student_ids, teacher_id (coordinators). A new date or time tells
+        the families of the students sitting it."""
+        session = request.env['bxi.assessment.session'].sudo().browse(session_id)
+        if not session.exists():
+            return api_error('Session not found.', status=404, code='not_found')
+        is_lead = _is_coordinator_or_manager(request.env.user)
+        if not is_lead and session.teacher_id.user_id != request.env.user:
+            return api_error('Not authorized for this session.', status=403, code='forbidden')
+        if session.state != 'scheduled' or _session_started(session):
+            return api_error('Only a scheduled test that has not started can be changed.', status=400,
+                             code='not_editable')
+        # Every student gets an empty submission when the session is made;
+        # only one handed in counts.
+        if session.submission_ids.filtered(lambda s: s.status != 'not_submitted'):
+            return api_error('Students have handed it in: it cannot be changed.', status=400, code='has_submissions')
+        payload = json_body() or {}
+        vals = {}
+        if 'exam_date' in payload:
+            day, error = parse_date(payload['exam_date'], 'exam_date')
+            if error:
+                return error
+            vals['exam_date'] = day
+        if 'exam_time' in payload:
+            value = payload['exam_time']
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < 24:
+                return api_error('exam_time must be hours from 0 to 23.99 (9.5 = 09:30).', status=400,
+                                 code='invalid_exam_time')
+            vals['exam_time'] = float(value)
+        if 'student_ids' in payload:
+            ids, error = parse_ids(payload['student_ids'] or [], 'student_ids')
+            if error:
+                return error
+            students = request.env['op.student'].sudo().browse(ids).exists()
+            if not students or len(students) != len(set(ids)):
+                return api_error('student_ids must be existing students.', status=400, code='invalid_student_ids')
+            vals['student_ids'] = [(6, 0, students.ids)]
+        if 'teacher_id' in payload:
+            if not is_lead:
+                return api_error('Only a coordinator can change the teacher.', status=403, code='forbidden')
+            teacher, error = resolve_record(request.env, 'op.faculty', payload['teacher_id'], 'teacher_id')
+            if error:
+                return error
+            vals['teacher_id'] = teacher.id or False
+        moved = {'exam_date', 'exam_time'} & set(vals) and (
+            vals.get('exam_date', session.exam_date), vals.get('exam_time', session.exam_time)) != (
+            session.exam_date, session.exam_time)
+        def apply():
+            session.write(vals)
+            if 'student_ids' in vals:
+                # Keep one submission per student sitting it.
+                session.submission_ids.filtered(lambda s: s.student_id not in session.student_ids).unlink()
+                session._create_submissions()
+
+        _, error = atomic(apply)
+        if error:
+            return error
+        if _session_started(session):
+            # Moved into the past by mistake: keep it, but say so.
+            return api_response(dict(_session_dict(session), warning='The new time has already passed.'))
+        if moved:
+            whole, minutes = divmod(int(round(session.exam_time * 60)), 60)
+            request.env['bxi.notification'].sudo()._notify(
+                session.student_ids._bxi_family_users(), 'Test rescheduled: %s' % session.exam_id.name,
+                'Now on %s at %02d:%02d' % (session.exam_date, whole, minutes), category='exam', record=session)
+        return api_response(_session_dict(session))
 
     @http.route('/api/v1/assessments/sessions/<int:session_id>/cancel', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

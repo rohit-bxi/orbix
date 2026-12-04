@@ -166,3 +166,21 @@ class TestBxiLibraryBookRequest(HttpCase):
         second = self.url_open(f'/api/v1/library/book-requests/{req_id}/approve', headers=librarian_headers, method='POST')
         self.assertEqual(second.status_code, 400)
         self.assertEqual(second.json()['error']['code'], 'invalid_transition')
+
+    def test_request_detail(self):
+        request_id = self._create_request().json()['data']['id']
+        url = '/api/v1/library/book-requests/%s' % request_id
+        mine = self.url_open(url, headers=self._headers('book_teacher', 'TeacherPass1!')).json()['data']
+        self.assertEqual((mine['media']['id'], mine['status'], mine['reviewed_by']), (self.media.id, 'pending', None))
+        self.assertEqual(self.url_open(url, headers=self._headers('book_librarian', 'LibrarianPass1!')).status_code,
+                         200)
+        self.assertEqual(self.url_open(url, headers=self._headers('book_other', 'OtherPass1!')).status_code, 404)
+        librarian = self._headers('book_librarian', 'LibrarianPass1!')
+        bad = self.url_open(url + '/approve', headers=librarian, data='{bad', method='POST')
+        self.assertEqual(bad.status_code, 400)
+        bad = self.url_open(url + '/approve', headers=librarian, json={'notes': 5})
+        self.assertEqual(bad.json()['error']['code'], 'invalid_notes')
+        ok = self.url_open(url + '/approve', headers=librarian, json={'notes': 'Ordered.'})
+        self.assertEqual(ok.json()['data']['status'], 'approved')
+        mine = self.url_open(url, headers=self._headers('book_teacher', 'TeacherPass1!')).json()['data']
+        self.assertEqual((mine['review_notes'], mine['reviewed_by']['id']), ('Ordered.', self.librarian_user.id))

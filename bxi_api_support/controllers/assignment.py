@@ -14,7 +14,7 @@ from odoo.addons.bxi_api.controllers.auth import (
 )
 
 from .common import (
-    teacher_permission,
+    teacher_permission, atomic, parse_datetime, resolve_record,
     date_str, get_app_student, get_viewable_student, parse_ids, parse_pagination, ref, running_enrollment, safe_create,
     school_context, json_body,
 )
@@ -30,6 +30,10 @@ CREATE_FIELDS = ('name', 'description', 'marks')
 # Optional Task Details on create: body key -> field.
 DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'difficulty': 'bxi_difficulty',
                  'learning_objectives': 'bxi_learning_objectives', 'requirements': 'bxi_requirements'}
+
+
+def _blank(value):
+    return value in (None, False) or (isinstance(value, str) and not value.strip())
 
 
 def _is_manager(user):
@@ -406,6 +410,138 @@ class BxiApiSupportAssignmentController(http.Controller):
         if error:
             return error
         return api_response(_assignment_dict(assignment, detail=True))
+
+    @http.route('/api/v1/assignments/<int:assignment_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    @teacher_permission('homework')
+    def update_assignment(self, assignment_id, **kwargs):
+        """Edit homework that is a draft or published: any create field
+        (name, description, marks, subject_id, assignment_type_id,
+        issued_date, submission_date, the Task Details) plus `student_ids`,
+        new files (multipart, or base64 `attachments`) and
+        `remove_attachment_ids`. Its section cannot change. A published
+        homework never drops a student who has handed in, and moving its
+        due date tells the families; students added to it get the "new
+        homework" notice."""
+        payload, files, error = parse_request()
+        if error:
+            return error
+        assignment = request.env['op.assignment'].sudo().browse(assignment_id)
+        if not assignment.exists():
+            return api_error('Assignment not found.', status=404, code='not_found')
+        if not _can_manage(request.env, assignment):
+            return api_error('Not authorized for this assignment.', status=403, code='forbidden')
+        if assignment.state not in ('draft', 'publish'):
+            return api_error('Only a draft or published homework can be edited.', status=400, code='not_editable')
+        if payload.get('batch_id') not in (None, '', assignment.batch_id.id, str(assignment.batch_id.id)):
+            return api_error('The section cannot change: create a new homework instead.', status=400,
+                             code='invalid_batch_id')
+        vals = {}
+        for key in CREATE_FIELDS:
+            if key in payload:
+                if key in ('name', 'description') and _blank(payload[key]):
+                    return api_error(f'{key} cannot be empty.', status=400, code=f'missing_{key}')
+                vals[key] = payload[key]
+        for key, field in (('subject_id', 'op.subject'), ('assignment_type_id', 'grading.assignment.type')):
+            if key in payload:
+                record, error = resolve_record(request.env, field, payload[key], key)
+                if error:
+                    return error
+                if not record:
+                    return api_error(f'{key} is required.', status=400, code=f'missing_{key}')
+                vals['subject_id' if key == 'subject_id' else 'assignment_type'] = record.id
+        for key in ('issued_date', 'submission_date'):
+            if key in payload:
+                value, error = parse_datetime(payload[key], key)
+                if error:
+                    return error
+                vals[key] = value
+        for key, field in DETAIL_FIELDS.items():
+            if key in payload:
+                value = payload[key]
+                if isinstance(value, list):
+                    value = '\n'.join(str(line).strip() for line in value if str(line).strip())
+                if value is not None and not isinstance(value, str):
+                    return api_error(f'{key} must be text.', status=400, code=f'invalid_{key}')
+                vals[field] = value or False
+        if vals.get('bxi_difficulty') and vals['bxi_difficulty'] not in ('easy', 'medium', 'hard'):
+            return api_error('difficulty must be easy, medium or hard.', status=400, code='invalid_difficulty')
+        added = request.env['op.student']
+        if 'student_ids' in payload:
+            wanted, error = parse_ids(payload['student_ids'] or [], 'student_ids')
+            if error:
+                return error
+            section = request.env['op.student.course'].sudo().search([
+                ('batch_id', '=', assignment.batch_id.id), ('state', '=', 'running')]).student_id
+            students = section.filtered(lambda s: s.id in wanted)
+            if set(wanted) - set(students.ids):
+                return api_error('Every student must be in the homework\'s section.', status=400,
+                                 code='invalid_student_ids')
+            if not students:
+                return api_error('Choose at least one student.', status=400, code='missing_student_ids')
+            handed_in = assignment.assignment_sub_line.student_id
+            if handed_in - students:
+                return api_error('%s already handed in and cannot be removed.' % ', '.join(
+                    (handed_in - students).mapped('name')), status=400, code='has_submissions')
+            added = students - assignment.allocation_ids
+            vals['allocation_ids'] = [(6, 0, students.ids)]
+        remove_ids = []
+        if payload.get('remove_attachment_ids'):
+            remove_ids, error = parse_ids(payload['remove_attachment_ids'], 'remove_attachment_ids')
+            if error:
+                return error
+        old_due = assignment.submission_date
+
+        def apply():
+            if vals:
+                assignment.write(vals)
+            _attachments(assignment).filtered(lambda a: a.id in remove_ids).unlink()
+            _store_files(assignment, files)
+
+        _, error = atomic(apply)
+        if error:
+            return error
+        if assignment.state == 'publish':
+            Notification = request.env['bxi.notification'].sudo()
+            project = assignment.bxi_is_project
+            due = fields.Datetime.to_string(assignment.submission_date) or '-'
+            category = 'project' if project else 'homework'
+            if added:
+                Notification._notify(added._bxi_family_users(), ('New project: %s' if project else 'New homework: %s')
+                                     % assignment.name, 'Due %s' % due, category=category, record=assignment)
+            if old_due != assignment.submission_date:
+                Notification._notify((assignment.allocation_ids - added)._bxi_family_users(),
+                                     'Due date changed: %s' % assignment.name, 'Now due %s' % due,
+                                     category=category, record=assignment)
+        return api_response(_assignment_dict(assignment, detail=True))
+
+    @http.route('/api/v1/assignments/<int:assignment_id>/delete', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    @teacher_permission('homework')
+    def delete_assignment(self, assignment_id, **kwargs):
+        """Delete a draft homework nobody has handed in, with its files. A
+        published one is cancelled instead (POST .../cancel)."""
+        assignment = request.env['op.assignment'].sudo().browse(assignment_id)
+        if not assignment.exists():
+            return api_error('Assignment not found.', status=404, code='not_found')
+        if not _can_manage(request.env, assignment):
+            return api_error('Not authorized for this assignment.', status=403, code='forbidden')
+        if assignment.state != 'draft':
+            return api_error('Only a draft can be deleted: cancel a published homework instead.', status=400,
+                             code='not_draft')
+        if assignment.assignment_sub_line:
+            return api_error('Students have handed it in: it cannot be deleted.', status=400, code='has_submissions')
+
+        def remove():
+            _attachments(assignment).unlink()
+            assignment.unlink()
+
+        _, error = atomic(remove)
+        if error:
+            return error
+        return api_response({'id': assignment_id, 'deleted': True})
 
     @http.route('/api/v1/assignments/<int:assignment_id>/submissions', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth

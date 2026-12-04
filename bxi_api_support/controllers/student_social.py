@@ -85,12 +85,13 @@ def _post_dict(post, detail=False):
         'likes': len(post.like_user_ids),
         'liked': user in post.like_user_ids,
         'state': post.state,
+        'is_mine': post.author_id == user,
         'attachments': _attachment_list(post.attachment_ids),
     }
     if detail:
         data['replies'] = [{
             'id': r.id, 'author': {'id': r.author_id.id, 'name': r.author_id.name}, 'body': r.body,
-            'created_at': date_str(r.create_date),
+            'created_at': date_str(r.create_date), 'is_mine': r.author_id == user,
         } for r in replies]
     return data
 
@@ -383,4 +384,82 @@ class BxiApiSupportStudentSocialController(http.Controller):
                 post.hidden_reason = reason
         else:
             post.action_unhide()
+        return api_response(_post_dict(post, detail=True))
+
+    # -- moderation ------------------------------------------------------------
+
+    @http.route('/api/v1/community/reports', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def reports(self, section_id=None, state=None, **kwargs):
+        """The moderators' review list: reported posts in the caller's
+        sections (coordinators: all), hidden ones first, then the most
+        reported. `state`: visible|hidden; `section_id`. Each post comes
+        with its reports (who and why). Hide/unhide or delete it next."""
+        limit, offset, error = parse_pagination(kwargs)
+        if error:
+            return error
+        sections, _student, moderator, error = self._member_sections()
+        if error:
+            return error
+        if not moderator:
+            return api_error('Only teachers moderate the community.', status=403, code='forbidden')
+        domain = [('report_count', '>', 0)]
+        if sections is not None:
+            domain.append(('batch_id', 'in', sections.ids))
+        if section_id:
+            value, error = parse_int(section_id, 'section_id')
+            if error:
+                return error
+            domain.append(('batch_id', '=', value))
+        if state:
+            if state not in ('visible', 'hidden'):
+                return api_error('state must be visible or hidden.', status=400, code='invalid_state')
+            domain.append(('state', '=', state))
+        Post = request.env['bxi.community.post'].sudo()
+        total = Post.search_count(domain)
+        posts = Post.search(domain, order='state desc, report_count desc, create_date desc, id desc',
+                            limit=limit, offset=offset)
+        rows = []
+        for post in posts:
+            row = _post_dict(post)
+            row.update({
+                'report_count': post.report_count,
+                'hidden_reason': post.hidden_reason or None,
+                'hidden_by': ref(post.hidden_by_id),
+                'reports': [{'id': r.id, 'reported_by': ref(r.reporter_id), 'reason': r.reason or None,
+                             'reported_at': date_str(r.create_date)} for r in post.report_ids],
+            })
+            rows.append(row)
+        return api_response({'posts': rows}, meta={'total': total, 'limit': limit, 'offset': offset})
+
+    @http.route('/api/v1/community/posts/<int:post_id>/delete', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def delete_post(self, post_id, **kwargs):
+        """The author, or a moderator of the section. Its replies, reports
+        and files go with it."""
+        post, _sections, _student, moderator, error = self._post(post_id)
+        if error:
+            return error
+        if not (moderator or post.author_id == request.env.user):
+            return api_error('Only the author or a teacher can delete this post.', status=403, code='forbidden')
+        attachments = post.attachment_ids
+        post.unlink()
+        attachments.unlink()
+        return api_response({'id': post_id, 'deleted': True})
+
+    @http.route('/api/v1/community/replies/<int:reply_id>/delete', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def delete_reply(self, reply_id, **kwargs):
+        """The reply's author, or a moderator of the post's section."""
+        reply = request.env['bxi.community.reply'].sudo().browse(reply_id).exists()
+        if not reply:
+            return api_error('Reply not found.', status=404, code='not_found')
+        post, _sections, _student, moderator, error = self._post(reply.post_id.id)
+        if error:
+            return api_error('Reply not found.', status=404, code='not_found')
+        if not (moderator or reply.author_id == request.env.user):
+            return api_error('Only the author or a teacher can delete this reply.', status=403, code='forbidden')
+        reply.unlink()
         return api_response(_post_dict(post, detail=True))

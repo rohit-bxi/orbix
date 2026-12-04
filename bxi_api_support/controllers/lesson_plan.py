@@ -337,6 +337,23 @@ class BxiApiSupportLessonPlanController(http.Controller):
             return error
         return api_response(_plan_dict(plan))
 
+    @http.route('/api/v1/lesson-plans/<int:plan_id>/delete', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    @teacher_permission('lesson_plans')
+    def delete_plan(self, plan_id, **kwargs):
+        """A plan not approved yet (pending or rejected): its teacher or a
+        coordinator. An approved plan stays on record."""
+        plan, error = self._authorized_plan(plan_id)
+        if error:
+            return error
+        if plan.state == 'approved':
+            return api_error('An approved lesson plan cannot be deleted.', status=400, code='plan_approved')
+        _result, error = atomic(lambda: plan.unlink())
+        if error:
+            return error
+        return api_response({'id': plan_id, 'deleted': True})
+
     @http.route('/api/v1/lesson-plans/<int:plan_id>/resubmit', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     @teacher_permission('lesson_plans')
