@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Project Workspace: mark the school's "Project" homework type (or
+         create one). Runs on every upgrade; does nothing once a type is
+         marked, so the school's own choice is kept. -->
+    <function model="grading.assignment.type" name="_bxi_setup_project_type"/>
+</odoo>

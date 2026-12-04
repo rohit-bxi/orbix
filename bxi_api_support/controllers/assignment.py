@@ -27,6 +27,9 @@ MANAGER_GROUPS = (
 FAMILY_VISIBLE_STATES = ('publish', 'finish')
 SUBMITTABLE_STATES = (False, 'draft', 'change')
 CREATE_FIELDS = ('name', 'description', 'marks')
+# Optional Task Details on create: body key -> field.
+DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'difficulty': 'bxi_difficulty',
+                 'learning_objectives': 'bxi_learning_objectives', 'requirements': 'bxi_requirements'}
 
 
 def _is_manager(user):
@@ -87,6 +90,7 @@ def _assignment_dict(assignment, submission=None, detail=False):
         'points': assignment.point or None,
         'state': assignment.state,
         'is_overdue': bool(assignment.submission_date and assignment.submission_date < fields.Datetime.now()),
+        'is_project': assignment.bxi_is_project,
     }
     if submission is not None:
         data['my_submission'] = _submission_dict(submission)
@@ -157,23 +161,29 @@ class BxiApiSupportAssignmentController(http.Controller):
 
     @http.route('/api/v1/assignments', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def list_assignments(self, student_id=None, state=None, subject_id=None, due=None, status=None, **kwargs):
+    def list_assignments(self, student_id=None, state=None, subject_id=None, due=None, status=None, kind=None,
+                         **kwargs):
         """Family / student view (student_id, or a student's or one-child
         parent's own login): published homework with `my_submission` and
         `task_status`, `counts` for the Tasks header, and filters subject_id,
         due=today|week and status=overdue|due_today|upcoming|completed
         (state=pending still works). Teacher view (no student): the
-        teacher's own assignments (managers: all), ?state=draft|publish|...."""
+        teacher's own assignments (managers: all), ?state=draft|publish|....
+        Both: ?kind=project|homework (projects are homework whose type is
+        marked Project)."""
         limit, offset, error = parse_pagination(kwargs)
         if error:
             return error
+        if kind not in (None, '', 'project', 'homework'):
+            return api_error('kind must be project or homework.', status=400, code='invalid_kind')
+        kind_domain = [('bxi_is_project', '=', kind == 'project')] if kind else []
         Assignment = request.env['op.assignment'].sudo()
         context = school_context(request.env)
         if student_id or (context['students'] and not context['faculty'] and not _is_manager(request.env.user)):
             student, error = get_app_student(request.env, student_id)
             if error:
                 return error
-            tasks = _student_tasks(student)
+            tasks = _student_tasks(student, kind_domain)
             counts = _task_counts(tasks)
             if subject_id:
                 value, error = parse_int(subject_id, 'subject_id')
@@ -209,6 +219,7 @@ class BxiApiSupportAssignmentController(http.Controller):
             domain = [('faculty_id', '=', context['faculty'].id)]
         else:
             return api_error('student_id is required.', status=400, code='missing_student_id')
+        domain += kind_domain
         if state:
             domain.append(('state', '=', state))
         total = Assignment.search_count(domain)
@@ -348,6 +359,16 @@ class BxiApiSupportAssignmentController(http.Controller):
                 return error
             students = students.filtered(lambda s: s.id in wanted)
         vals = {k: payload[k] for k in CREATE_FIELDS if k in payload}
+        for key, field in DETAIL_FIELDS.items():
+            value = payload.get(key)
+            if isinstance(value, list):  # objectives / requirements as a list of lines
+                value = '\n'.join(str(line).strip() for line in value if str(line).strip())
+            if value not in (None, ''):
+                if not isinstance(value, str):
+                    return api_error(f'{key} must be text.', status=400, code=f'invalid_{key}')
+                vals[field] = value
+        if vals.get('bxi_difficulty') and vals['bxi_difficulty'] not in ('easy', 'medium', 'hard'):
+            return api_error('difficulty must be easy, medium or hard.', status=400, code='invalid_difficulty')
         vals.update({
             'course_id': batch.course_id.id,
             'batch_id': batch.id,
