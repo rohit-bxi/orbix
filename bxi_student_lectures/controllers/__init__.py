@@ -5,3 +5,4 @@ from . import common
 from . import orientation
 from . import lectures
 from . import files
+from . import calendar

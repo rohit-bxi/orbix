@@ -34,6 +34,7 @@ COLORS = {
     'lab': 'green',
     'event': 'blue',
     'ptm': 'orange',
+    'orientation': 'indigo',
 }
 
 # Event audiences a student's calendar shows; a parent looking at their
@@ -129,6 +130,11 @@ def _student_events_domain(env, enrollment):
 
 
 class BxiApiSupportCalendarController(http.Controller):
+
+    def _bxi_more_items(self, student, enrollment, tz, start, end):
+        """Calendar items of other modules (start..end are naive UTC); they
+        override this and add to the list."""
+        return []
 
     @http.route('/api/v1/calendar/holidays', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -233,6 +239,7 @@ class BxiApiSupportCalendarController(http.Controller):
         items += [_item(tz, 'event', e.id, e.name, e.date_begin, e.date_end, category=e.event_category)
                   for e in events]
 
+        items += self._bxi_more_items(student, enrollment, tz, start, end)
         items.sort(key=lambda item: (item['start'] or '', item['type'], item['id']))
         data = {'student_id': student.id, 'timezone': tz.zone,
                 'date_from': date_str(_local(tz, start).date()), 'date_to': date_str(_local(tz, end).date()),

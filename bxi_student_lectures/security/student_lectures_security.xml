@@ -24,4 +24,52 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
     </record>
+    <record id="rule_orientation_day_officer" model="ir.rule">
+        <field name="name">Orientation Day: officers, their own programs</field>
+        <field name="model_id" ref="model_bxi_orientation_day"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_orientation_day_manager" model="ir.rule">
+        <field name="name">Orientation Day: managers, all</field>
+        <field name="model_id" ref="model_bxi_orientation_day"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
+    <record id="rule_orientation_session_officer" model="ir.rule">
+        <field name="name">Orientation Session: officers, their own programs</field>
+        <field name="model_id" ref="model_bxi_orientation_session"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_orientation_session_manager" model="ir.rule">
+        <field name="name">Orientation Session: managers, all</field>
+        <field name="model_id" ref="model_bxi_orientation_session"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
+    <record id="rule_orientation_item_officer" model="ir.rule">
+        <field name="name">Orientation What to Bring: officers, their own programs</field>
+        <field name="model_id" ref="model_bxi_orientation_item"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_orientation_item_manager" model="ir.rule">
+        <field name="name">Orientation What to Bring: managers, all</field>
+        <field name="model_id" ref="model_bxi_orientation_item"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
+    <record id="rule_orientation_contact_officer" model="ir.rule">
+        <field name="name">Orientation Contact: officers, their own programs</field>
+        <field name="model_id" ref="model_bxi_orientation_contact"/>
+        <field name="domain_force">[('channel_id.user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_officer'))]"/>
+    </record>
+    <record id="rule_orientation_contact_manager" model="ir.rule">
+        <field name="name">Orientation Contact: managers, all</field>
+        <field name="model_id" ref="model_bxi_orientation_contact"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('website_slides.group_website_slides_manager'))]"/>
+    </record>
 </odoo>

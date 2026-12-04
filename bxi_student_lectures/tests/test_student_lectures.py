@@ -8,10 +8,12 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from PIL import Image
+from psycopg2 import IntegrityError
 
 from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from odoo.addons.bxi_api_support.controllers import file_links
 from odoo.addons.bxi_api_support.tests.common import ApiSupportHttpCase
@@ -111,12 +113,16 @@ class TestOrientation(LecturesCase):
         self._lesson(program, 'Draft', is_published=False)
         self._material(program, 'Campus Map PDF', kind='map')
         data = self._data(self._get(self.URL))
-        self.assertEqual(data['program'], {'id': program.id, 'title': 'Welcome to ORBIX!', 'subtitle': 'Your program'})
+        self.assertEqual({k: data['program'][k] for k in ('id', 'title', 'subtitle', 'badge', 'schedule_pdf_url')},
+                         {'id': program.id, 'title': 'Welcome to ORBIX!', 'subtitle': 'Your program',
+                          'badge': 'Welcome to Onboard', 'schedule_pdf_url': None})
         self.assertEqual(data['progress'], {'completed': 0, 'total': 4, 'completion': 0, 'time_spent_minutes': 0,
                                             'time_spent_hours': 0})
         self.assertEqual([m['title'] for m in data['modules']], ['Campus Tour', 'M0', 'M1', 'M2'])
         self.assertEqual((data['modules'][0]['minutes'], data['modules'][0]['icon']), (15, 'campus'))
-        self.assertTrue(data['quick_links'][1]['url'])
+        self.assertEqual([(q['key'], q['label']) for q in data['quick_links']],
+                         [('campus_map', 'Campus Map PDF'), ('faqs', 'FAQs'), ('contact', 'Contact Support')])
+        self.assertTrue(data['quick_links'][0]['url'])
         self.assertEqual(data['resources'][0]['format'], 'PDF')
 
         url = '%s/modules/%s' % (self.URL, tour.id)
@@ -206,6 +212,147 @@ class TestOrientation(LecturesCase):
         self._data(self._get('%s?student_id=%s' % (self.URL, self.student.id), 'le_office'))
         self._error(self._get('%s?student_id=%s' % (self.URL, self.student.id), 'le_other'), 403, 'forbidden')
         self.assertEqual(self.url_open(self.URL).status_code, 401)
+
+
+@tagged('post_install', '-at_install')
+class TestOrientationEvent(LecturesCase):
+    URL = '/api/v1/student/orientation'
+
+    def _event(self, **vals):
+        program = self._channel('orientation', name='New Student Orientation', bxi_venue='Main Campus', **vals)
+        Day = self.env['bxi.orientation.day']
+        day1 = Day.create({'channel_id': program.id, 'date': '2026-08-15', 'name': 'Welcome & Introduction'})
+        day2 = Day.create({'channel_id': program.id, 'date': '2026-08-16', 'name': 'Academics'})
+        Session = self.env['bxi.orientation.session']
+        lunch = Session.create({'day_id': day1.id, 'start_time': 12, 'duration': 1, 'name': 'Welcome Lunch',
+                                'venue': 'Cafeteria', 'mandatory': False})
+        check_in = Session.create({'day_id': day1.id, 'start_time': 9, 'duration': 1, 'name': 'Registration',
+                                   'description': 'Collect your kit', 'venue': 'Main Auditorium'})
+        Session.create({'day_id': day2.id, 'start_time': 10.5, 'duration': 1.5, 'name': 'Programs Overview'})
+        Item = self.env['bxi.orientation.item']
+        Item.create({'channel_id': program.id, 'kind': 'recommended', 'name': 'Water bottle'})
+        Item.create({'channel_id': program.id, 'kind': 'required', 'name': 'Admission letter & ID proof'})
+        return program, day1, day2, check_in, lunch
+
+    def test_event(self):
+        program, day1, day2, check_in, lunch = self._event(bxi_expected_students=104)
+        self.env['bxi.orientation.contact'].create({'channel_id': program.id, 'name': 'Campus Security',
+                                                    'phone': '+91 98765 43210', 'note': '24/7 Emergency Line'})
+        data = self._data(self._get(self.URL))
+        info = data['program']
+        self.assertEqual((info['venue'], info['start_date'], info['end_date'], info['date_label']),
+                         ('Main Campus', '2026-08-15', '2026-08-16', 'August 15-16, 2026'))
+        self.assertEqual((info['new_students'], info['new_students_label']), (104, '100+ New Students'))
+        self.assertEqual(info['schedule_pdf_url'], '%s/schedule/pdf?student_id=%s' % (self.URL, self.student.id))
+        first, second = data['schedule']
+        self.assertEqual((first['day'], first['title'], first['date_label']),
+                         (1, 'Welcome & Introduction', 'Saturday, August 15, 2026'))
+        self.assertEqual([s['title'] for s in first['sessions']], ['Registration', 'Welcome Lunch'], 'By time.')
+        row = first['sessions'][0]
+        self.assertEqual({k: row[k] for k in ('position', 'start_time', 'start_label', 'end_label', 'duration_minutes',
+                                              'duration_label', 'venue', 'mandatory', 'requirement_label')},
+                         {'position': 1, 'start_time': '09:00', 'start_label': '9:00 AM', 'end_label': '10:00 AM',
+                          'duration_minutes': 60, 'duration_label': '1 hour', 'venue': 'Main Auditorium',
+                          'mandatory': True, 'requirement_label': 'Mandatory'})
+        self.assertEqual(first['sessions'][1]['requirement_label'], 'Optional')
+        later = second['sessions'][0]
+        self.assertEqual((later['start_label'], later['duration_label'], later['end_time']),
+                         ('10:30 AM', '1.5 hours', '12:00'))
+        # The school is on India time unless set otherwise: 9:00 IST is 03:30 UTC.
+        tz = self.env.company.resource_calendar_id.tz
+        if tz == 'Asia/Kolkata':
+            self.assertEqual(row['starts_at'], '2026-08-15 03:30:00')
+        self.assertEqual(data['what_to_bring'], {
+            'required': [{'id': program.bxi_orientation_item_ids.filtered(lambda i: i.kind == 'required').id,
+                          'name': 'Admission letter & ID proof'}],
+            'recommended': [{'id': program.bxi_orientation_item_ids.filtered(lambda i: i.kind == 'recommended').id,
+                             'name': 'Water bottle'}]})
+        self.assertEqual([(c['name'], c['note'], c['email']) for c in data['contacts']],
+                         [('Campus Security', '24/7 Emergency Line', None)])
+        self.assertIn('academic_year', data['student'])
+
+    def test_labels(self):
+        from ..controllers.orientation import date_range_label, students_label
+        from ..models.orientation_event import duration_label, hours_label
+        day = fields.Date.to_date
+        self.assertEqual(date_range_label(day('2026-08-30'), day('2026-09-01')), 'August 30 - September 1, 2026')
+        self.assertEqual(date_range_label(day('2026-12-31'), day('2027-01-02')),
+                         'December 31, 2026 - January 2, 2027')
+        self.assertEqual(date_range_label(day('2026-08-15'), day('2026-08-15')), 'August 15, 2026')
+        self.assertEqual((students_label(7), students_label(1), students_label(0)),
+                         ('7 New Students', '1 New Student', None))
+        self.assertEqual((duration_label(0.75), duration_label(2), duration_label(1.25)),
+                         ('45 minutes', '2 hours', '1.25 hours'))
+        self.assertEqual((hours_label(0), hours_label(12.5), hours_label(16.5)), ('12:00 AM', '12:30 PM', '4:30 PM'))
+
+    def test_counted_students_and_contact_fallback(self):
+        program = self._channel('orientation', bxi_class_ids=[(6, 0, self.course.ids)])
+        self.env.company.write({'email': 'office@school.example', 'phone': '+91 11111 22222'})
+        if 'bxi_support_email' in self.env.company._fields:
+            self.env.company.write({'bxi_support_email': 'help@school.example', 'bxi_support_phone': False})
+        data = self._data(self._get(self.URL))
+        self.assertEqual((data['program']['new_students'], data['program']['new_students_label']),
+                         (1, '1 New Student'), 'The one student of the class.')
+        self.assertEqual(data['schedule'], [])
+        contact = data['contacts'][0]
+        self.assertEqual((contact['name'], contact['id']), ('Help & Support', None))
+        self.assertIn(contact['email'], ('help@school.example', 'office@school.example'))
+        self.assertEqual(contact['phone'], '+91 11111 22222')
+        self.assertEqual(program.bxi_start_date, False)
+
+    def test_pdf_and_calendar_file(self):
+        self._error(self._get(self.URL + '/schedule/pdf'), 404, 'no_schedule')
+        self._error(self._get(self.URL + '/schedule/ics'), 404, 'no_schedule')
+        program, day1, day2, check_in, lunch = self._event(bxi_class_ids=[(6, 0, self.course.ids)])
+        resp = self._get(self.URL + '/schedule/pdf')
+        self.assertEqual(resp.status_code, 200, resp.text[:300])
+        self.assertEqual(resp.headers['Content-Type'], 'application/pdf')
+        self.assertIn('Orientation%20Schedule', resp.headers['Content-Disposition'])
+        # Tests render the report as HTML instead of a PDF.
+        self.assertIn(b'Registration', resp.content)
+        resp = self._get('%s/schedule/ics?student_id=%s' % (self.URL, self.student.id), 'le_parent')
+        self.assertEqual(resp.status_code, 200, resp.text[:300])
+        text = resp.content.decode()
+        self.assertEqual(text.count('BEGIN:VEVENT'), 3)
+        self.assertIn('SUMMARY:Registration', text)
+        self.assertIn('LOCATION:Main Auditorium', text)
+        self.assertIn('LOCATION:Main Campus', text, "A session without a venue uses the program's.")
+        self._error(self._get(self.URL + '/schedule/pdf', 'le_other'), 404, 'no_schedule')
+
+    def test_smart_calendar(self):
+        program, day1, day2, check_in, lunch = self._event(bxi_class_ids=[(6, 0, self.course.ids)])
+        self.env['bxi.orientation.day'].create({'channel_id': program.id, 'date': '2026-08-17', 'name': 'Wrap-up'})
+        data = self._data(self._get('/api/v1/calendar?date_from=2026-08-14&date_to=2026-08-17'))
+        days = [i for i in data['items'] if i['type'] == 'orientation']
+        self.assertEqual([(d['title'], d['all_day'], d['sessions']) for d in days], [
+            ('Orientation Day 1: Welcome & Introduction', False, 2), ('Orientation Day 2: Academics', False, 1),
+            ('Orientation Day 3: Wrap-up', True, 0)])
+        self.assertEqual((days[0]['color'], days[0]['program_id'], days[0]['date']), ('indigo', program.id, '2026-08-15'))
+        self.assertEqual(days[0]['end'][:10], '2026-08-15')
+        other = self._data(self._get('/api/v1/calendar?date_from=2026-08-14&date_to=2026-08-17', 'le_other'))
+        self.assertFalse([i for i in other['items'] if i['type'] == 'orientation'], 'Not their class.')
+
+    def test_checks(self):
+        program, day1, day2, check_in, lunch = self._event()
+        Session = self.env['bxi.orientation.session']
+        for bad in ({'start_time': 24}, {'duration': 0}, {'start_time': 23, 'duration': 2}):
+            with self.assertRaises(ValidationError), self.cr.savepoint():
+                Session.create(dict({'day_id': day1.id, 'start_time': 9, 'duration': 1, 'name': 'X'}, **bad))
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['bxi.orientation.contact'].create({'channel_id': program.id, 'name': 'Nobody'})
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env['bxi.orientation.contact'].create({'channel_id': program.id, 'name': 'X', 'email': 'not-mail'})
+        with mute_logger('odoo.sql_db'), self.assertRaises(IntegrityError), self.cr.savepoint():
+            self.env['bxi.orientation.day'].create({'channel_id': program.id, 'date': '2026-08-15', 'name': 'Again'})
+            self.env.flush_all()
+        copy = program.copy()
+        self.assertEqual(len(copy.bxi_orientation_day_ids.session_ids), 3, 'A copy keeps the schedule.')
+
+    def test_students_cannot_edit(self):
+        program = self._event()[0]
+        with self.assertRaises(AccessError):
+            self.env['bxi.orientation.item'].with_user(self.student_user).create(
+                {'channel_id': program.id, 'name': 'X'})
 
 
 @tagged('post_install', '-at_install')

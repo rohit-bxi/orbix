@@ -7,3 +7,4 @@ from . import learning_material
 from . import learning_progress
 from . import lecture_note
 from . import student_doubt
+from . import orientation_event

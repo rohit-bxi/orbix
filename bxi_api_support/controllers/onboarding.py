@@ -407,6 +407,24 @@ def _onboarding_dict(record):
     )
 
 
+def _parent_types(env):
+    """Father, Mother and Other: the fields of each in the form, which of
+    them are required, and the matching relationship record (null when the
+    school has none yet; the office's Complete creates it)."""
+    Relationship = env['op.parent.relationship'].sudo()
+    rows = []
+    for key, label, required in (('father', 'Father', True), ('mother', 'Mother', True), ('other', 'Other', False)):
+        fields_ = ['%s_name' % key] + (['other_relationship_id'] if key == 'other' else []) + [
+            '%s_%s' % (key, name) for name in ('occupation', 'phone', 'email')]
+        relationship = Relationship.search([('name', '=ilike', label)], limit=1)
+        rows.append({
+            'key': key, 'label': label, 'required': required, 'fields': fields_,
+            'required_fields': [f for f in fields_ if f in FORM_REQUIRED] if required else list(OTHER_REQUIRED),
+            'relationship': {'id': relationship.id, 'name': relationship.name} if relationship else None,
+        })
+    return rows
+
+
 class BxiApiSupportOnboardingController(http.Controller):
 
     # -- the website's admission form (no login) ------------------------------------
@@ -433,6 +451,9 @@ class BxiApiSupportOnboardingController(http.Controller):
                         for course in env['op.course'].sudo().search([], order='name')],
             'genders': options('gender'),
             'blood_groups': options('blood_group'),
+            # The three people of the form: father and mother are required,
+            # the other person is optional.
+            'parent_types': _parent_types(env),
             # For other_relationship_id: father and mother have their own fields.
             'relationships': [{'id': r.id, 'name': r.name}
                               for r in env['op.parent.relationship'].sudo().search([], order='name')
