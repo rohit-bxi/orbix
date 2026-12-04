@@ -11,3 +11,4 @@ from . import assignment
 from . import admission
 from . import device_usage
 from . import badge
+from . import career_pathway

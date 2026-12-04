@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Skills -->
+    <record id="view_career_skill_list" model="ir.ui.view">
+        <field name="name">bxi.career.skill.list</field>
+        <field name="model">bxi.career.skill</field>
+        <field name="arch" type="xml">
+            <list string="Career Skills">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="color"/>
+                <field name="subject_keywords"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_career_skill_form" model="ir.ui.view">
+        <field name="name">bxi.career.skill.form</field>
+        <field name="model">bxi.career.skill</field>
+        <field name="arch" type="xml">
+            <form string="Career Skill">
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="code"/>
+                            <field name="color"/>
+                        </group>
+                        <group>
+                            <field name="subject_keywords" placeholder="Math,Physics"/>
+                        </group>
+                    </group>
+                    <separator string="Skill Development tip (shown when this is one of the student's weaker skills)"/>
+                    <group>
+                        <field name="improvement_title" placeholder="Improve Leadership Skills"/>
+                        <field name="improvement_tip"/>
+                    </group>
+                    <separator string="Assessment questions"/>
+                    <field name="question_ids" context="{'default_kind': 'skill'}">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="kind" column_invisible="1"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_career_skill" model="ir.actions.act_window">
+        <field name="name">Career Skills</field>
+        <field name="res_model">bxi.career.skill</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Questions -->
+    <record id="view_career_question_list" model="ir.ui.view">
+        <field name="name">bxi.career.question.list</field>
+        <field name="model">bxi.career.question</field>
+        <field name="arch" type="xml">
+            <list string="Career Assessment Questions">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="kind"/>
+                <field name="skill_id"/>
+                <field name="career_ids" widget="many2many_tags"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_career_question_form" model="ir.ui.view">
+        <field name="name">bxi.career.question.form</field>
+        <field name="model">bxi.career.question</field>
+        <field name="arch" type="xml">
+            <form string="Career Assessment Question">
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <field name="name"/>
+                        <field name="kind" widget="radio"/>
+                        <field name="skill_id" invisible="kind != 'skill'" required="kind == 'skill'"/>
+                        <field name="career_ids" widget="many2many_tags" invisible="kind != 'interest'"
+                               required="kind == 'interest'"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_career_question_search" model="ir.ui.view">
+        <field name="name">bxi.career.question.search</field>
+        <field name="model">bxi.career.question</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="skill_id"/>
+                <filter name="skill" string="Skill" domain="[('kind', '=', 'skill')]"/>
+                <filter name="interest" string="Interest" domain="[('kind', '=', 'interest')]"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_skill" string="Skill" context="{'group_by': 'skill_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_career_question" model="ir.actions.act_window">
+        <field name="name">Career Assessment Questions</field>
+        <field name="res_model">bxi.career.question</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Assessments taken -->
+    <record id="view_career_assessment_list" model="ir.ui.view">
+        <field name="name">bxi.career.assessment.list</field>
+        <field name="model">bxi.career.assessment</field>
+        <field name="arch" type="xml">
+            <list string="Career Assessments" create="0">
+                <field name="student_id"/>
+                <field name="state" widget="badge" decoration-success="state == 'completed'"
+                       decoration-info="state == 'in_progress'"/>
+                <field name="started_on"/>
+                <field name="completed_on"/>
+                <field name="overall_score"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_career_assessment_form" model="ir.ui.view">
+        <field name="name">bxi.career.assessment.form</field>
+        <field name="model">bxi.career.assessment</field>
+        <field name="arch" type="xml">
+            <form string="Career Assessment" create="0">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="student_id" readonly="1"/>
+                            <field name="overall_score"/>
+                        </group>
+                        <group>
+                            <field name="started_on" readonly="1"/>
+                            <field name="completed_on"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Skill Scores" name="results">
+                            <field name="result_ids">
+                                <list>
+                                    <field name="skill_id"/>
+                                    <field name="percent"/>
+                                    <field name="self_percent"/>
+                                    <field name="results_percent"/>
+                                    <field name="has_answers" optional="hide"/>
+                                    <field name="has_results" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Answers" name="answers">
+                            <field name="answer_ids" readonly="1">
+                                <list>
+                                    <field name="question_id"/>
+                                    <field name="value"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_career_assessment_search" model="ir.ui.view">
+        <field name="name">bxi.career.assessment.search</field>
+        <field name="model">bxi.career.assessment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="student_id"/>
+                <filter name="completed" string="Completed" domain="[('state', '=', 'completed')]"/>
+                <filter name="in_progress" string="In Progress" domain="[('state', '=', 'in_progress')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_career_assessment" model="ir.actions.act_window">
+        <field name="name">Career Assessments</field>
+        <field name="res_model">bxi.career.assessment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

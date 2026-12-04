@@ -20,4 +20,11 @@
               sequence="30"/>
     <menuitem id="menu_badge_award" name="Badges Earned" parent="menu_student_app_root"
               action="action_badge_award" sequence="40"/>
+    <menuitem id="menu_career_skill" name="Career Skills" parent="menu_student_app_config"
+              action="action_career_skill" sequence="12"/>
+    <menuitem id="menu_career_question" name="Career Assessment Questions" parent="menu_student_app_config"
+              action="action_career_question" sequence="14"/>
+    <menuitem id="menu_career_assessment" name="Career Assessments" parent="menu_student_app_root"
+              action="action_career_assessment" sequence="50"
+              groups="openeducat_core.group_op_back_office_admin,bxi_academic_management.group_academic_coordinator,bxi_academic_management.group_academic_manager"/>
 </odoo>

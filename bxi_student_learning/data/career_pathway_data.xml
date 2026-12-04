@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Starter skills and career assessment questions for the Career
+             Pathway report; the school edits them in Student App >
+             Configuration. -->
+        <record id="career_skill_technical" model="bxi.career.skill">
+            <field name="name">Technical Skills</field>
+            <field name="code">technical</field>
+            <field name="sequence">10</field>
+            <field name="color">blue</field>
+            <field name="subject_keywords">Computer,Physics,Technology,Information</field>
+            <field name="improvement_title">Build Your Technical Stack</field>
+            <field name="improvement_tip">Learn a new tool or programming language each term: try a free coding course, build a small app or join the computer club.</field>
+        </record>
+        <record id="career_skill_problem_solving" model="bxi.career.skill">
+            <field name="name">Problem Solving</field>
+            <field name="code">problem_solving</field>
+            <field name="sequence">20</field>
+            <field name="color">purple</field>
+            <field name="subject_keywords">Math,Physics,Computer</field>
+            <field name="improvement_title">Sharpen Your Problem Solving</field>
+            <field name="improvement_tip">Practise puzzles, maths olympiad questions or coding challenges a few times a week, and explain your steps to a friend.</field>
+        </record>
+        <record id="career_skill_communication" model="bxi.career.skill">
+            <field name="name">Communication</field>
+            <field name="code">communication</field>
+            <field name="sequence">30</field>
+            <field name="color">green</field>
+            <field name="subject_keywords">English,Hindi,Language,Literature</field>
+            <field name="improvement_title">Improve Communication Skills</field>
+            <field name="improvement_tip">Speak up in class discussions, join the debate or drama club, and read and write a little every day.</field>
+        </record>
+        <record id="career_skill_leadership" model="bxi.career.skill">
+            <field name="name">Leadership</field>
+            <field name="code">leadership</field>
+            <field name="sequence">40</field>
+            <field name="color">orange</field>
+            <field name="improvement_title">Improve Leadership Skills</field>
+            <field name="improvement_tip">Consider taking on a class or club role, leading a group project, or a leadership course to boost your management potential.</field>
+        </record>
+        <record id="career_skill_creativity" model="bxi.career.skill">
+            <field name="name">Creativity</field>
+            <field name="code">creativity</field>
+            <field name="sequence">50</field>
+            <field name="color">pink</field>
+            <field name="subject_keywords">Art,Music,Drawing,Design</field>
+            <field name="improvement_title">Grow Your Creativity</field>
+            <field name="improvement_tip">Start a creative project of your own: a sketchbook, a short video, a story or a model. Try one new idea every week.</field>
+        </record>
+        <record id="career_skill_analytical" model="bxi.career.skill">
+            <field name="name">Analytical Thinking</field>
+            <field name="code">analytical</field>
+            <field name="sequence">60</field>
+            <field name="color">indigo</field>
+            <field name="subject_keywords">Math,Science,Chemistry,Biology,Economics,Account</field>
+            <field name="improvement_title">Strengthen Analytical Thinking</field>
+            <field name="improvement_tip">Work with real data: track something you care about in a table, draw charts and look for patterns and reasons.</field>
+        </record>
+        <record id="career_question_technical_1" model="bxi.career.question">
+            <field name="name">I enjoy figuring out how computers, apps or machines work.</field>
+            <field name="sequence">10</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_technical"/>
+        </record>
+        <record id="career_question_technical_2" model="bxi.career.question">
+            <field name="name">I like learning new software or coding tools.</field>
+            <field name="sequence">20</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_technical"/>
+        </record>
+        <record id="career_question_technical_3" model="bxi.career.question">
+            <field name="name">I can fix simple technical problems on my own.</field>
+            <field name="sequence">30</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_technical"/>
+        </record>
+        <record id="career_question_problem_solving_1" model="bxi.career.question">
+            <field name="name">When I get stuck on a problem, I keep trying different ways to solve it.</field>
+            <field name="sequence">40</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_problem_solving"/>
+        </record>
+        <record id="career_question_problem_solving_2" model="bxi.career.question">
+            <field name="name">I enjoy puzzles, riddles and brain-teasers.</field>
+            <field name="sequence">50</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_problem_solving"/>
+        </record>
+        <record id="career_question_problem_solving_3" model="bxi.career.question">
+            <field name="name">I break a big task into smaller steps before I start.</field>
+            <field name="sequence">60</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_problem_solving"/>
+        </record>
+        <record id="career_question_communication_1" model="bxi.career.question">
+            <field name="name">I can explain my ideas clearly to others.</field>
+            <field name="sequence">70</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_communication"/>
+        </record>
+        <record id="career_question_communication_2" model="bxi.career.question">
+            <field name="name">I enjoy speaking in class or in front of a group.</field>
+            <field name="sequence">80</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_communication"/>
+        </record>
+        <record id="career_question_communication_3" model="bxi.career.question">
+            <field name="name">I like writing stories, essays or reports.</field>
+            <field name="sequence">90</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_communication"/>
+        </record>
+        <record id="career_question_leadership_1" model="bxi.career.question">
+            <field name="name">I like taking charge when my group works on something.</field>
+            <field name="sequence">100</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_leadership"/>
+        </record>
+        <record id="career_question_leadership_2" model="bxi.career.question">
+            <field name="name">Classmates come to me for help or advice.</field>
+            <field name="sequence">110</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_leadership"/>
+        </record>
+        <record id="career_question_leadership_3" model="bxi.career.question">
+            <field name="name">I take responsibility when things go wrong in a team.</field>
+            <field name="sequence">120</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_leadership"/>
+        </record>
+        <record id="career_question_creativity_1" model="bxi.career.question">
+            <field name="name">I often come up with new or unusual ideas.</field>
+            <field name="sequence">130</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_creativity"/>
+        </record>
+        <record id="career_question_creativity_2" model="bxi.career.question">
+            <field name="name">I enjoy drawing, music, design or making things.</field>
+            <field name="sequence">140</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_creativity"/>
+        </record>
+        <record id="career_question_creativity_3" model="bxi.career.question">
+            <field name="name">I like finding my own way to do a task instead of copying an example.</field>
+            <field name="sequence">150</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_creativity"/>
+        </record>
+        <record id="career_question_analytical_1" model="bxi.career.question">
+            <field name="name">I like working with numbers, data and charts.</field>
+            <field name="sequence">160</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_analytical"/>
+        </record>
+        <record id="career_question_analytical_2" model="bxi.career.question">
+            <field name="name">I check facts before I believe something.</field>
+            <field name="sequence">170</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_analytical"/>
+        </record>
+        <record id="career_question_analytical_3" model="bxi.career.question">
+            <field name="name">I notice patterns and the reasons behind results.</field>
+            <field name="sequence">180</field>
+            <field name="kind">skill</field>
+            <field name="skill_id" ref="career_skill_analytical"/>
+        </record>
+        <record id="career_question_interest_design" model="bxi.career.question">
+            <field name="name">I would enjoy designing posters, logos or videos.</field>
+            <field name="sequence">190</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_design')])]"/>
+        </record>
+        <record id="career_question_interest_lawyer" model="bxi.career.question">
+            <field name="name">I would enjoy debating and arguing a case for what is fair.</field>
+            <field name="sequence">200</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_lawyer')])]"/>
+        </record>
+        <record id="career_question_interest_healthcare" model="bxi.career.question">
+            <field name="name">I would enjoy caring for people and learning how the body works.</field>
+            <field name="sequence">210</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_healthcare')])]"/>
+        </record>
+        <record id="career_question_interest_technical" model="bxi.career.question">
+            <field name="name">I would enjoy building machines, gadgets or software.</field>
+            <field name="sequence">220</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_technical')])]"/>
+        </record>
+        <record id="career_question_interest_ca" model="bxi.career.question">
+            <field name="name">I would enjoy managing money, budgets and accounts.</field>
+            <field name="sequence">230</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_ca')])]"/>
+        </record>
+        <record id="career_question_interest_research" model="bxi.career.question">
+            <field name="name">I would enjoy doing experiments to discover how things work.</field>
+            <field name="sequence">240</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_research')])]"/>
+        </record>
+        <record id="career_question_interest_teaching" model="bxi.career.question">
+            <field name="name">I would enjoy teaching or coaching younger students.</field>
+            <field name="sequence">250</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_teaching')])]"/>
+        </record>
+        <record id="career_question_interest_app_developer" model="bxi.career.question">
+            <field name="name">I would enjoy creating my own mobile app or game.</field>
+            <field name="sequence">260</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_app_developer')])]"/>
+        </record>
+        <record id="career_question_interest_ux_designer" model="bxi.career.question">
+            <field name="name">I would enjoy making apps and websites easy and pleasant to use.</field>
+            <field name="sequence">270</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_ux_designer')])]"/>
+        </record>
+        <record id="career_question_interest_digital_marketing" model="bxi.career.question">
+            <field name="name">I would enjoy planning how to promote a product on social media.</field>
+            <field name="sequence">280</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_digital_marketing')])]"/>
+        </record>
+        <record id="career_question_interest_content_creator" model="bxi.career.question">
+            <field name="name">I would enjoy making videos, blogs or podcasts for an audience.</field>
+            <field name="sequence">290</field>
+            <field name="kind">interest</field>
+            <field name="career_ids" eval="[(6, 0, [ref('career_content_creator')])]"/>
+        </record>
+    </data>
+    <!-- Skill weights on the starter careers, only where the school has set
+         none. -->
+    <function model="bxi.career" name="_bxi_seed_skill_weights"/>
+</odoo>

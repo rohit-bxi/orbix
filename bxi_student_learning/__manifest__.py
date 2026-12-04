@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Orbix Student Learning',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Education',
     'summary': 'Study notes, doubts, reading progress, career guidance, student community, school info '
                'and the online admission application behind the Orbix student app',
@@ -16,7 +16,10 @@
         - Doubts students ask their subject teacher ("Smart Doubt Buddy").
         - Reading progress and a reading list for the digital library.
         - Career guidance from the student's own subject results, by
-          school-editable career rules (no external AI).
+          school-editable career rules (no external AI), and the Career
+          Pathway assessment: a short self-assessment scored into skills
+          (blended with results) that gives each career a skills match and
+          an interest match.
         - A student community per section, with teacher moderation and
           reporting.
         - Extra homework details (chapter, difficulty, objectives,
@@ -47,6 +50,7 @@
         'security/student_learning_security.xml',
         'data/career_data.xml',
         'data/career_usage_data.xml',
+        'data/career_pathway_data.xml',
         'data/badge_data.xml',
         'data/assignment_type_data.xml',
         'report/study_note_report.xml',
@@ -54,6 +58,7 @@
         'views/doubt_views.xml',
         'views/community_views.xml',
         'views/career_views.xml',
+        'views/career_pathway_views.xml',
         'views/school_info_views.xml',
         'views/assignment_views.xml',
         'views/admission_views.xml',
