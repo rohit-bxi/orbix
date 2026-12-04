@@ -160,7 +160,8 @@ class TestOrientation(LecturesCase):
         lesson = self._lesson(self._channel('orientation'), minutes=10)
         url = '%s/modules/%s/progress' % (self.URL, lesson.id)
         self._data(self._post(url, {'position_seconds': 590, 'watched_seconds': 590}))
-        self.assertEqual(self._progress(lesson).watched_seconds, 0, 'No time has passed.')
+        # Only the second or two the request took counts (at double speed).
+        self.assertLessEqual(self._progress(lesson).watched_seconds, 4, 'No time has passed.')
         self._past(lesson, 60)
         data = self._data(self._post(url, {'position_seconds': 120, 'watched_seconds': 600}))
         self.assertIn(self._progress(lesson).watched_seconds, range(118, 125), 'Double speed at most.')
@@ -735,9 +736,22 @@ class TestTeacherLectures(LecturesCase):
         self.assertEqual(course['responsible']['id'], self.officer_user.id)
         listing = self._data(self._get(self.URL + '/courses', 'le_officer'))
         self.assertEqual([c['id'] for c in listing['courses']], [course['id']])
-        # The course's teacher looks after it too.
+        # The course's teacher looks after it too, publishing included,
+        # though the officer is its responsible.
         listing = self._data(self._get(self.URL + '/courses', 'le_teacher'))
         self.assertEqual([c['id'] for c in listing['courses']], [course['id']])
+        lecture = self._data(self._post('%s/courses/%s/lectures' % (self.URL, course['id']),
+                                        {'title': 'Sorting', 'video_url': YOUTUBE}, 'le_teacher'), 201)
+        published = self._data(self._post('%s/%s/publish' % (self.URL, lecture['id']), {'published': True},
+                                          'le_teacher'))
+        self.assertTrue(published['published'])
+        hidden = self._data(self._post('%s/courses/%s/update' % (self.URL, course['id']), {'published': False},
+                                       'le_teacher'))
+        self.assertFalse(hidden['published'])
+        # Another teacher's course stays out of reach.
+        other = self.env['slide.channel'].browse(course['id'])
+        other.bxi_teacher_id = False
+        self.assertFalse(other.with_user(self.teacher_user).can_publish)
 
 
 @tagged('post_install', '-at_install')
