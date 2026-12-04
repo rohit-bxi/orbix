@@ -20,6 +20,17 @@
                             <field name="bxi_company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
+                    <group string="Orientation Event" invisible="bxi_kind != 'orientation'">
+                        <group>
+                            <field name="bxi_badge_text"/>
+                            <field name="bxi_venue"/>
+                            <field name="bxi_expected_students"/>
+                        </group>
+                        <group>
+                            <field name="bxi_start_date"/>
+                            <field name="bxi_end_date"/>
+                        </group>
+                    </group>
                     <field name="bxi_material_ids" invisible="bxi_kind == 'course'"
                            domain="[('slide_id', '=', False)]">
                         <list editable="bottom">
@@ -30,6 +41,51 @@
                             <field name="file" filename="file_name"/>
                             <field name="file_name" column_invisible="1"/>
                             <field name="link"/>
+                        </list>
+                    </field>
+                </page>
+                <page name="bxi_orientation_schedule" string="Schedule" invisible="bxi_kind != 'orientation'">
+                    <field name="bxi_orientation_day_ids" context="{'default_channel_id': id}">
+                        <list>
+                            <field name="date"/>
+                            <field name="name"/>
+                            <field name="session_count" string="Sessions"/>
+                        </list>
+                        <form>
+                            <group>
+                                <field name="date"/>
+                                <field name="name"/>
+                            </group>
+                            <field name="session_ids">
+                                <list editable="bottom">
+                                    <field name="start_time" widget="float_time"/>
+                                    <field name="duration" widget="float_time" string="Duration"/>
+                                    <field name="name"/>
+                                    <field name="description"/>
+                                    <field name="venue"/>
+                                    <field name="mandatory"/>
+                                </list>
+                            </field>
+                        </form>
+                    </field>
+                </page>
+                <page name="bxi_orientation_bring" string="What to Bring" invisible="bxi_kind != 'orientation'">
+                    <field name="bxi_orientation_item_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="kind"/>
+                            <field name="name"/>
+                        </list>
+                    </field>
+                </page>
+                <page name="bxi_orientation_contacts" string="Contacts" invisible="bxi_kind != 'orientation'">
+                    <field name="bxi_orientation_contact_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="phone"/>
+                            <field name="email"/>
+                            <field name="note"/>
                         </list>
                     </field>
                 </page>

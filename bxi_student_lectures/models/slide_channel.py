@@ -26,6 +26,40 @@ class SlideChannel(models.Model):
     bxi_teacher_id = fields.Many2one('op.faculty', string='Teacher', help='Gets the questions students ask.')
     bxi_company_id = fields.Many2one('res.company', string='School', default=lambda self: self.env.company)
     bxi_material_ids = fields.One2many('bxi.learning.material', 'channel_id', string='Materials')
+    # The in-person orientation (orientation programs only).
+    bxi_badge_text = fields.Char('Badge', default='Welcome to Onboard', help='The small label above the title.')
+    bxi_venue = fields.Char('Venue', help='e.g. "Main Campus".')
+    bxi_expected_students = fields.Integer(
+        'Expected New Students', help='Shown as "100+ New Students". Empty = the number of students it is for.')
+    bxi_orientation_day_ids = fields.One2many('bxi.orientation.day', 'channel_id', string='Schedule', copy=True)
+    bxi_orientation_item_ids = fields.One2many('bxi.orientation.item', 'channel_id', string='What to Bring',
+                                               copy=True)
+    bxi_orientation_contact_ids = fields.One2many('bxi.orientation.contact', 'channel_id',
+                                                  string='Important Contacts', copy=True)
+    bxi_start_date = fields.Date('First Day', compute='_compute_bxi_dates', store=True)
+    bxi_end_date = fields.Date('Last Day', compute='_compute_bxi_dates', store=True)
+
+    @api.depends('bxi_orientation_day_ids.date')
+    def _compute_bxi_dates(self):
+        for channel in self:
+            dates = channel.bxi_orientation_day_ids.mapped('date')
+            channel.bxi_start_date = min(dates) if dates else False
+            channel.bxi_end_date = max(dates) if dates else False
+
+    def _bxi_audience_count(self):
+        """How many students (with a running enrollment) the program is for:
+        its classes and sections, or the whole school."""
+        self.ensure_one()
+        domain = [('state', '=', 'running'), ('student_id.active', '=', True)]
+        if self.bxi_class_ids:
+            domain.append(('course_id', 'in', self.bxi_class_ids.ids))
+        if self.bxi_company_id:
+            domain.append(('student_id.partner_id.company_id', 'in', [False, self.bxi_company_id.id]))
+        lines = self.env['op.student.course'].sudo().search(domain)
+        if self.bxi_section_ids:
+            lines = lines.filtered(lambda line: line.batch_id in self.bxi_section_ids
+                                   or line.course_id not in self.bxi_section_ids.course_id)
+        return len(lines.student_id)
 
     @api.constrains('bxi_kind', 'bxi_class_ids', 'bxi_section_ids')
     def _check_bxi_audience(self):

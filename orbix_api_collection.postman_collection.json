@@ -14342,7 +14342,7 @@
                 }
               ]
             },
-            "description": "Smart Calendar. Everything on the student's calendar, sorted by start: holiday, exam, ptm, event (only events for the student's own class/section, everyone or all students; a parent also gets all-parents events), assignment (homework due), assessment (online test) and lab (lab session of the section). Range: ?month=YYYY-MM (the whole Sunday-Saturday weeks of the month grid; adds month, first_day, last_day) or date_from..date_to (school days, default the next 90 days). Each item: start/end (UTC), start_local/end_local and date/end_date (school clock), all_day, color (red exam, blue quiz/event, purple homework, green lab, yellow holiday, orange PTM), subject where there is one. Response also has timezone and today. 400 invalid_month / invalid_date. A student login may leave student_id out."
+            "description": "Smart Calendar. Everything on the student's calendar, sorted by start: holiday, exam, ptm, event (only events for the student's own class/section, everyone or all students; a parent also gets all-parents events), assignment (homework due), assessment (online test) lab (lab session of the section) and orientation (one item per day of the student's orientation program, first session to last; all day before sessions are set; program_id, venue, sessions). Range: ?month=YYYY-MM (the whole Sunday-Saturday weeks of the month grid; adds month, first_day, last_day) or date_from..date_to (school days, default the next 90 days). Each item: start/end (UTC), start_local/end_local and date/end_date (school clock), all_day, color (red exam, blue quiz/event, purple homework, green lab, yellow holiday, orange PTM, indigo orientation), subject where there is one. Response also has timezone and today. 400 invalid_month / invalid_date. A student login may leave student_id out."
           },
           "response": []
         },
@@ -22890,7 +22890,67 @@
                     }
                   ]
                 },
-                "description": "Program, progress, modules, quick links and resources. program is null when there is none."
+                "description": "The Orientation Program screen. program: title, subtitle, badge, venue, start_date/end_date, date_label (\"August 15-17, 2026\"), new_students_label (\"100+ New Students\"), schedule_pdf_url, schedule_ics_url (null without a schedule). schedule: days {day, title, date, date_label, sessions [{start_label, duration_label, title, description, venue, mandatory, requirement_label}]}. what_to_bring {required, recommended}, contacts (the school's Help & Support when the program has none), quick_links (campus map, handbook, other program files, FAQs, Contact Support), plus the video modules, progress and resources. student.academic_year for the header. program is null when there is none."
+              },
+              "response": []
+            },
+            {
+              "name": "Download Schedule (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation/schedule/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation",
+                    "schedule",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "\"Download Schedule\": the banner, every day and session, what to bring and the contacts as a PDF. 404 no_schedule when the program has no days."
+              },
+              "response": []
+            },
+            {
+              "name": "Add to Calendar (.ics)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/orientation/schedule/ics?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "orientation",
+                    "schedule",
+                    "ics"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Every session as a calendar entry (text/calendar), school time converted to UTC. 404 no_schedule when the program has no days."
               },
               "response": []
             },

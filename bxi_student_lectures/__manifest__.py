@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Orientation & Classroom Lectures',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Education',
     'summary': 'The student app\'s Orientation Program and Classroom Lectures screens',
     'description': """
@@ -17,6 +17,9 @@
         - Progress, time spent and completion per student.
         - A student's private lecture notes, questions to the teacher and
           share links.
+        - The in-person orientation: days and sessions, what to bring,
+          contacts, the schedule as a PDF and a calendar file, and the
+          days on the Smart Calendar.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -34,6 +37,7 @@
         'views/slide_views.xml',
         'views/progress_views.xml',
         'views/menus.xml',
+        'report/orientation_schedule.xml',
     ],
     'installable': True,
     'application': False,

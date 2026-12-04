@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rendered by the API only: it passes the schedule it shows. -->
+    <record id="action_report_orientation_schedule" model="ir.actions.report">
+        <field name="name">Orientation Schedule</field>
+        <field name="model">slide.channel</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_student_lectures.report_orientation_schedule</field>
+        <field name="report_file">bxi_student_lectures.report_orientation_schedule</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <template id="report_orientation_schedule">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <t t-set="program" t-value="report['program']"/>
+                    <p t-if="program['badge']" class="text-muted mb-1" t-esc="program['badge']"/>
+                    <h2 t-esc="program['title']"/>
+                    <p t-if="program['subtitle']" t-esc="program['subtitle']"/>
+                    <p>
+                        <t t-if="program['date_label']"><strong t-esc="program['date_label']"/></t>
+                        <t t-if="program['venue']"> · <t t-esc="program['venue']"/></t>
+                        <t t-if="program['new_students_label']"> · <t t-esc="program['new_students_label']"/></t>
+                    </p>
+
+                    <t t-foreach="report['schedule']" t-as="day">
+                        <h4 class="mt-4">Day <t t-esc="day['day']"/>: <t t-esc="day['title']"/></h4>
+                        <p class="text-muted mb-1" t-esc="day['date_label']"/>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr><th>Time</th><th>Session</th><th>Venue</th><th/></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="day['sessions']" t-as="session">
+                                    <td class="text-nowrap">
+                                        <strong t-esc="session['start_label']"/>
+                                        <div class="small text-muted" t-esc="session['duration_label']"/>
+                                    </td>
+                                    <td>
+                                        <strong t-esc="session['title']"/>
+                                        <div t-if="session['description']" class="small" t-esc="session['description']"/>
+                                    </td>
+                                    <td><t t-esc="session['venue'] or ''"/></td>
+                                    <td class="text-nowrap"><t t-esc="session['requirement_label']"/></td>
+                                </tr>
+                                <tr t-if="not day['sessions']"><td colspan="4" class="text-muted">Sessions to be announced.</td></tr>
+                            </tbody>
+                        </table>
+                    </t>
+
+                    <t t-set="bring" t-value="report['what_to_bring']"/>
+                    <t t-if="bring['required'] or bring['recommended']">
+                        <h4 class="mt-4">What to Bring</h4>
+                        <div class="row">
+                            <div class="col-6" t-if="bring['required']">
+                                <strong>Required Documents</strong>
+                                <ul><li t-foreach="bring['required']" t-as="item" t-esc="item['name']"/></ul>
+                            </div>
+                            <div class="col-6" t-if="bring['recommended']">
+                                <strong>Recommended Items</strong>
+                                <ul><li t-foreach="bring['recommended']" t-as="item" t-esc="item['name']"/></ul>
+                            </div>
+                        </div>
+                    </t>
+
+                    <t t-if="report['contacts']">
+                        <h4 class="mt-4">Important Contacts</h4>
+                        <table class="table table-sm">
+                            <tbody>
+                                <tr t-foreach="report['contacts']" t-as="contact">
+                                    <td><strong t-esc="contact['name']"/></td>
+                                    <td><t t-esc="contact['phone'] or ''"/></td>
+                                    <td><t t-esc="contact['email'] or ''"/></td>
+                                    <td><t t-esc="contact['note'] or ''"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+                    <p class="small text-muted mt-4">Generated on <t t-esc="report['generated_on']"/></p>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>
