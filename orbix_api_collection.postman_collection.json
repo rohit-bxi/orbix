@@ -21593,7 +21593,136 @@
                     }
                   ]
                 },
-                "description": "Requires auth: the student, their parent or office staff (not teachers). usage (null without consent): daily_screen_time_hours, apps_used_per_day, productivity_score, primary_interest, category_analysis. careers: match from app usage and/or results, with reason and sources."
+                "description": "Requires auth: the student, their parent or office staff (not teachers). The Career Pathway report (v1.1 / v1.2): student (name, class, section), generated_on (the day the career assessment was completed, else today), assessment {status not_started|in_progress|completed, completed_on, answered, total_questions, can_retake, retake_from}, summary {overall_score, overall_label, career_matches, skill_areas, grade_level (academic grade of the running year), grade_label}, skills [{key, label, color, percent, from_answers, from_results}] (only scored skills), careers (top 5) [{name, description, icon, demand, demand_label, match, skills_match, interest_match, based_on {key, label}, match_text, reason, sources}], skill_development [{skill, percent, priority high|medium|low, title, tip}], pdf_url. usage (null without consent): daily_screen_time_hours, apps_used_per_day, productivity_score, primary_interest, category_analysis."
+              },
+              "response": []
+            },
+            {
+              "name": "Career report PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-report/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-report",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requires auth: student, parent or office. Downloads the Career Pathway report as a PDF. 404 no_report when there are no skills and no careers yet (take the assessment first)."
+              },
+              "response": []
+            },
+            {
+              "name": "Career assessment",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-assessment?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-assessment"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requires auth: student, parent or office (read-only for family/office). assessment status, can_answer, scale {min 1, max 5, labels}, sections [{key, kind skill|interest, title, color, questions [{id, text, answer}]}]: one section per skill, then \"Your Interests\"."
+              },
+              "response": []
+            },
+            {
+              "name": "Career assessment - save answers",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-assessment/answers",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-assessment",
+                    "answers"
+                  ]
+                },
+                "description": "Student login only. Save answers as the student goes (1-5); sending a question again changes it. Starts a new attempt when a retake is allowed. Errors: missing_answers, invalid_answer, invalid_question, invalid_value, already_completed (with the retake date).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"answers\": [\n    {\n      \"question_id\": 1,\n      \"value\": 4\n    },\n    {\n      \"question_id\": 2,\n      \"value\": 5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Career assessment - submit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-assessment/submit",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-assessment",
+                    "submit"
+                  ]
+                },
+                "description": "Student login only. Any answers sent are saved first; every active question must be answered (400 incomplete). Scores the skills (answers blended with results) and returns the assessment with status completed and report_url.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"answers\": [\n    {\n      \"question_id\": 3,\n      \"value\": 3\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               },
               "response": []
             },

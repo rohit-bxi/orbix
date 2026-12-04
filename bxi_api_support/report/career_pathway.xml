@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rendered by the API only: it passes the report figures. -->
+    <record id="action_report_career_pathway" model="ir.actions.report">
+        <field name="name">Career Pathway Report</field>
+        <field name="model">op.student</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_api_support.report_career_pathway</field>
+        <field name="report_file">bxi_api_support.report_career_pathway</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <template id="report_career_pathway">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <t t-set="student" t-value="report['student']"/>
+                    <t t-set="summary" t-value="report['summary']"/>
+                    <h2><t t-esc="student['name']"/>'s Career Report</h2>
+                    <p>
+                        Generated on <t t-esc="report['generated_on']"/>
+                        <t t-if="student['class']"> · <t t-esc="student['class']['name']"/></t>
+                        <t t-if="student['section']"> <t t-esc="student['section']['name']"/></t>
+                        <t t-if="report['assessment']['completed_on']"> · Career assessment completed</t>
+                    </p>
+                    <table class="table table-sm">
+                        <tr t-if="summary['overall_score'] is not None">
+                            <td>Overall Score</td>
+                            <td><t t-esc="summary['overall_score']"/>% (<t t-esc="summary['overall_label']"/>)</td>
+                        </tr>
+                        <tr><td>Career Matches</td><td><t t-esc="summary['career_matches']"/></td></tr>
+                        <tr><td>Skill Areas</td><td><t t-esc="summary['skill_areas']"/></td></tr>
+                        <tr t-if="summary['grade_level']"><td>Grade Level</td><td><t t-esc="summary['grade_level']"/></td></tr>
+                    </table>
+                    <t t-if="report['skills']">
+                        <h4>Skills Assessment Results</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>Skill</th><th class="text-end">Score</th><th class="text-end">From answers</th><th class="text-end">From results</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="report['skills']" t-as="skill">
+                                    <td><t t-esc="skill['label']"/></td>
+                                    <td class="text-end"><t t-esc="skill['percent']"/>%</td>
+                                    <td class="text-end"><t t-esc="str(skill['from_answers']) + '%' if skill['from_answers'] is not None else '-'"/></td>
+                                    <td class="text-end"><t t-esc="str(skill['from_results']) + '%' if skill['from_results'] is not None else '-'"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+                    <t t-if="report['careers']">
+                        <h4>Career Recommendations</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>Career</th><th class="text-end">Match</th><th class="text-end">Skills</th><th class="text-end">Interest</th><th>Demand</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="report['careers']" t-as="career">
+                                    <td>
+                                        <strong t-esc="career['name']"/>
+                                        <div t-if="career['description']" class="text-muted small" t-esc="career['description']"/>
+                                        <div class="small" t-esc="career['match_text']"/>
+                                    </td>
+                                    <td class="text-end"><t t-esc="career['match']"/>%</td>
+                                    <td class="text-end"><t t-esc="str(career['skills_match']) + '%' if career['skills_match'] is not None else '-'"/></td>
+                                    <td class="text-end"><t t-esc="str(career['interest_match']) + '%' if career['interest_match'] is not None else '-'"/></td>
+                                    <td><t t-esc="career['demand_label']"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+                    <t t-if="report['skill_development']">
+                        <h4>Skill Development</h4>
+                        <ul>
+                            <li t-foreach="report['skill_development']" t-as="tip">
+                                <strong t-esc="tip['title']"/>
+                                (<t t-esc="tip['skill']['label']"/>: <t t-esc="tip['percent']"/>%)
+                                <t t-if="tip['tip']">: <t t-esc="tip['tip']"/></t>
+                            </li>
+                        </ul>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

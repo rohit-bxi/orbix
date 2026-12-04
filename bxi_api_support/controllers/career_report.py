@@ -8,35 +8,46 @@ the student's app usage and their own results.
 App usage is opt-in (bxi_student_learning.bxi.device.usage): a parent or
 the school office records consent first; the student's app then sends
 daily minutes per app category - never app names. Without consent the
-report still recommends careers from the student's results."""
+report still recommends careers from the student's results.
+
+Skills come from the career self-assessment (/student/career-assessment)
+blended with results; each career gets a skills match (skill profile and
+subject results) and an interest match (interest answers and app usage)."""
 from collections import defaultdict
 from datetime import timedelta
 
 from odoo import fields, http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
+from odoo.addons.bxi_api.controllers.auth import (
+    api_error, api_file_response, api_response, parse_int, require_auth,
+)
+from odoo.addons.bxi_student_learning.models.career import DEMAND
+from odoo.addons.bxi_student_learning.models.career_pathway import mean
 from odoo.addons.bxi_student_learning.models.device_usage import (
     INTEREST_LABELS, MAX_DAY_MINUTES, PRODUCTIVE_CATEGORIES, USAGE_CATEGORIES,
 )
 
-from .common import STUDENT_STAFF_GROUPS, date_str, get_app_student, json_body, school_context
+# Usage data is private: the family and office staff only, not every
+# teacher of the section.
+from .career_assessment import _family_or_office, assessment_status
+from .common import STUDENT_STAFF_GROUPS, date_str, get_app_student, json_body
+from .student_report_card import _current_year, _header
 
 CATEGORY_LABELS = dict(USAGE_CATEGORIES)
+DEMAND_LABELS = dict(DEMAND)
 UPLOAD_BACK_DAYS = 7
 MAX_REPORT_DAYS = 30
 FULL_MATCH_SHARE = 0.4  # this share of screen time in a career's categories = 100 %
-TOP_CAREERS = 4
+TOP_CAREERS = 5
+OVERALL_LABELS = ((90, 'Excellent performance across all areas'), (75, 'Strong performance across most areas'),
+                  (60, 'Good performance with room to grow'), (0, 'Keep building your skills'))
+DEVELOP_BELOW = 85  # skills under this % get a Skill Development tip
+MAX_TIPS = 3
 
 
 def _is_office(env):
     return any(env.user.has_group(group) for group in STUDENT_STAFF_GROUPS)
-
-
-def _family_or_office(env, student):
-    """Usage data is private: the family and office staff only - not
-    every teacher of the section."""
-    return student in school_context(env)['students'] or _is_office(env)
 
 
 def _is_parent_of(env, student):
@@ -79,36 +90,62 @@ def _usage_summary(rows, days):
     }
 
 
-def _careers(env, student, total, by_category):
-    """Careers matched from both signals: app usage (share of screen time
-    in the career's categories) and results (bxi.career rules); a career
-    with both gets their average. A career's first usage category is its
-    main one: without any time there, usage does not point to it."""
+def _careers(env, student, total, by_category, skills, assessment):
+    """The top careers, best first. Skills match: the career's skill
+    profile against the student's skills, and the school's subject rules
+    against their results. Interest match: their interest answers and,
+    with consent, the share of screen time in the career's app categories
+    (its first category is the main one: without time there, usage does
+    not point to it). The match is the average of the two."""
     by_results = {row['career'].id: row for row in env['bxi.career'].sudo()._bxi_recommend(student, limit=100)}
+    percents = {row['skill']: row['percent'] for row in skills if row['percent'] is not None}
+    from_answers = {row['skill'] for row in skills if row['self_percent'] is not None}
+    from_results = {row['skill'] for row in skills if row['results_percent'] is not None}
+    interests = assessment._bxi_interest_percents() if assessment else {}
     result = []
     for career in env['bxi.career'].sudo().search([]):
-        scores, reasons, sources, share = [], [], [], 0.0
+        skill_parts, interest_parts, reasons, sources, share = [], [], [], [], 0.0
+        fit, best = career._bxi_skills_fit(percents)
+        if fit is not None:
+            skill_parts.append(fit)
+            reasons.append('Your strength in %s' % best.name)
+            used = set(career.skill_line_ids.skill_id) & set(percents)
+            sources += (['assessment'] if used & from_answers else []) + (['results'] if used & from_results else [])
+        rules = by_results.get(career.id)
+        if rules:
+            skill_parts.append(rules['match'])
+            reasons.append('Your results in %s' % ', '.join(rules['matched_subjects']))
+            sources.append('results')
+        if career in interests:
+            interest_parts.append(interests[career])
+            reasons.append('Your interest answers')
+            sources.append('assessment')
         categories = career._bxi_usage_categories()
         if total and categories and by_category.get(categories[0]):
             minutes = sum(by_category.get(cat, 0) for cat in categories)
-            if minutes:
-                share = minutes / total
-                scores.append(min(100, round(100.0 * share / FULL_MATCH_SHARE)))
-                best = max(categories, key=lambda cat: by_category.get(cat, 0))
-                reasons.append('High use of %s apps' % CATEGORY_LABELS.get(best, best).split(' &')[0].lower())
-                sources.append('usage')
-        rules = by_results.get(career.id)
-        if rules:
-            scores.append(rules['match'])
-            reasons.append('Your results in %s' % ', '.join(rules['matched_subjects']))
-            sources.append('results')
-        if not scores:
+            share = minutes / total
+            interest_parts.append(min(100, round(100.0 * share / FULL_MATCH_SHARE)))
+            top = max(categories, key=lambda cat: by_category.get(cat, 0))
+            reasons.append('High use of %s apps' % CATEGORY_LABELS.get(top, top).split(' &')[0].lower())
+            sources.append('usage')
+        if not skill_parts and not interest_parts:
             continue
+        skills_match = round(mean(skill_parts)) if skill_parts else None
+        interest_match = round(mean(interest_parts)) if interest_parts else None
+        match = round(mean([skills_match, interest_match]))
+        if best:
+            based_on = {'key': best.code, 'label': best.name}
+        elif skill_parts:
+            based_on = {'key': 'results', 'label': 'Results'}
+        else:
+            based_on = {'key': 'interests', 'label': 'Interests'}
         result.append({
             'id': career.id, 'name': career.name, 'description': career.description or None,
-            'icon': career.icon or None, 'demand': career.demand,
-            'match': round(sum(scores) / len(scores)), 'reason': '; '.join(reasons),
-            'sources': sources, '_share': share,
+            'icon': career.icon or None, 'demand': career.demand, 'demand_label': DEMAND_LABELS[career.demand],
+            'match': match, 'skills_match': skills_match, 'interest_match': interest_match,
+            'based_on': based_on,
+            'match_text': '%s%% match based on your %s' % (match, based_on['label'].lower()),
+            'reason': '; '.join(reasons), 'sources': list(dict.fromkeys(sources)), '_share': share,
         })
     # Equal matches (e.g. several capped at 100 %): the larger real share of
     # screen time first.
@@ -118,37 +155,108 @@ def _careers(env, student, total, by_category):
     return result[:TOP_CAREERS]
 
 
+def _skill_development(skills):
+    """Tips for the weakest skills under DEVELOP_BELOW (at most MAX_TIPS);
+    when every skill is strong, one tip for the weakest."""
+    scored = sorted([row for row in skills if row['percent'] is not None],
+                    key=lambda row: (row['percent'], row['skill'].sequence, row['skill'].id))
+    weak = [row for row in scored if row['percent'] < DEVELOP_BELOW][:MAX_TIPS] or scored[:1]
+    return [{
+        'skill': {'key': row['skill'].code, 'label': row['skill'].name},
+        'percent': round(row['percent']),
+        'priority': 'high' if row['percent'] < 60 else ('medium' if row['percent'] < 75 else 'low'),
+        'title': row['skill'].improvement_title or 'Improve %s Skills' % row['skill'].name,
+        'tip': row['skill'].improvement_tip or None,
+    } for row in weak]
+
+
+def _report(env, student, days):
+    """The whole Career Pathway report (screen and PDF)."""
+    usage, total, by_category = None, 0, {}
+    if student.sudo().bxi_usage_consent:
+        today = fields.Date.context_today(student)
+        rows = env['bxi.device.usage'].sudo().search([
+            ('student_id', '=', student.id), ('date', '>', today - timedelta(days=days)), ('date', '<=', today)])
+        total, by_category, usage = _usage_summary(rows, days)
+    skills, assessment = student._bxi_skill_profile()
+    careers = _careers(env, student, total, by_category, skills, assessment)
+    scored = [row for row in skills if row['percent'] is not None]
+    overall = mean([row['percent'] for row in scored])
+    year = _current_year(env)
+    grade = student._bxi_report_card(year)['summary']['overall_grade'] if year else None
+    return {
+        'student': _header(student),
+        # The local day: the date the assessment was completed, else today.
+        'generated_on': fields.Date.to_string(
+            fields.Datetime.context_timestamp(student, assessment.completed_on).date() if assessment
+            else fields.Date.context_today(student)),
+        'assessment': assessment_status(student),
+        'summary': {
+            'overall_score': round(overall) if overall is not None else None,
+            'overall_label': next(label for minimum, label in OVERALL_LABELS if overall >= minimum)
+            if overall is not None else None,
+            'career_matches': len(careers),
+            'skill_areas': len(scored),
+            'grade_level': grade,
+            'grade_label': 'Academic performance rating',
+        },
+        'skills': [{
+            'key': row['skill'].code, 'label': row['skill'].name, 'color': row['skill'].color,
+            'percent': round(row['percent']),
+            'from_answers': round(row['self_percent']) if row['self_percent'] is not None else None,
+            'from_results': round(row['results_percent']) if row['results_percent'] is not None else None,
+        } for row in scored],
+        'careers': careers,
+        'skill_development': _skill_development(skills),
+        'consent': _consent_dict(student),
+        'usage': usage,
+        'method': 'rules',
+        'pdf_url': '/api/v1/student/career-report/pdf?student_id=%s' % student.id,
+    }
+
+
+def _report_args(env, student_id, days):
+    student, error = get_app_student(env, student_id, allow=_family_or_office)
+    if error:
+        return None, None, error
+    days, error = parse_int(days or 7, 'days')
+    if error:
+        return None, None, error
+    if not 1 <= days <= MAX_REPORT_DAYS:
+        return None, None, api_error('days must be between 1 and %s.' % MAX_REPORT_DAYS, status=400,
+                                     code='invalid_days')
+    return student, days, None
+
+
 class BxiApiSupportCareerReportController(http.Controller):
 
     @http.route('/api/v1/student/career-report', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def career_report(self, student_id=None, days=None, **kwargs):
-        """The Career Pathway screen. `days` (1-30, default 7) is the usage
-        period. Without consent `usage` is null and careers come from
-        results only."""
+        """The Career Pathway report: assessment status, summary cards
+        (overall score, career matches, skill areas, grade level), skill
+        bars, top careers with skills and interest match, Skill
+        Development tips, and opt-in app usage. `days` (1-30, default 7)
+        is the usage period. Without consent `usage` is null."""
+        student, days, error = _report_args(request.env, student_id, days)
+        if error:
+            return error
+        return api_response(_report(request.env, student, days))
+
+    @http.route('/api/v1/student/career-report/pdf', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def career_report_pdf(self, student_id=None, days=None, **kwargs):
+        """Download the Career Pathway report as a PDF."""
         env = request.env
-        student, error = get_app_student(env, student_id, allow=_family_or_office)
+        student, days, error = _report_args(env, student_id, days)
         if error:
             return error
-        days = days or 7
-        days, error = parse_int(days, 'days')
-        if error:
-            return error
-        if not 1 <= days <= MAX_REPORT_DAYS:
-            return api_error('days must be between 1 and %s.' % MAX_REPORT_DAYS, status=400, code='invalid_days')
-        usage, total, by_category = None, 0, {}
-        if student.sudo().bxi_usage_consent:
-            today = fields.Date.context_today(student)
-            rows = env['bxi.device.usage'].sudo().search([
-                ('student_id', '=', student.id), ('date', '>', today - timedelta(days=days)), ('date', '<=', today)])
-            total, by_category, usage = _usage_summary(rows, days)
-        return api_response({
-            'student': {'id': student.id, 'name': student.name},
-            'consent': _consent_dict(student),
-            'usage': usage,
-            'careers': _careers(env, student, total, by_category),
-            'method': 'rules',
-        })
+        report = _report(env, student, days)
+        if not report['skills'] and not report['careers']:
+            return api_error('Take the career assessment first.', status=404, code='no_report')
+        pdf, _type = env['ir.actions.report'].sudo()._render_qweb_pdf(
+            'bxi_api_support.action_report_career_pathway', student.ids, data={'report': report})
+        return api_file_response(pdf, 'Career Report - %s.pdf' % student.name)
 
     @http.route('/api/v1/student/usage/consent', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
