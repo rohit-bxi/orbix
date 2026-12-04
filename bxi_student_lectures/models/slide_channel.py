@@ -46,6 +46,27 @@ class SlideChannel(models.Model):
             channel.bxi_start_date = min(dates) if dates else False
             channel.bxi_end_date = max(dates) if dates else False
 
+    # eLearning lets only a course's responsible (and its managers) add and
+    # publish lessons. A lecture course's teacher manages its lectures too.
+    def _bxi_taught_by_me(self):
+        return self.bxi_kind == 'lecture' and self.sudo().bxi_teacher_id.user_id == self.env.user
+
+    @api.depends('upload_group_ids', 'user_id', 'bxi_kind', 'bxi_teacher_id.user_id')
+    @api.depends_context('uid')
+    def _compute_can_upload(self):
+        super()._compute_can_upload()
+        for channel in self:
+            if channel._bxi_taught_by_me():
+                channel.can_upload = True
+
+    @api.depends('channel_type', 'user_id', 'can_upload', 'bxi_kind', 'bxi_teacher_id.user_id')
+    @api.depends_context('uid')
+    def _compute_can_publish(self):
+        super()._compute_can_publish()
+        for channel in self:
+            if channel._bxi_taught_by_me():
+                channel.can_publish = True
+
     def _bxi_audience(self):
         """The students (with a running enrollment) the program or course is
         for: its classes and sections, or the whole school."""
