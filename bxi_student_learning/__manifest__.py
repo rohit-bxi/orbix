@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Orbix Student Learning',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Education',
     'summary': 'Study notes, doubts, reading progress, career guidance, student community, school info '
                'and the online admission application behind the Orbix student app',
@@ -24,6 +24,9 @@
         - The school's "About" page content (mission, values, team).
         - The online admission application: steps, typed documents and a
           personal statement on top of OpenEduCat admissions.
+        - Achievement badges from school-editable rules (homework marks,
+          homework on time, exam averages, attendance and reading
+          streaks), awarded daily.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -43,6 +46,7 @@
         'security/student_learning_security.xml',
         'data/career_data.xml',
         'data/career_usage_data.xml',
+        'data/badge_data.xml',
         'report/study_note_report.xml',
         'views/study_note_views.xml',
         'views/doubt_views.xml',
@@ -51,6 +55,7 @@
         'views/school_info_views.xml',
         'views/assignment_views.xml',
         'views/admission_views.xml',
+        'views/badge_views.xml',
         'views/menus.xml',
     ],
     'installable': True,

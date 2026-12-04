@@ -16,4 +16,8 @@
               sequence="10"/>
     <menuitem id="menu_study_note_tag" name="Note Tags" parent="menu_student_app_config"
               action="action_study_note_tag" sequence="20"/>
+    <menuitem id="menu_badge" name="Badges" parent="menu_student_app_config" action="action_badge"
+              sequence="30"/>
+    <menuitem id="menu_badge_award" name="Badges Earned" parent="menu_student_app_root"
+              action="action_badge_award" sequence="40"/>
 </odoo>

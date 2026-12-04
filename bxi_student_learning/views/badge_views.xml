@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_badge_award_list" model="ir.ui.view">
+        <field name="name">bxi.badge.award.list</field>
+        <field name="model">bxi.badge.award</field>
+        <field name="arch" type="xml">
+            <list string="Badges Earned" create="false" edit="false">
+                <field name="awarded_on"/>
+                <field name="student_id"/>
+                <field name="name" string="Badge"/>
+                <field name="value"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_badge_award_search" model="ir.ui.view">
+        <field name="name">bxi.badge.award.search</field>
+        <field name="model">bxi.badge.award</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="student_id"/>
+                <field name="badge_id"/>
+                <field name="subject_id"/>
+                <group>
+                    <filter name="group_badge" string="Badge" context="{'group_by': 'badge_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_badge_award" model="ir.actions.act_window">
+        <field name="name">Badges Earned</field>
+        <field name="res_model">bxi.badge.award</field>
+        <field name="view_mode">list</field>
+    </record>
+    <record id="view_badge_list" model="ir.ui.view">
+        <field name="name">bxi.badge.list</field>
+        <field name="model">bxi.badge</field>
+        <field name="arch" type="xml">
+            <list string="Badges">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="rule"/>
+                <field name="threshold"/>
+                <field name="min_percentage"/>
+                <field name="subject_id" optional="hide"/>
+                <field name="per_subject" optional="show"/>
+                <field name="award_count" string="Awarded"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_badge_form" model="ir.ui.view">
+        <field name="name">bxi.badge.form</field>
+        <field name="model">bxi.badge</field>
+        <field name="arch" type="xml">
+            <form string="Badge">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="%(action_badge_award)d" type="action" class="oe_stat_button" icon="fa-trophy"
+                                context="{'search_default_badge_id': id}">
+                            <field name="award_count" widget="statinfo" string="Awarded"/>
+                        </button>
+                    </div>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group string="Badge">
+                            <field name="name"/>
+                            <field name="description"/>
+                            <field name="icon"/>
+                            <field name="color"/>
+                        </group>
+                        <group string="How it is earned">
+                            <field name="rule"/>
+                            <field name="threshold" invisible="rule == 'exam_average'"/>
+                            <field name="min_percentage" invisible="rule not in ('assignments_scored', 'exam_average')"/>
+                            <field name="subject_id"
+                                   invisible="rule not in ('assignments_scored', 'homework_on_time', 'exam_average')"/>
+                            <field name="per_subject"
+                                   invisible="subject_id or rule not in ('assignments_scored', 'homework_on_time', 'exam_average')"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_badge" model="ir.actions.act_window">
+        <field name="name">Badges</field>
+        <field name="res_model">bxi.badge</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+</odoo>

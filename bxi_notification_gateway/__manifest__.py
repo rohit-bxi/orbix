@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Notification Gateway',
-    'version': '19.0.1.6.0',
+    'version': '19.0.1.7.0',
     'category': 'Education',
     'summary': 'SMS/OTP (MSG91) and push (FCM) notifications for the Orbix mobile app',
     'description': """
@@ -49,6 +49,7 @@
         'data/mail_template_otp.xml',
         'views/res_config_settings_views.xml',
         'views/push_views.xml',
+        'views/app_version_views.xml',
     ],
     'external_dependencies': {
         'python': ['google-auth'],

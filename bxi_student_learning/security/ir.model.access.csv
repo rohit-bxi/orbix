@@ -66,3 +66,11 @@ access_bxi_study_note_read_manager,bxi.study.note.read.manager,model_bxi_study_n
 access_bxi_study_note_read_office,bxi.study.note.read.office,model_bxi_study_note_read,openeducat_core.group_op_back_office_admin,1,1,1,1
 access_bxi_study_note_read_coordinator,bxi.study.note.read.coordinator,model_bxi_study_note_read,bxi_academic_management.group_academic_coordinator,1,1,1,0
 access_bxi_study_note_read_teacher,bxi.study.note.read.teacher,model_bxi_study_note_read,openeducat_core.group_op_faculty,1,0,0,0
+access_bxi_badge_manager,bxi.badge.manager,model_bxi_badge,bxi_academic_management.group_academic_manager,1,1,1,1
+access_bxi_badge_office,bxi.badge.office,model_bxi_badge,openeducat_core.group_op_back_office_admin,1,1,1,1
+access_bxi_badge_coordinator,bxi.badge.coordinator,model_bxi_badge,bxi_academic_management.group_academic_coordinator,1,1,1,0
+access_bxi_badge_teacher,bxi.badge.teacher,model_bxi_badge,openeducat_core.group_op_faculty,1,0,0,0
+access_bxi_badge_award_manager,bxi.badge.award.manager,model_bxi_badge_award,bxi_academic_management.group_academic_manager,1,1,1,1
+access_bxi_badge_award_office,bxi.badge.award.office,model_bxi_badge_award,openeducat_core.group_op_back_office_admin,1,1,1,1
+access_bxi_badge_award_coordinator,bxi.badge.award.coordinator,model_bxi_badge_award,bxi_academic_management.group_academic_coordinator,1,0,0,0
+access_bxi_badge_award_teacher,bxi.badge.award.teacher,model_bxi_badge_award,openeducat_core.group_op_faculty,1,0,0,0

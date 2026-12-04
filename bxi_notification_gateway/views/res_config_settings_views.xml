@@ -28,6 +28,25 @@
                             <field name="msg91_credentials_template_id"/>
                         </setting>
                     </block>
+                    <block title="App Versions" help="Phones on an older version get an &quot;App Update Available&quot; notification when you raise the latest version.">
+                        <setting id="bxi_app_android" string="Android">
+                            <div class="content-group">
+                                <div class="row"><label for="bxi_app_latest_android" string="Latest" class="col-lg-4 o_light_label"/><field name="bxi_app_latest_android" placeholder="2.1.0"/></div>
+                                <div class="row"><label for="bxi_app_minimum_android" string="Minimum" class="col-lg-4 o_light_label"/><field name="bxi_app_minimum_android" placeholder="2.0.0"/></div>
+                                <div class="row"><label for="bxi_app_store_url_android" string="Store link" class="col-lg-4 o_light_label"/><field name="bxi_app_store_url_android"/></div>
+                            </div>
+                        </setting>
+                        <setting id="bxi_app_ios" string="iOS">
+                            <div class="content-group">
+                                <div class="row"><label for="bxi_app_latest_ios" string="Latest" class="col-lg-4 o_light_label"/><field name="bxi_app_latest_ios" placeholder="2.1.0"/></div>
+                                <div class="row"><label for="bxi_app_minimum_ios" string="Minimum" class="col-lg-4 o_light_label"/><field name="bxi_app_minimum_ios" placeholder="2.0.0"/></div>
+                                <div class="row"><label for="bxi_app_store_url_ios" string="Store link" class="col-lg-4 o_light_label"/><field name="bxi_app_store_url_ios"/></div>
+                            </div>
+                        </setting>
+                        <setting id="bxi_app_update_message" string="Update message">
+                            <field name="bxi_app_update_message" placeholder="New features and bug fixes."/>
+                        </setting>
+                    </block>
                     <block title="Firebase Push (FCM)" help="Push notifications to the Orbix mobile app.">
                         <setting id="fcm_project_id" string="Project ID">
                             <field name="fcm_project_id"/>

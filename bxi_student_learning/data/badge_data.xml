@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Starter badges for "Achievement Unlocked". The school edits,
+             adds or archives them in Student App > Configuration > Badges. -->
+        <record id="badge_first_step" model="bxi.badge">
+            <field name="name">First Step</field>
+            <field name="description">Handed in your first homework on time.</field>
+            <field name="icon">flag</field>
+            <field name="color">blue</field>
+            <field name="sequence">10</field>
+            <field name="rule">homework_on_time</field>
+            <field name="threshold">1</field>
+        </record>
+        <record id="badge_subject_master" model="bxi.badge">
+            <field name="name">Subject Master</field>
+            <field name="description">Scored 90% or more in 10 assignments of one subject.</field>
+            <field name="icon">trophy</field>
+            <field name="color">green</field>
+            <field name="sequence">20</field>
+            <field name="rule">assignments_scored</field>
+            <field name="threshold">10</field>
+            <field name="min_percentage">90</field>
+            <field name="per_subject" eval="True"/>
+        </record>
+        <record id="badge_homework_hero" model="bxi.badge">
+            <field name="name">Homework Hero</field>
+            <field name="description">Handed in 20 pieces of homework on time.</field>
+            <field name="icon">check-circle</field>
+            <field name="color">purple</field>
+            <field name="sequence">30</field>
+            <field name="rule">homework_on_time</field>
+            <field name="threshold">20</field>
+        </record>
+        <record id="badge_top_scorer" model="bxi.badge">
+            <field name="name">Top Scorer</field>
+            <field name="description">Averaged 90% or more in a subject's exams and online tests.</field>
+            <field name="icon">star</field>
+            <field name="color">gold</field>
+            <field name="sequence">40</field>
+            <field name="rule">exam_average</field>
+            <field name="min_percentage">90</field>
+            <field name="per_subject" eval="True"/>
+        </record>
+        <record id="badge_perfect_attendance" model="bxi.badge">
+            <field name="name">Perfect Attendance</field>
+            <field name="description">Present 30 school days in a row.</field>
+            <field name="icon">calendar-check</field>
+            <field name="color">teal</field>
+            <field name="sequence">50</field>
+            <field name="rule">attendance_streak</field>
+            <field name="threshold">30</field>
+        </record>
+        <record id="badge_bookworm" model="bxi.badge">
+            <field name="name">Bookworm</field>
+            <field name="description">Read in the digital library 7 days in a row.</field>
+            <field name="icon">book</field>
+            <field name="color">orange</field>
+            <field name="sequence">60</field>
+            <field name="rule">reading_streak</field>
+            <field name="threshold">7</field>
+        </record>
+    </data>
+
+    <record id="ir_cron_award_badges" model="ir.cron">
+        <field name="name">Student App: award achievement badges</field>
+        <field name="model_id" ref="model_bxi_badge"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_bxi_award_badges()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

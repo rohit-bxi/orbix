@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_bxi_app_notification_wizard_form" model="ir.ui.view">
+        <field name="name">bxi.app.notification.wizard.form</field>
+        <field name="model">bxi.app.notification.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Send App Notification">
+                <p class="text-muted">
+                    Goes to the System tab of the app's Notifications screen and as a push to every
+                    signed-in phone that fits the audience.
+                </p>
+                <group>
+                    <field name="title" placeholder="App Update Available"/>
+                    <field name="body" placeholder="Orbix v2.1.0 is available with new features and bug fixes."/>
+                    <field name="audience" widget="radio"/>
+                    <field name="platform" widget="radio" options="{'horizontal': true}"/>
+                </group>
+                <footer>
+                    <button name="action_send" type="object" string="Send" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_bxi_app_notification_wizard" model="ir.actions.act_window">
+        <field name="name">Send App Notification</field>
+        <field name="res_model">bxi.app.notification.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_app_notification_wizard" name="Send App Notification" parent="bxi_api.menu_api_root"
+              action="action_bxi_app_notification_wizard" sequence="35"/>
+</odoo>

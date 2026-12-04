@@ -72,21 +72,29 @@ class BxiCareerSubject(models.Model):
 class OpStudent(models.Model):
     _inherit = 'op.student'
 
-    def _bxi_subject_scores(self):
-        """{subject name: average %} from published exam marks and graded
+    def _bxi_subject_results(self):
+        """{op.subject: [percentages]} from published exam marks and graded
         online tests."""
         self.ensure_one()
         totals = defaultdict(list)
         for line in self.env['op.result.line'].sudo().search([('student_id', '=', self.id)]):
             exam = line.exam_id
             if exam.subject_id and exam.total_marks:
-                totals[exam.subject_id.name].append(100.0 * line.marks / exam.total_marks)
+                totals[exam.subject_id].append(100.0 * line.marks / exam.total_marks)
         if 'bxi.assessment.submission' in self.env:
             submissions = self.env['bxi.assessment.submission'].sudo().search(
                 [('student_id', '=', self.id), ('status', 'in', ('auto_graded', 'reviewed'))])
             for submission in submissions:
                 subject = submission.exam_id.subject_id
                 if subject and submission.max_score:
-                    totals[subject.name].append(100.0 * submission.total_score / submission.max_score)
+                    totals[subject].append(100.0 * submission.total_score / submission.max_score)
+        return totals
+
+    def _bxi_subject_scores(self):
+        """{subject name: average %} from published exam marks and graded
+        online tests."""
+        totals = defaultdict(list)
+        for subject, values in self._bxi_subject_results().items():
+            totals[subject.name].extend(values)
         return {name: round(sum(values) / len(values), 1) for name, values in totals.items()
                 if len(values) >= MIN_RESULTS}

@@ -8,6 +8,7 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
 
+from .assignment import DONE_SUBMISSION_STATES, _student_tasks
 from .common import date_str, get_app_student, parse_pagination, json_body
 
 PLATFORMS = ('android', 'ios', 'web')
@@ -18,11 +19,44 @@ PLATFORMS = ('android', 'ios', 'web')
 TABS = {
     'assignments': ('homework', 'homework_reminder', 'study_reminder', 'doubt', 'note'),
     'exams': ('exam', 'result'),
-    'announcements': ('announcement', 'event', 'ptm', 'community'),
+    'announcements': ('announcement', 'event', 'ptm', 'community', 'holiday'),
     'achievements': ('certificate', 'achievement'),
 }
 TAB_NAMES = tuple(TABS) + ('system',)
 URGENT = ('absence', 'fee_due', 'security')
+# Urgent only while the homework it is about is still to hand in.
+URGENT_WHILE_OPEN = ('homework_reminder',)
+TAB_LABELS = {'assignments': 'Assignment', 'exams': 'Exam', 'announcements': 'Announcement',
+              'achievements': 'Achievement', 'system': 'System'}
+
+# The card's button: category -> (button label, app screen). The app opens
+# `screen` with the notification's res_model / res_id.
+ACTIONS = {
+    'homework': ('View Assignment', 'assignment'),
+    'homework_reminder': ('View Assignment', 'assignment'),
+    'study_reminder': ('View Tasks', 'tasks'),
+    'doubt': ('View Doubt', 'doubt'),
+    'note': ('View Note', 'note'),
+    'exam': ('View Details', 'exam_schedule'),
+    'result': ('View Results', 'results'),
+    'announcement': ('Read More', 'announcement'),
+    'holiday': ('Read More', 'calendar'),
+    'event': ('View Event', 'event'),
+    'ptm': ('View Details', 'ptm'),
+    'community': ('View Post', 'community_post'),
+    'certificate': ('View Certificate', 'certificate'),
+    'achievement': ('View Badge', 'badge'),
+    'app_update': ('Update Now', 'app_update'),
+    'system': ('Read More', 'notification'),
+    'absence': ('View Attendance', 'attendance'),
+    'fee_due': ('Pay Now', 'fees'),
+    'message': ('Open Chat', 'messages'),
+    'scholarship_reminder': ('Apply Now', 'scholarship'),
+    'document': ('View Document', 'documents'),
+    'meeting': ('View Details', 'meeting'),
+    'security': ('Review', 'security'),
+    'face_login': ('Review', 'security'),
+}
 
 
 def _tab(category):
@@ -35,7 +69,36 @@ def _tab_domain(tab):
     return [('category', 'in', list(TABS[tab]))]
 
 
-def _notification_dict(notification):
+def _open_homework_ids(env, user, assignment_ids):
+    """The homework among assignment_ids that the user's own student (or,
+    for a parent, every linked child it was set for) has not handed in and
+    that is not yet past due."""
+    if not assignment_ids:
+        return set()
+    students = user._bxi_school_context()['students']
+    assignments = env['op.assignment'].sudo().browse(list(assignment_ids)).exists().filtered(
+        lambda a: a.state == 'publish' and (not a.submission_date or a.submission_date >= fields.Datetime.now()))
+    done = {(s.assignment_id.id, s.student_id.id) for s in env['op.assignment.sub.line'].sudo().search([
+        ('assignment_id', 'in', assignments.ids), ('state', 'in', DONE_SUBMISSION_STATES)])}
+    return {a.id for a in assignments
+            if any((a.id, s.id) not in done for s in a.allocation_ids & students)}
+
+
+def _urgent_ids(env, notifications):
+    """Ids of the notifications that show the Urgent badge."""
+    urgent = {n.id for n in notifications if n.category in URGENT}
+    open_ids = _open_homework_ids(env, env.user, {
+        n.res_id for n in notifications if n.category in URGENT_WHILE_OPEN and n.res_model == 'op.assignment'})
+    urgent |= {n.id for n in notifications if n.category in URGENT_WHILE_OPEN and n.res_id in open_ids}
+    return urgent
+
+
+def _notification_dict(notification, urgent_ids=None):
+    if urgent_ids is None:
+        urgent_ids = _urgent_ids(notification.env, notification)
+    tab = _tab(notification.category)
+    urgent = notification.id in urgent_ids
+    label, screen = ACTIONS.get(notification.category, ('View Details', None))
     return {
         'id': notification.id,
         'title': notification.title,
@@ -46,8 +109,16 @@ def _notification_dict(notification):
         'created_at': date_str(notification.create_date),
         'read_at': date_str(notification.read_at),
         'is_read': bool(notification.read_at),
-        'tab': _tab(notification.category),
-        'urgent': notification.category in URGENT,
+        'tab': tab,
+        'urgent': urgent,
+        # The card's badge ("Urgent" outranks the tab's own label).
+        'label': 'Urgent' if urgent else TAB_LABELS[tab],
+        'action': {
+            'label': label,
+            'screen': screen or notification.category or None,
+            'res_model': notification.res_model or None,
+            'res_id': notification.res_id or None,
+        },
     }
 
 
@@ -103,8 +174,9 @@ class BxiApiSupportNotificationController(http.Controller):
         Notification = request.env['bxi.notification'].sudo()
         total = Notification.search_count(domain)
         notifications = Notification.search(domain, limit=limit, offset=offset)
+        urgent_ids = _urgent_ids(request.env, notifications)
         return api_response(
-            {'notifications': [_notification_dict(n) for n in notifications]},
+            {'notifications': [_notification_dict(n, urgent_ids) for n in notifications]},
             meta={'total': total, 'limit': limit, 'offset': offset,
                   'unread': Notification.search_count([('user_id', '=', request.env.user.id), ('read_at', '=', False)])})
 
@@ -112,7 +184,8 @@ class BxiApiSupportNotificationController(http.Controller):
     @require_auth
     def counts(self, student_id=None, **kwargs):
         """The Notifications screen's tab counts and Quick Actions: urgent
-        (unread absence / fee / security), achievements (unread), and - for
+        (unread absence / fee / security, and unread "due soon" reminders
+        for homework still to hand in), achievements (unread), and - for
         a student (or a one-child parent) - homework due within two days
         and homework completed."""
         Notification = request.env['bxi.notification'].sudo()
@@ -120,7 +193,8 @@ class BxiApiSupportNotificationController(http.Controller):
         tabs = {tab: Notification.search_count(mine + _tab_domain(tab)) for tab in TAB_NAMES}
         unread = mine + [('read_at', '=', False)]
         quick = {
-            'urgent': Notification.search_count(unread + [('category', 'in', list(URGENT))]),
+            'urgent': len(_urgent_ids(request.env, Notification.search(
+                unread + [('category', 'in', list(URGENT + URGENT_WHILE_OPEN))]))),
             'achievements': Notification.search_count(unread + _tab_domain('achievements')),
             'assignments_due_soon': 0,
             'completed_tasks': 0,
@@ -129,7 +203,6 @@ class BxiApiSupportNotificationController(http.Controller):
         if student_id and error:
             return error
         if student:
-            from .assignment import _student_tasks
             soon = fields.Datetime.now() + timedelta(days=2)
             tasks = _student_tasks(student)
             quick['assignments_due_soon'] = len([

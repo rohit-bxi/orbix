@@ -7,6 +7,8 @@ itself is sent later by bxi_notification_gateway's cron, so none of these
 add latency to the action that triggers them."""
 from datetime import timedelta
 
+import pytz
+
 from odoo import _, api, fields, models
 
 FEE_DUE_REMINDER_DAYS = 3
@@ -181,3 +183,55 @@ class OpStudentFeesDetails(models.Model):
             _notify(self.env, detail.student_id._bxi_family_users(), _('Fee due on %s', detail.date),
                     _('%(amount)s pending for %(student)s.', amount=detail.amount_pending, student=detail.student_id.name),
                     'fee_due', detail)
+
+
+class ResourceCalendarLeaves(models.Model):
+    _inherit = 'resource.calendar.leaves'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        leaves = super().create(vals_list)
+        if not self.env.context.get('bxi_no_notify'):
+            leaves._bxi_notify_holiday()
+        return leaves
+
+    def _bxi_notify_holiday(self):
+        """A new school-wide holiday (no resource, no working schedule -
+        what the Add Holiday screen creates) that has not ended yet: tell
+        every enrolled student, their parents and the teachers (the
+        Notifications screen's "School Holiday Announcement")."""
+        holidays = self.sudo().filtered(lambda l: not l.resource_id and not l.calendar_id and l.date_to
+                                        and l.date_to >= fields.Datetime.now())
+        if not holidays:
+            return
+        students = self.env['op.student.course'].sudo().search([('state', '=', 'running')]).student_id
+        teachers = self.env['op.faculty'].sudo().search([('user_id', '!=', False)]).user_id
+        users = (students._bxi_family_users() | teachers).filtered('active')
+        tz = pytz.timezone(self.env.company.sudo().resource_calendar_id.tz or 'UTC')
+        for holiday in holidays:
+            first = pytz.utc.localize(holiday.date_from).astimezone(tz).date()
+            last = pytz.utc.localize(holiday.date_to).astimezone(tz).date()
+            if first == last:
+                when = _('School will be closed on %s.', first.strftime('%d %b %Y'))
+            else:
+                when = _('School will be closed from %(first)s to %(last)s.',
+                         first=first.strftime('%d %b %Y'), last=last.strftime('%d %b %Y'))
+            body = ' '.join(part for part in (when, holiday.description or '') if part)
+            recipients = users.filtered(lambda u: not holiday.company_id or holiday.company_id in u.company_ids)
+            _notify(self.env, recipients, _('School holiday: %s', holiday.name), body, 'holiday', holiday)
+
+
+class BxiBadgeAward(models.Model):
+    _inherit = 'bxi.badge.award'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """"Achievement Unlocked" for the student and their parents."""
+        awards = super().create(vals_list)
+        for award in awards.sudo():
+            badge = award.badge_id
+            body = _('You earned the "%(badge)s" badge: %(why)s', badge=award.name,
+                     why=badge.description or badge.name)
+            _notify(self.env, award.student_id._bxi_family_users(), _('Achievement unlocked!'), body,
+                    'achievement', award)
+        return awards
