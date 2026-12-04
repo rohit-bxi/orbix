@@ -299,6 +299,17 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         self.assertEqual(len(data['blood_groups']), 8)
         self.assertIn(self.india.id, [c['id'] for c in data['countries']])
         self.assertEqual(data['files'], {'types': ['pdf', 'jpg', 'png'], 'max_mb': 5, 'max_per_document': 3})
+        types = {row['key']: row for row in data['parent_types']}
+        self.assertEqual([(row['key'], row['label'], row['required']) for row in data['parent_types']],
+                         [('father', 'Father', True), ('mother', 'Mother', True), ('other', 'Other', False)])
+        self.assertEqual(types['father']['required_fields'],
+                         ['father_name', 'father_occupation', 'father_phone', 'father_email'])
+        self.assertEqual(types['other']['fields'],
+                         ['other_name', 'other_relationship_id', 'other_occupation', 'other_phone', 'other_email'])
+        self.assertEqual(types['other']['required_fields'], ['other_name', 'other_phone'])
+        for row in data['parent_types']:
+            if row['relationship']:
+                self.assertEqual(row['relationship']['name'].lower(), row['key'])
         self.assertEqual(self.url_open('/api/v1/onboarding/form-options').status_code, 200)
         self._assert_error(self.url_open('/api/v1/onboarding/form-options?country_id=x'), 400, 'invalid_country_id')
 
