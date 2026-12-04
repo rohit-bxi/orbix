@@ -219,6 +219,18 @@ class TestBxiApiSupportOperations(ApiSupportHttpCase):
         self.assertEqual(set(enrollment.subject_ids.ids), {elective.id, core.id})
 
 
+    def test_visit_detail(self):
+        gate = self._headers('ops_gate', 'GatePass1!')
+        visitor_id = self.url_open('/api/v1/visitors', headers=gate, json={
+            'name': 'Dee Detail', 'company': 'Detail Co', 'phone': '9800044477', 'type': 'supplier'}).json()['data']['id']
+        host = self.env['hr.employee'].create({'name': 'Detail Host'})
+        visit_id = self.url_open('/api/v1/visits', headers=gate, json={
+            'visitor_id': visitor_id, 'host_employee_id': host.id, 'purpose': 'Audit'}).json()['data']['id']
+        data = self.url_open(f'/api/v1/visits/{visit_id}', headers=gate).json()['data']
+        self.assertEqual((data['visitor']['id'], data['host']['id'], data['purpose']), (visitor_id, host.id, 'Audit'))
+        self.assertEqual(self.url_open('/api/v1/visits/999999', headers=gate).status_code, 404)
+        self.assertEqual(self.url_open(f'/api/v1/visits/{visit_id}', headers=self._parent()).status_code, 403)
+
 @tagged('post_install', '-at_install')
 class TestBxiApiSupportOperationsStaffDesks(ApiSupportHttpCase):
     """Fee office, uniform store, refund desk and transport office."""

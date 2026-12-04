@@ -566,3 +566,102 @@ class TestStudentDocumentsApi(ScreensCase):
         ticket = self.env['helpdesk.ticket'].browse(data['ticket']['id'])
         self.assertEqual(ticket.partner_id, self.parent_user.partner_id)
         self.assertIn('&lt;b&gt;', ticket.description)
+
+
+@tagged('post_install', '-at_install')
+class TestAdminDocumentQueueApi(ScreensCase):
+    URL = '/api/v1/admin/student-documents'
+
+    def _doc(self):
+        content = make_pdf('Official Transcript', 'Riya Mehta', 'Born 05/03/2012')
+        resp = self._post('/api/v1/student/documents', {
+            'attachments': [{'name': 'transcript.pdf', 'data': base64.b64encode(content).decode()}]}, 'sc_parent')
+        return self.env['bxi.student.document'].browse(self._data(resp, 201)['documents'][0]['id'])
+
+    def test_queue_and_decisions(self):
+        document = self._doc()
+        for login in ('sc_teacher', 'sc_parent', 'sc_nurse'):
+            self._error(self._get(self.URL, login), 403, 'forbidden')
+        data = self._data(self._get(self.URL, 'sc_office'))
+        self.assertEqual([d['id'] for d in data['documents']], document.ids)
+        row = data['documents'][0]
+        self.assertEqual((row['student']['id'], row['class']['id'], row['status']['key']),
+                         (self.student.id, self.course.id, 'processing'))
+        self.assertTrue(row['actions']['can_verify'])
+        self.assertEqual(data['summary']['waiting'], 1)
+        self.assertEqual(self._data(self._get(self.URL + '?class_id=%s&search=Riya' % self.course.id,
+                                              'sc_office'))['documents'][0]['id'], document.id)
+        self.assertEqual(self._data(self._get(self.URL + '?state=verified', 'sc_office'))['documents'], [])
+        self._error(self._get(self.URL + '?state=lost', 'sc_office'), 400, 'invalid_state')
+        detail = self._data(self._get('%s/%s' % (self.URL, document.id), 'sc_office'))
+        self.assertTrue(detail['view_url'])
+        self.assertEqual(detail['student']['id'], self.student.id)
+        self._error(self._get('%s/999999' % self.URL, 'sc_office'), 404, 'not_found')
+
+        url = '%s/%s/' % (self.URL, document.id)
+        self._error(self._post(url + 'ask-better', {}, 'sc_office'), 400, 'note_required')
+        data = self._data(self._post(url + 'ask-better', {'note': 'The scan is blurry.'}, 'sc_office'))
+        self.assertEqual((data['status']['key'], data['review_note']), ('needs_review', 'The scan is blurry.'))
+        self.assertTrue(self._told(self.parent_user, 'document'))
+        again = self._data(self._post(url + 'ask-better', {'note': 'Still blurry.'}, 'sc_office'))
+        self.assertEqual(again['review_note'], 'Still blurry.', 'Asking again updates the note.')
+        data = self._data(self._post(url + 'verify', {}, 'sc_office'))
+        self.assertEqual((data['status']['key'], document.reviewed_by), ('verified', self.office_user))
+        self._error(self._post(url + 'verify', {}, 'sc_office'), 400, 'invalid_state')
+        self._error(self._post(url + 'reject', {}, 'sc_office'), 400, 'note_required')
+        self.assertEqual(self._data(self._post(url + 'reopen', {}, 'sc_office'))['status']['key'], 'processing')
+        data = self._data(self._post(url + 'reject', {'note': 'Not a transcript.'}, 'sc_office'))
+        self.assertEqual(data['status']['key'], 'rejected')
+        self._error(self._post(url + 'verify', {}, 'sc_teacher'), 403, 'forbidden')
+
+
+@tagged('post_install', '-at_install')
+class TestHealthProfileApi(ScreensCase):
+
+    def _url(self, action=''):
+        return '/api/v1/health/students/%s%s' % (self.student.id, action)
+
+    def test_read_and_update_profile(self):
+        self._error(self._get(self._url(), 'sc_teacher'), 403, 'forbidden')
+        self._error(self._get(self._url(), 'sc_parent'), 403, 'forbidden')
+        data = self._data(self._get(self._url(), 'sc_nurse'))
+        self.assertEqual((data['allergies'], data['medications'], data['medical_alert']), ([], [], False))
+        data = self._data(self._post(self._url('/update'), {
+            'blood_group': 'B+', 'chronic_conditions': 'Asthma',
+            'allergies': [{'name': 'Peanuts', 'severity': 'severe', 'note': 'EpiPen in bag'}, {'name': 'Dust'}],
+            'medications': [{'name': 'Inhaler', 'dosage': '2 puffs', 'start_date': str(self.today)}],
+        }, 'sc_nurse'))
+        self.assertEqual(data['blood_group'], 'B+')
+        self.assertEqual([(a['name'], a['severity']) for a in data['allergies']], [('Peanuts', 'severe'),
+                                                                                  ('Dust', 'mild')])
+        self.assertTrue(data['medications'][0]['current'])
+        self.assertTrue(data['medical_alert'])
+        self.assertTrue(self.student.is_allergy)
+        peanuts = data['allergies'][0]['id']
+
+        # The whole list: kept by id, added without, dropped when left out.
+        data = self._data(self._post(self._url('/update'), {
+            'allergies': [{'id': peanuts, 'name': 'Peanuts', 'severity': 'moderate'}, {'name': 'Pollen'}]},
+            'sc_nurse'))
+        self.assertEqual([(a['id'] == peanuts, a['name'], a['severity']) for a in data['allergies']],
+                         [(True, 'Peanuts', 'moderate'), (False, 'Pollen', 'mild')])
+        for body, code in (({'blood_group': 'Z'}, 'invalid_blood_group'),
+                           ({'allergies': [{'name': ''}]}, 'invalid_allergies'),
+                           ({'allergies': [{'name': 'x', 'severity': 'deadly'}]}, 'invalid_severity'),
+                           ({'allergies': [{'id': 999999, 'name': 'x'}]}, 'invalid_id'),
+                           ({'medications': [{'name': 'x', 'start_date': 'later'}]}, 'invalid_start_date'),
+                           ({'disabilities': 5}, 'invalid_disabilities'), ({}, 'nothing_to_update')):
+            self._error(self._post(self._url('/update'), body, 'sc_nurse'), 400, code)
+        self._error(self._post(self._url('/update'), {'medications': [
+            {'name': 'x', 'start_date': str(self.today), 'end_date': str(self.today - timedelta(days=1))}]},
+            'sc_nurse'), 400, 'validation_error')
+        self._error(self._post(self._url('/update'), {'blood_group': 'A+'}, 'sc_teacher'), 403, 'forbidden')
+        self._error(self._get('/api/v1/health/students/999999', 'sc_nurse'), 404, 'not_found')
+
+        # The pick list.
+        rows = self._data(self._get('/api/v1/health/students?medical_alert=1&class_id=%s' % self.course.id,
+                                    'sc_nurse'))['students']
+        self.assertEqual([r['id'] for r in rows], self.student.ids)
+        self.assertEqual(rows[0]['allergies'], 2)
+        rows = self._data(self._get('/api/v1/health/students?search=SC-002', 'sc_nurse'))['students']
+        self.assertEqual([r['id'] for r in rows], self.other.ids)

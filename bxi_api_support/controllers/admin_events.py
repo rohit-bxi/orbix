@@ -318,6 +318,65 @@ class BxiApiSupportAdminEventsController(http.Controller):
             return error
         return api_response(self._event_detail(event))
 
+    @http.route('/api/v1/admin/events/<int:event_id>/cancel', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def cancel_event(self, event_id, **kwargs):
+        """Cancel an event that has not ended: {"reason"?}. Every open
+        registration is cancelled and its family told. Paid registrations
+        are not refunded here: the office refunds them through /refunds."""
+        env = request.env
+        if not _allowed(env.user, GROUPS):
+            return _forbidden()
+        event, error = self._get_event(event_id)
+        if error:
+            return error
+        if event.kanban_state == 'cancel':
+            return api_error('The event is already cancelled.', status=400, code='already_cancelled')
+        if event.date_end and event.date_end < fields.Datetime.now():
+            return api_error('The event is over: it cannot be cancelled.', status=400, code='event_over')
+        payload = json_body() or {}
+        reason = payload.get('reason')
+        if reason is not None and not isinstance(reason, str):
+            return api_error('reason must be text.', status=400, code='invalid_reason')
+        registrations = event.registration_ids.filtered(lambda r: r.state not in ('cancel', 'done'))
+
+        def cancel():
+            registrations.action_cancel()
+            event.kanban_state = 'cancel'
+            if reason and reason.strip():
+                event.message_post(body=reason.strip())
+
+        _, error = atomic(cancel)
+        if error:
+            return error
+        users = registrations.student_id._bxi_family_users() | registrations.parent_id.user_id
+        body = 'This event has been cancelled.' + (' %s' % reason.strip() if reason and reason.strip() else '')
+        env['bxi.notification'].sudo()._notify(users, 'Event cancelled: %s' % event.name, body,
+                                               category='event', record=event)
+        paid = registrations.filtered(lambda r: r.invoice_id.payment_state in ('paid', 'in_payment', 'partial'))
+        return api_response(dict(self._event_detail(event), cancelled_registrations=len(registrations),
+                                 paid_registrations_to_refund=[r.id for r in paid]))
+
+    @http.route('/api/v1/admin/events/<int:event_id>/reopen', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def reopen_event(self, event_id, **kwargs):
+        """Undo a cancellation. Registrations stay cancelled: families
+        register again."""
+        env = request.env
+        if not _allowed(env.user, GROUPS):
+            return _forbidden()
+        event, error = self._get_event(event_id)
+        if error:
+            return error
+        if event.kanban_state != 'cancel':
+            return api_error('The event is not cancelled.', status=400, code='not_cancelled')
+        _, error = atomic(lambda: event.write({'kanban_state': 'normal'}))
+        if error:
+            return error
+        return api_response(self._event_detail(event))
+
     @http.route('/api/v1/admin/events/<int:event_id>/post-announcement', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def post_announcement(self, event_id, **kwargs):

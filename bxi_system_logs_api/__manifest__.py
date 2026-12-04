@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix System Logs API',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Education',
     'summary': 'Curated, admin-only "who changed what" audit read API over existing mail.tracking.value data',
     'description': """

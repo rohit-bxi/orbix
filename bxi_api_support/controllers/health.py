@@ -9,12 +9,16 @@ on visits only, faculty can see anything. To avoid inventing an access path
 that doesn't exist in the underlying module, every endpoint here (read and
 write) is gated to health staff/managers only.
 """
-from odoo import http
+from odoo import fields, http
+from odoo.fields import Domain
 from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
 
-from .common import parse_pagination, safe_create, json_body
+from .common import (
+    atomic, check_selection, date_str, parse_date, parse_pagination, ref, resolve_record, running_enrollment,
+    safe_create, json_body,
+)
 
 STAFF_GROUP = 'op_health_center.group_health_staff'
 MANAGER_GROUP = 'op_health_center.group_health_manager'
@@ -56,6 +60,88 @@ def _vaccination_dict(vaccination):
         'next_due_date': vaccination.next_due_date and vaccination.next_due_date.isoformat(),
         'state': vaccination.state,
     }
+
+
+# The health profile's plain-text fields, as they are named in the API.
+PROFILE_TEXT = ('chronic_conditions', 'disabilities', 'dietary_restrictions', 'primary_physician',
+                'physician_contact', 'insurance_provider', 'insurance_policy_no', 'medical_notes')
+MAX_ROWS = 50
+
+
+def _profile_dict(student):
+    today = fields.Date.context_today(student)
+    enrollment = running_enrollment(student)
+    data = {
+        'student': {'id': student.id, 'name': student.name, 'student_number': student.gr_no or None,
+                    'class': ref(enrollment.course_id), 'section': ref(enrollment.batch_id)},
+        'blood_group': student.blood_group or None,
+        'medical_alert': student.medical_alert,
+        'allergies': [{'id': a.id, 'name': a.name, 'severity': a.severity, 'note': a.note or None}
+                      for a in student.allergy_ids],
+        # Written as plain text before allergies had their own list.
+        'allergy_text': student.allergy or None,
+        'medications': [{
+            'id': m.id, 'name': m.name, 'dosage': m.dosage or None, 'start_date': date_str(m.start_date),
+            'end_date': date_str(m.end_date),
+            'current': (not m.start_date or m.start_date <= today) and (not m.end_date or m.end_date >= today),
+        } for m in student.medication_ids],
+    }
+    data.update({key: student[key] or None for key in PROFILE_TEXT})
+    return data
+
+
+def _rows(payload, key, required):
+    """(list of dicts, error) for a whole list in the payload."""
+    rows = payload.get(key)
+    if not isinstance(rows, list) or len(rows) > MAX_ROWS or not all(isinstance(r, dict) for r in rows):
+        return None, api_error('%s must be a list of at most %d objects.' % (key, MAX_ROWS), status=400,
+                               code='invalid_%s' % key)
+    for row in rows:
+        if not isinstance(row.get(required), str) or not row[required].strip():
+            return None, api_error('Each of %s needs a %s.' % (key, required), status=400, code='invalid_%s' % key)
+    return rows, None
+
+
+def _sync(lines, rows, make_vals):
+    """Make `lines` match `rows`: an `id` updates that line, no id adds
+    one, and lines left out are removed. Returns an error or None."""
+    keep = lines.browse()
+    commands = []
+    for row in rows:
+        vals, error = make_vals(row)
+        if error:
+            return None, error
+        if row.get('id'):
+            line = lines.filtered(lambda l, i=row['id']: l.id == i)
+            if not line:
+                return None, api_error('id %s is not on this student.' % row['id'], status=400, code='invalid_id')
+            keep |= line
+            commands.append((1, line.id, vals))
+        else:
+            commands.append((0, 0, vals))
+    commands += [(2, line.id) for line in lines - keep]
+    return commands, None
+
+
+def _allergy_vals(Allergy, row):
+    severity = row.get('severity') or 'mild'
+    error = check_selection(Allergy, 'severity', severity)
+    if error:
+        return None, error
+    return {'name': row['name'].strip()[:200], 'severity': severity, 'note': (row.get('note') or '')[:200] or False}, None
+
+
+def _medication_vals(row):
+    vals = {'name': row['name'].strip()[:200], 'dosage': (row.get('dosage') or '')[:200] or False}
+    for key in ('start_date', 'end_date'):
+        value = row.get(key)
+        if value in (None, ''):
+            vals[key] = False
+            continue
+        vals[key], error = parse_date(value, key)
+        if error:
+            return None, error
+    return vals, None
 
 
 class BxiApiSupportHealthController(http.Controller):
@@ -292,3 +378,115 @@ class BxiApiSupportHealthController(http.Controller):
         if error:
             return error
         return api_response(_vaccination_dict(vaccination))
+
+    # -- Student health profiles ------------------------------------------------
+
+    @http.route('/api/v1/health/students', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def list_profiles(self, search=None, class_id=None, section_id=None, medical_alert=None, **kwargs):
+        """Students for the health staff to pick from. Filters: `search`
+        (name or student number), `class_id`, `section_id`,
+        `medical_alert=1` (allergies, conditions or disabilities on record)."""
+        if not _is_health_staff(request.env.user):
+            return api_error('Not authorized to view health records.', status=403, code='forbidden')
+        limit, offset, error = parse_pagination(kwargs)
+        if error:
+            return error
+        env = request.env(su=True)
+        domain = Domain.TRUE
+        if search:
+            domain &= Domain('name', 'ilike', search) | Domain('gr_no', 'ilike', search)
+        for value, model, field, key in ((class_id, 'op.course', 'course_id', 'class_id'),
+                                         (section_id, 'op.batch', 'batch_id', 'section_id')):
+            record, error = resolve_record(env, model, value, key)
+            if error:
+                return error
+            if record:
+                domain &= Domain('course_detail_ids', 'any', [(field, '=', record.id), ('state', '=', 'running')])
+        if medical_alert in ('1', 'true'):
+            domain &= Domain('medical_alert', '=', True)
+        Student = env['op.student']
+        total = Student.search_count(domain)
+        students = Student.search(domain, limit=limit, offset=offset, order='name, id')
+        rows = []
+        for student in students:
+            enrollment = running_enrollment(student)
+            rows.append({'id': student.id, 'name': student.name, 'student_number': student.gr_no or None,
+                         'class': ref(enrollment.course_id), 'section': ref(enrollment.batch_id),
+                         'blood_group': student.blood_group or None, 'medical_alert': student.medical_alert,
+                         'allergies': len(student.allergy_ids)})
+        return api_response({'students': rows}, meta={'total': total, 'limit': limit, 'offset': offset})
+
+    def _profile_student(self, student_id):
+        if not _is_health_staff(request.env.user):
+            return None, api_error('Not authorized to view health records.', status=403, code='forbidden')
+        student = request.env['op.student'].sudo().browse(student_id).exists()
+        if not student:
+            return None, api_error('Student not found.', status=404, code='not_found')
+        return student, None
+
+    @http.route('/api/v1/health/students/<int:student_id>', type='http', auth='public', methods=['GET'],
+                csrf=False)
+    @require_auth
+    def get_profile(self, student_id, **kwargs):
+        """A student's health profile: blood group, allergies, medicines,
+        conditions, physician and insurance, and the staff's notes."""
+        student, error = self._profile_student(student_id)
+        if error:
+            return error
+        return api_response(_profile_dict(student))
+
+    @http.route('/api/v1/health/students/<int:student_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def update_profile(self, student_id, **kwargs):
+        """Send only what changes. `allergies` and `medications` are the
+        whole list: a row with an `id` is updated, one without is added,
+        and rows left out are removed.
+        {"blood_group", "allergies": [{"id"?, "name", "severity":
+        mild|moderate|severe, "note"?}], "medications": [{"id"?, "name",
+        "dosage"?, "start_date"?, "end_date"?}], "chronic_conditions",
+        "disabilities", "dietary_restrictions", "primary_physician",
+        "physician_contact", "insurance_provider", "insurance_policy_no",
+        "medical_notes"}"""
+        student, error = self._profile_student(student_id)
+        if error:
+            return error
+        payload = json_body()
+        vals = {}
+        if 'blood_group' in payload:
+            if payload['blood_group']:
+                error = check_selection(student, 'blood_group', payload['blood_group'])
+                if error:
+                    return error
+            vals['blood_group'] = payload['blood_group'] or False
+        for key in PROFILE_TEXT:
+            if key in payload:
+                value = payload[key]
+                if value is not None and not isinstance(value, str):
+                    return api_error('%s must be text.' % key, status=400, code='invalid_%s' % key)
+                vals[key] = (value or '').strip()[:4000] or False
+        if 'allergies' in payload:
+            rows, error = _rows(payload, 'allergies', 'name')
+            if error:
+                return error
+            Allergy = request.env['op.health.allergy'].sudo()
+            vals['allergy_ids'], error = _sync(student.allergy_ids, rows, lambda row: _allergy_vals(Allergy, row))
+            if error:
+                return error
+            # The Medical Alert ribbon reads this box.
+            vals['is_allergy'] = bool(rows) or bool(student.allergy)
+        if 'medications' in payload:
+            rows, error = _rows(payload, 'medications', 'name')
+            if error:
+                return error
+            vals['medication_ids'], error = _sync(student.medication_ids, rows, _medication_vals)
+            if error:
+                return error
+        if not vals:
+            return api_error('Nothing to update.', status=400, code='nothing_to_update')
+        _result, error = atomic(lambda: student.with_user(request.env.user).sudo().write(vals))
+        if error:
+            return error
+        student.invalidate_recordset()
+        return api_response(_profile_dict(student))

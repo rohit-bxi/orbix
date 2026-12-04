@@ -513,6 +513,31 @@ class BxiApiSupportAcademicController(http.Controller):
             return error
         return api_response(_curriculum_dict(curriculum))
 
+    @http.route('/api/v1/academic/curricula/<int:curriculum_id>/delete', type='http', auth='public',
+                methods=['POST'], csrf=False)
+    @require_auth
+    def delete_curriculum(self, curriculum_id, **kwargs):
+        """A draft or rejected curriculum, not locked, that no subject
+        mapping or book uses. Others: archive in the back office."""
+        if not _is_coordinator_or_manager(request.env.user):
+            return api_error('Not authorized to manage curricula.', status=403, code='forbidden')
+        env = request.env(su=True)
+        curriculum = env['bxi.curriculum'].with_context(active_test=False).browse(curriculum_id)
+        if not curriculum.exists():
+            return api_error('Curriculum not found.', status=404, code='not_found')
+        if curriculum.approval_status == 'approved' or curriculum.locked:
+            return api_error('Only a draft or rejected curriculum that is not locked can be deleted.', status=400,
+                             code='curriculum_not_draft')
+        in_use = env['bxi.subject.mapping'].with_context(active_test=False).search_count(
+            [('curriculum_id', '=', curriculum.id)], limit=1) or env['op.media'].with_context(
+            active_test=False).search_count([('curriculum_id', '=', curriculum.id)], limit=1)
+        if in_use:
+            return api_error('Subject mappings or books use this curriculum.', status=400, code='curriculum_in_use')
+        _result, error = _atomic(lambda: curriculum.unlink())
+        if error:
+            return error
+        return api_response({'id': curriculum_id, 'deleted': True})
+
     @http.route('/api/v1/academic/curricula/<int:curriculum_id>/approve', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def approve_curriculum(self, curriculum_id, **kwargs):

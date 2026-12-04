@@ -628,3 +628,181 @@ class TestClassroomLectures(LecturesCase):
         for model in ('bxi.learning.material', 'bxi.learning.progress', 'bxi.lecture.note'):
             with self.assertRaises(AccessError):
                 self.env[model].with_user(self.student_user).search([])
+
+
+@tagged('post_install', '-at_install')
+class TestTeacherLectures(LecturesCase):
+    URL = '/api/v1/teacher/lectures'
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.section.class_teacher_id = cls.teacher
+        cls.officer_user = mail_new_test_user(cls.env, login='le_officer', password=PASSWORD,
+                                              groups='base.group_user,website_slides.group_website_slides_officer')
+
+    def _course(self, login='le_teacher', **body):
+        return self._data(self._post(self.URL + '/courses', dict({
+            'title': 'DSA Lectures', 'class_ids': [self.course.id]}, **body), login), 201)
+
+    def test_courses_and_lectures(self):
+        mail_new_test_user(self.env, login='le_staff', password=PASSWORD, groups='base.group_user')
+        for login in ('le_student', 'le_parent', 'le_staff'):
+            self._error(self._get(self.URL + '/courses', login), 403, 'forbidden')
+        listing = self._data(self._get(self.URL + '/courses', 'le_teacher'))
+        self.assertEqual((listing['courses'], [c['id'] for c in listing['can_add_for_classes']]),
+                         ([], self.course.ids))
+        self._error(self._post(self.URL + '/courses', {'title': 'X', 'class_ids': [self.other_course.id]},
+                               'le_teacher'), 403, 'not_your_class')
+        self._error(self._post(self.URL + '/courses', {'title': 'X', 'class_ids': []}, 'le_teacher'), 400,
+                    'invalid_class_ids')
+        course = self._course(subtitle='Arrays to graphs')
+        self.assertEqual((course['teacher']['id'], course['students'], course['published']),
+                         (self.teacher.id, 1, True))
+        channel = self.env['slide.channel'].browse(course['id'])
+        self.assertEqual((channel.bxi_kind, channel.visibility, channel.publish_template_id.id),
+                         ('lecture', 'members', False))
+        self._error(self._get('%s/courses/%s' % (self.URL, course['id']), 'le_officer'), 404, 'not_found')
+
+        # A draft lecture: the student does not see it yet.
+        url = '%s/courses/%s/lectures' % (self.URL, course['id'])
+        self._error(self._post(url, {'title': 'Arrays', 'video_url': 'ftp://x'}, 'le_teacher'), 400,
+                    'validation_error')
+        self._error(self._post(url, {'title': 'Arrays', 'minutes': 900}, 'le_teacher'), 400, 'invalid_minutes')
+        start = fields.Datetime.now().replace(microsecond=0) + timedelta(days=1)
+        self._error(self._post(url, {'title': 'Live', 'live_url': 'https://meet.example.com/x'}, 'le_teacher'), 400,
+                    'validation_error')
+        lecture = self._data(self._post(url, {
+            'title': 'Arrays', 'video_url': YOUTUBE, 'minutes': 20, 'description': 'Basics',
+            'learning_objectives': ['Index an array', ' '], 'icon': 'academic',
+            'live_url': 'https://meet.example.com/x', 'live_start': fields.Datetime.to_string(start),
+            'live_end': fields.Datetime.to_string(start + timedelta(hours=1))}, 'le_teacher'), 201)
+        self.assertEqual((lecture['published'], lecture['minutes'], lecture['learning_objectives']),
+                         (False, 20, ['Index an array']))
+        self.assertEqual(lecture['live']['status'], 'upcoming')
+        student_view = self._data(self._get('/api/v1/student/lectures/courses/%s' % course['id']))
+        self.assertEqual(student_view['lectures'], [])
+
+        # Publishing tells the class.
+        url = '%s/%s' % (self.URL, lecture['id'])
+        self.assertTrue(self._data(self._post(url + '/publish', {'published': True}, 'le_teacher'))['published'])
+        told = self.env['bxi.notification'].search([('user_id', '=', self.student_user.id),
+                                                    ('category', '=', 'lecture')])
+        self.assertEqual(len(told), 1)
+        self.assertNotIn(self.other_user, self.env['bxi.notification'].search([('category', '=', 'lecture')]).user_id)
+        self.assertEqual(len(self._data(self._get('/api/v1/student/lectures/courses/%s' % course['id']))['lectures']),
+                         1)
+        edited = self._data(self._post(url + '/update', {'title': 'Arrays 101', 'minutes': 25}, 'le_teacher'))
+        self.assertEqual((edited['title'], edited['minutes']), ('Arrays 101', 25))
+        self._error(self._post(url + '/update', {}, 'le_teacher'), 400, 'nothing_to_update')
+        self._error(self._post(url + '/update', {'title': 'x'}, 'le_officer'), 404, 'not_found')
+
+        # Files, then who watched.
+        material = self._data(self._post(self.URL + '/courses/%s/materials' % course['id'], {
+            'name': 'Slides', 'kind': 'slides', 'lecture_id': lecture['id'],
+            'attachments': [{'name': 'arrays.pdf', 'data': base64.b64encode(b'%PDF-1.4 x').decode()}]},
+            'le_teacher'), 201)
+        self.assertEqual((material['type'], material['lecture']['id']), ('file', lecture['id']))
+        resp = self._get(material['url'], 'le_teacher')
+        self.assertEqual((resp.status_code, resp.content), (200, b'%PDF-1.4 x'))
+        link = self._data(self._post(self.URL + '/courses/%s/materials' % course['id'], {
+            'link': 'https://example.com/reading'}, 'le_teacher'), 201)
+        self.assertEqual(link['type'], 'link')
+        self._error(self._post(self.URL + '/courses/%s/materials' % course['id'], {}, 'le_teacher'), 400,
+                    'invalid_material')
+        self.assertTrue(self._data(self._post('%s/materials/%s/delete' % (self.URL, link['id']), {},
+                                              'le_teacher'))['deleted'])
+        self._get('/api/v1/student/lectures/%s' % lecture['id'])
+        progress = self._data(self._get(url + '/progress', 'le_teacher'))
+        self.assertEqual((progress['summary']['students'], progress['students'][0]['student']['id']),
+                         (1, self.student.id))
+        self._error(self._post(url + '/delete', {}, 'le_teacher'), 400, 'has_views')
+        self.assertFalse(self._data(self._post(url + '/publish', {'published': False}, 'le_teacher'))['published'])
+
+        draft = self._data(self._post('%s/courses/%s/lectures' % (self.URL, course['id']), {'title': 'Graphs'},
+                                      'le_teacher'), 201)
+        self.assertTrue(self._data(self._post('%s/%s/delete' % (self.URL, draft['id']), {}, 'le_teacher'))['deleted'])
+        detail = self._data(self._get('%s/courses/%s' % (self.URL, course['id']), 'le_teacher'))
+        self.assertEqual([row['id'] for row in detail['lectures_list']], [lecture['id']])
+        updated = self._data(self._post('%s/courses/%s/update' % (self.URL, course['id']), {'title': 'DSA'},
+                                        'le_teacher'))
+        self.assertEqual(updated['title'], 'DSA')
+        self._error(self._post('%s/courses/%s/update' % (self.URL, course['id']), {'teacher_id': self.teacher.id},
+                               'le_teacher'), 403, 'forbidden')
+
+    def test_officer_manages_own_courses(self):
+        course = self._course('le_officer', teacher_id=self.teacher.id, class_ids=[self.other_course.id])
+        self.assertEqual(course['responsible']['id'], self.officer_user.id)
+        listing = self._data(self._get(self.URL + '/courses', 'le_officer'))
+        self.assertEqual([c['id'] for c in listing['courses']], [course['id']])
+        # The course's teacher looks after it too.
+        listing = self._data(self._get(self.URL + '/courses', 'le_teacher'))
+        self.assertEqual([c['id'] for c in listing['courses']], [course['id']])
+
+
+@tagged('post_install', '-at_install')
+class TestOrientationAdmin(LecturesCase):
+    URL = '/api/v1/admin/orientation-programs'
+
+    def _schedule(self, day):
+        return {
+            'days': [{'date': str(day), 'title': 'Welcome', 'sessions': [
+                {'start_time': '09:00', 'end_time': '10:30', 'title': 'Assembly', 'venue': 'Hall'},
+                {'start_time': '11:00', 'duration_minutes': 45, 'title': 'Campus tour', 'mandatory': False}]},
+                {'date': str(day + timedelta(days=1)), 'title': 'Academics', 'sessions': []}],
+            'what_to_bring': {'required': ['ID card'], 'recommended': ['Water bottle']},
+            'contacts': [{'name': 'Office', 'phone': '+91 90000 00000', 'note': 'Weekdays'}],
+        }
+
+    def test_program_lifecycle(self):
+        for login in ('le_teacher', 'le_student'):
+            self._error(self._get(self.URL, login), 403, 'forbidden')
+        day = self.today + timedelta(days=10)
+        program = self._data(self._post(self.URL, dict({
+            'title': 'Welcome Week', 'venue': 'Main Campus', 'class_ids': [self.course.id],
+            'expected_students': 40}, **self._schedule(day)), 'le_office'), 201)
+        self.assertFalse(program['published'])
+        self.assertEqual((program['start_date'], program['days'], program['students'], program['expected_students']),
+                         (str(day), 2, 1, 40))
+        self.assertEqual([len(d['sessions']) for d in program['schedule']], [2, 0])
+        session = program['schedule'][0]['sessions'][1]
+        self.assertEqual((session['start_time'], session['duration_minutes'], session['mandatory']),
+                         ('11:00', 45, False))
+        self.assertEqual(program['what_to_bring']['recommended'][0]['name'], 'Water bottle')
+        self.assertEqual(program['contacts'][0]['name'], 'Office')
+        self.assertEqual(self._data(self._get('/api/v1/student/orientation'))['program'], None, 'Not published.')
+
+        url = '%s/%s' % (self.URL, program['id'])
+        published = self._data(self._post(url + '/publish', {'published': True}, 'le_office'))
+        self.assertTrue(published['published'])
+        student = self._data(self._get('/api/v1/student/orientation'))
+        self.assertEqual((student['program']['id'], student['program']['venue']), (program['id'], 'Main Campus'))
+        self.assertEqual(len(student['schedule']), 2)
+
+        # Saving one part keeps the others.
+        saved = self._data(self._post(url + '/schedule', {'contacts': [{'name': 'Nurse', 'email': 'n@school.test'}]},
+                                      'le_office'))
+        self.assertEqual(([c['name'] for c in saved['contacts']], saved['days']), (['Nurse'], 2))
+        for body, code in (
+                ({'days': [{'date': str(day), 'title': 'A'}, {'date': str(day), 'title': 'B'}]}, 'duplicate_date'),
+                ({'days': [{'date': 'soon', 'title': 'A'}]}, 'invalid_date'),
+                ({'days': [{'date': str(day), 'title': 'A', 'sessions': [{'title': 'x', 'start_time': '9am',
+                                                                          'duration_minutes': 30}]}]},
+                 'invalid_start_time'),
+                ({'days': [{'date': str(day), 'title': 'A', 'sessions': [{'title': 'x', 'start_time': '09:00'}]}]},
+                 'invalid_duration'),
+                ({'days': [{'date': str(day), 'title': 'A', 'sessions': [
+                    {'title': 'x', 'start_time': '23:00', 'end_time': '22:00'}]}]}, 'validation_error'),
+                ({'contacts': [{'name': 'Nobody'}]}, 'validation_error'),
+                ({'what_to_bring': ['ID']}, 'invalid_what_to_bring'),
+                ({}, 'nothing_to_update')):
+            self._error(self._post(url + '/schedule', body, 'le_office'), 400, code)
+        self.assertEqual(self._data(self._get(url, 'le_office'))['days'], 2, 'A refused save changes nothing.')
+        updated = self._data(self._post(url + '/update', {'title': 'Welcome Week 2026', 'class_ids': []},
+                                        'le_office'))
+        self.assertEqual((updated['title'], updated['whole_school']), ('Welcome Week 2026', True))
+        self._error(self._post(url + '/update', {'expected_students': -1}, 'le_office'), 400,
+                    'invalid_expected_students')
+        self._error(self._get('%s/999999' % self.URL, 'le_office'), 404, 'not_found')
+        listing = self._data(self._get(self.URL + '?published=1', 'le_office'))
+        self.assertIn(program['id'], [p['id'] for p in listing['programs']])

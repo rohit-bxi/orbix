@@ -6,3 +6,5 @@ from . import orientation
 from . import lectures
 from . import files
 from . import calendar
+from . import teacher_lectures
+from . import orientation_admin

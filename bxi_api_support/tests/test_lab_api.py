@@ -154,3 +154,27 @@ class TestBxiApiSupportLab(ApiSupportHttpCase):
         other = self.url_open('/api/v1/lab/equipment-issues', headers=self._headers(
             'lab_api_other_instructor', 'OtherInstructorPass1!'))
         self.assertEqual(other.json()['data']['issues'], [])
+
+    def test_update_session(self):
+        session = self._create_session().json()['data']
+        url = f"/api/v1/lab/sessions/{session['id']}/update"
+        headers = self._instructor_headers()
+        student = self._create_student('LAB-API-001')
+        resp = self.url_open(url, headers=headers, json={'start_time': 11.0, 'end_time': 12.5,
+                                                          'student_ids': [student.id]})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        data = resp.json()['data']
+        self.assertEqual((data['start_time'], data['end_time'], data['student_ids']), (11.0, 12.5, student.ids))
+        for body, code in (({'start_time': 30}, 'invalid_start_time'), ({'date': 'tomorrow'}, 'invalid_date'),
+                           ({'room_id': 999999}, 'invalid_room_id'), ({'student_ids': [999999]}, 'invalid_student_ids')):
+            resp = self.url_open(url, headers=headers, json=body)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+        resp = self.url_open(url, headers=headers, json={'faculty_id': self.instructor_faculty.id})
+        self.assertEqual(resp.status_code, 403, 'Only a lab admin changes the instructor.')
+        other = self._headers('lab_api_other_instructor', 'OtherInstructorPass1!')
+        self.assertEqual(self.url_open(url, headers=other, json={'start_time': 9.0}).status_code, 403)
+        self.url_open(f"/api/v1/lab/sessions/{session['id']}/confirm", headers=headers, method='POST')
+        resp = self.url_open(url, headers=headers, json={'student_ids': []})
+        self.assertEqual(resp.json()['error']['code'], 'roster_fixed')
+        resp = self.url_open(url, headers=headers, json={'end_time': 13.0})
+        self.assertEqual(resp.status_code, 200, resp.text)

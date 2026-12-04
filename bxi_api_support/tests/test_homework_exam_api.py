@@ -242,3 +242,55 @@ class TestBxiApiSupportHomeworkExam(ApiSupportHttpCase):
         self.assertEqual(data['attendees'][0]['status'], 'present')
         self.assertEqual(self.url_open('/api/v1/exams/999999/attendees',
                                        headers=self._headers('hw_exam_staff', 'ExamPass1!')).status_code, 404)
+
+    # -- edit and delete homework ---------------------------------------------
+
+    def test_update_draft_homework_and_delete(self):
+        hw_id = self._create_homework().json()['data']['id']
+        teacher = self._teacher()
+        url = f'/api/v1/assignments/{hw_id}'
+        resp = self.url_open(url + '/update', headers=teacher, json={
+            'name': 'Fractions v2', 'marks': 20, 'learning_objectives': ['Add fractions', 'Compare them']})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        assignment = self.env['op.assignment'].browse(hw_id)
+        self.assertEqual((assignment.name, assignment.marks), ('Fractions v2', 20))
+        self.assertEqual(assignment.bxi_learning_objectives, 'Add fractions\nCompare them')
+        for body, code in (({'name': ' '}, 'missing_name'), ({'batch_id': self.other_batch.id}, 'invalid_batch_id'),
+                           ({'submission_date': 'soon'}, 'invalid_submission_date'),
+                           ({'student_ids': [self.other_student.id]}, 'invalid_student_ids')):
+            resp = self.url_open(url + '/update', headers=teacher, json=body)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+        parent = self._headers('hw_parent', 'ParentPass1!')
+        self.assertEqual(self.url_open(url + '/update', headers=parent, json={'name': 'x'}).status_code, 403)
+        self.assertEqual(self.url_open(url + '/delete', headers=parent, method='POST').status_code, 403)
+        self.assertEqual(self.url_open(url + '/delete', headers=teacher, method='POST').status_code, 200)
+        self.assertFalse(assignment.exists())
+        self.assertEqual(self.url_open(url + '/delete', headers=teacher, method='POST').status_code, 404)
+
+    def test_published_homework_update_notifies_and_cannot_be_deleted(self):
+        hw_id = self._create_homework().json()['data']['id']
+        teacher = self._teacher()
+        url = f'/api/v1/assignments/{hw_id}'
+        self.url_open(url + '/publish', headers=teacher, method='POST')
+        Notification = self.env['bxi.notification']
+        before = Notification.search_count([('user_id', '=', self.parent_user.id)])
+        due = fields.Datetime.to_string(fields.Datetime.now().replace(microsecond=0) + timedelta(days=7))
+        resp = self.url_open(url + '/update', headers=teacher, json={'submission_date': due})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        notes = Notification.search([('user_id', '=', self.parent_user.id)], order='id desc')
+        self.assertEqual(len(notes) - before, 1)
+        self.assertIn('Due date changed', notes[0].title)
+        resp = self.url_open(url + '/delete', headers=teacher, method='POST')
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'not_draft'))
+
+        # Whoever handed in stays on the homework.
+        self.url_open(url + '/submit', headers=self._headers('hw_student', 'StudentPass1!'), json={
+            'description': 'Done',
+            'attachments': [{'name': 'w.txt', 'data': base64.b64encode(b'x').decode(), 'mimetype': 'text/plain'}]})
+        extra = self._create_student('HW-003', first_name='Extra')
+        self._enroll(extra, self.course, self.batch)
+        resp = self.url_open(url + '/update', headers=teacher, json={'student_ids': [extra.id]})
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'has_submissions'))
+        resp = self.url_open(url + '/update', headers=teacher, json={'student_ids': [extra.id, self.student.id]})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(self.env['op.assignment'].browse(hw_id).allocation_ids, extra | self.student)

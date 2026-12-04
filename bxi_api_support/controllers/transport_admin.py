@@ -241,6 +241,32 @@ class BxiApiSupportTransportAdminController(http.Controller):
             vals['active'] = bool(payload['active'])
         return vals, None
 
+    @http.route('/api/v1/transport/vehicles/<int:vehicle_id>', type='http', auth='public', methods=['GET'],
+                csrf=False)
+    @require_auth
+    def get_vehicle(self, vehicle_id, **kwargs):
+        """One school bus: model, seats, driver, attendant, routes (archived ones too)."""
+        if not _is_transport_staff(request.env.user):
+            return _forbidden()
+        vehicle, error = self._get('fleet.vehicle', vehicle_id, 'Vehicle')
+        if error:
+            return error
+        if not vehicle.is_school_bus:
+            return api_error('Vehicle not found.', status=404, code='not_found')
+        return api_response(_vehicle_dict(vehicle))
+
+    @http.route('/api/v1/transport/drivers/<int:driver_id>', type='http', auth='public', methods=['GET'],
+                csrf=False)
+    @require_auth
+    def get_driver(self, driver_id, **kwargs):
+        """One driver profile: contact, licence, status, bus (archived ones too)."""
+        if not _is_transport_staff(request.env.user):
+            return _forbidden()
+        driver, error = self._get('bxi.transport.driver', driver_id, 'Driver')
+        if error:
+            return error
+        return api_response(_driver_dict(driver))
+
     @http.route('/api/v1/transport/vehicles', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_vehicle(self, **kwargs):

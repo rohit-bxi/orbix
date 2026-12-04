@@ -46,9 +46,9 @@ class SlideChannel(models.Model):
             channel.bxi_start_date = min(dates) if dates else False
             channel.bxi_end_date = max(dates) if dates else False
 
-    def _bxi_audience_count(self):
-        """How many students (with a running enrollment) the program is for:
-        its classes and sections, or the whole school."""
+    def _bxi_audience(self):
+        """The students (with a running enrollment) the program or course is
+        for: its classes and sections, or the whole school."""
         self.ensure_one()
         domain = [('state', '=', 'running'), ('student_id.active', '=', True)]
         if self.bxi_class_ids:
@@ -59,7 +59,10 @@ class SlideChannel(models.Model):
         if self.bxi_section_ids:
             lines = lines.filtered(lambda line: line.batch_id in self.bxi_section_ids
                                    or line.course_id not in self.bxi_section_ids.course_id)
-        return len(lines.student_id)
+        return lines.student_id
+
+    def _bxi_audience_count(self):
+        return len(self._bxi_audience())
 
     @api.constrains('bxi_kind', 'bxi_class_ids', 'bxi_section_ids')
     def _check_bxi_audience(self):

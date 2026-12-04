@@ -90,3 +90,19 @@ class TestBxiApiSupportTransportAdmin(ApiSupportHttpCase):
     def test_vehicle_models_master(self):
         items = self.url_open('/api/v1/masters/vehicle-models', headers=self._staff()).json()['data']['items']
         self.assertIn(self.model.id, [m['id'] for m in items])
+
+    def test_vehicle_and_driver_detail(self):
+        driver = self._driver().json()['data']
+        vehicle = self._vehicle(driver_id=driver['id']).json()['data']
+        staff = self._staff()
+        data = self.url_open('/api/v1/transport/vehicles/%s' % vehicle['id'], headers=staff).json()['data']
+        self.assertEqual((data['license_plate'], data['driver']['id']), ('TADM-01', driver['id']))
+        data = self.url_open('/api/v1/transport/drivers/%s' % driver['id'], headers=staff).json()['data']
+        self.assertEqual((data['license_number'], data['vehicle_id']), ('DL-TADM-1', vehicle['id']))
+        teacher = self._headers('tadm_teacher', 'TeacherPass1!')
+        self.assertEqual(self.url_open('/api/v1/transport/drivers/%s' % driver['id'], headers=teacher).status_code,
+                         403)
+        self.assertEqual(self.url_open('/api/v1/transport/vehicles/999999', headers=staff).status_code, 404)
+        self.assertEqual(self.url_open('/api/v1/transport/drivers/999999', headers=staff).status_code, 404)
+        car = self.env['fleet.vehicle'].create({'model_id': self.model.id, 'license_plate': 'CAR-1'})
+        self.assertEqual(self.url_open('/api/v1/transport/vehicles/%s' % car.id, headers=staff).status_code, 404)

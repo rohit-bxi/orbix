@@ -206,3 +206,22 @@ class TestCurriculumScreensApi(ApiSupportHttpCase):
         curriculum.locked = False
         moved = self._post(url, {'class_ids': [self.class9.id, self.class10.id]}).json()['data']
         self.assertEqual(moved['approval_status'], 'draft', 'New classes need approving again.')
+
+    def test_delete_curriculum(self):
+        data = self._create().json()['data']
+        curriculum = self.env['bxi.curriculum'].browse(data['id'])
+        url = '/api/v1/academic/curricula/%s/delete' % curriculum.id
+        self._error(self._post(url, {}, 'cur_staff', 'StaffPass1!'), 403, 'forbidden')
+        curriculum.approval_status = 'approved'
+        self._error(self._post(url, {}), 400, 'curriculum_not_draft')
+        curriculum.approval_status = 'draft'
+        subject = self.env['op.subject'].create({'name': 'Cur Del Subject', 'code': 'CUR-DEL'})
+        teacher = self.env['op.faculty'].create({'first_name': 'Cur', 'last_name': 'Del', 'gender': 'male',
+                                                 'birth_date': '1985-01-01'})
+        mapping = self.env['bxi.subject.mapping'].create({'subject_id': subject.id, 'class_id': self.class9.id,
+                                                          'teacher_id': teacher.id, 'curriculum_id': curriculum.id})
+        self._error(self._post(url, {}), 400, 'curriculum_in_use')
+        mapping.unlink()
+        self.assertTrue(self._post(url, {}).json()['data']['deleted'])
+        self.assertFalse(curriculum.exists())
+        self._error(self._post(url, {}), 404, 'not_found')

@@ -12,7 +12,8 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_int, require_auth
 
 from .common import (
-    atomic, check_selection, date_str, parse_pagination, ref, resolve_record, resolve_records, school_context, json_body,
+    atomic, check_selection, date_str, parse_date, parse_pagination, ref, resolve_record, resolve_records,
+    school_context, json_body,
 )
 from .library import _is_library_staff, _loan_dict, _media_dict
 
@@ -350,7 +351,9 @@ class BxiApiSupportLibraryAdminController(http.Controller):
         vals = {'type': card_type, field: borrower.id, 'partner_id': borrower.partner_id.id,
                 'library_card_type_id': kind.id}
         if payload.get('issue_date'):
-            vals['issue_date'] = fields.Date.to_date(payload['issue_date'])
+            vals['issue_date'], error = parse_date(payload['issue_date'], 'issue_date')
+            if error:
+                return error
         card, error = atomic(lambda: env['op.library.card'].sudo().create(vals))
         if error:
             return error

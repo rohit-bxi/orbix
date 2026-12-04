@@ -734,6 +734,28 @@
             "description": "Requires auth + librarian group."
           },
           "response": []
+        },
+        {
+          "name": "Book Request Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/library/book-requests/{{book_request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "library",
+                "book-requests",
+                "{{book_request_id}}"
+              ]
+            },
+            "description": "Librarians any request; others their own (404 otherwise)."
+          },
+          "response": []
         }
       ]
     },
@@ -1600,7 +1622,7 @@
                 }
               ]
             },
-            "description": "Requires auth. All query params are optional; results ordered id desc."
+            "description": "Requires auth. All query params are optional; results ordered id desc.\n\ndate_from / date_to: YYYY-MM-DD or YYYY-MM-DD HH:MM:SS (UTC); a bare date_to covers the whole day. Anything else: 400 invalid_date_from / invalid_date_to."
           },
           "response": []
         }
@@ -4291,6 +4313,70 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Update Online Test (draft)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assessments/exams/{{exam_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "exams",
+                "{{exam_id}}",
+                "update"
+              ]
+            },
+            "description": "Draft only. name, class_id, subject_id, duration (1-600 minutes).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Unit Test 2\",\n  \"duration\": 45\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule Test Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assessments/sessions/{{session_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "sessions",
+                "{{session_id}}",
+                "update"
+              ]
+            },
+            "description": "Scheduled and not started, and nobody has handed in (400 not_editable / has_submissions). exam_date (YYYY-MM-DD), exam_time (hours in school time, 9.5 = 09:30), student_ids (whole list), teacher_id (coordinators). A new date or time notifies the families.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exam_date\": \"2026-12-15\",\n  \"exam_time\": 10.5\n}"
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -5421,6 +5507,29 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Delete Curriculum",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/curricula/{{curriculum_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "curricula",
+                "{{curriculum_id}}",
+                "delete"
+              ]
+            },
+            "description": "Coordinators. Draft or rejected, not locked (400 curriculum_not_draft), and no subject mapping or book uses it (400 curriculum_in_use)."
+          },
+          "response": []
         }
       ]
     },
@@ -5610,6 +5719,28 @@
               ]
             },
             "description": "Coordinator/manager only. decision: approved or rejected."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Lesson Plan",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lesson-plans/{{lesson_plan_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lesson-plans",
+                "{{lesson_plan_id}}",
+                "delete"
+              ]
+            },
+            "description": "Pending or rejected plans only (400 plan_approved). Its teacher or a coordinator."
           },
           "response": []
         }
@@ -7503,6 +7634,37 @@
               ]
             },
             "description": "Announcement manager only."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Announcement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/announcements/{{announcement_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "announcements",
+                "{{announcement_id}}",
+                "update"
+              ]
+            },
+            "description": "Draft or scheduled only (400 not_editable: reset a published one to draft first). Any create field; send only what changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sports Day moved to Saturday\",\n  \"body\": \"Sports Day is now on Saturday.\",\n  \"schedule_date\": \"2026-12-10 03:30:00\"\n}"
+            }
           },
           "response": []
         }
@@ -9880,6 +10042,50 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Vehicle Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/transport/vehicles/{{vehicle_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transport",
+                "vehicles",
+                "{{vehicle_id}}"
+              ]
+            },
+            "description": "Transport staff. A school bus with model, seats, driver, attendant and routes."
+          },
+          "response": []
+        },
+        {
+          "name": "Driver Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/transport/drivers/{{driver_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transport",
+                "drivers",
+                "{{driver_id}}"
+              ]
+            },
+            "description": "Transport staff. Contact, licence, status and current bus."
+          },
+          "response": []
         }
       ]
     },
@@ -10613,6 +10819,103 @@
             "description": "Health staff only."
           },
           "response": []
+        },
+        {
+          "name": "List Students (health profiles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/health/students?search=&class_id={{course_id}}&section_id={{batch_id}}&medical_alert=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": "true"
+                },
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "section_id",
+                  "value": "{{batch_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "medical_alert",
+                  "value": "1",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "Health staff. Pick list with blood group, medical alert and allergy count. Paginated."
+          },
+          "response": []
+        },
+        {
+          "name": "Student Health Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/health/students/{{health_student_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "students",
+                "{{health_student_id}}"
+              ]
+            },
+            "description": "Health staff. Blood group, allergies (with severity), medicines, conditions, physician, insurance and the staff notes."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Student Health Profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/health/students/{{health_student_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "students",
+                "{{health_student_id}}",
+                "update"
+              ]
+            },
+            "description": "Health staff. Send only what changes. \"allergies\" and \"medications\" are the whole list: a row with an id is updated, one without is added, rows left out are removed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blood_group\": \"B+\",\n  \"chronic_conditions\": \"Asthma\",\n  \"allergies\": [\n    {\n      \"name\": \"Peanuts\",\n      \"severity\": \"severe\",\n      \"note\": \"EpiPen in bag\"\n    }\n  ],\n  \"medications\": [\n    {\n      \"name\": \"Inhaler\",\n      \"dosage\": \"2 puffs when needed\",\n      \"start_date\": \"2026-12-01\"\n    }\n  ]\n}"
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -11188,6 +11491,38 @@
               ]
             },
             "description": "A student's experiment results and lab attendance. Student, parents, teachers, office."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Lab Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/lab/sessions/{{lab_session_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lab",
+                "sessions",
+                "{{lab_session_id}}",
+                "update"
+              ]
+            },
+            "description": "Draft or confirmed. room_id, subject_id, experiment_id, date, start_time, end_time (hours, 14.5 = 14:30); student_ids while draft only (400 roster_fixed); faculty_id for lab admins.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-11\",\n  \"start_time\": 11.0,\n  \"end_time\": 12.5\n}"
+            }
           },
           "response": []
         }
@@ -12323,6 +12658,59 @@
               ]
             },
             "description": "The student can submit again."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Homework",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assignments/{{assignment_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments",
+                "{{assignment_id}}",
+                "update"
+              ]
+            },
+            "description": "Draft or published homework (400 not_editable otherwise). Send only what changes: name, description, marks, subject_id, assignment_type_id, issued_date, submission_date (UTC), the Task Details (chapter, difficulty, learning_objectives, requirements), student_ids (all must be in the section; 400 has_submissions if you drop someone who handed in), new files (multipart or base64 \"attachments\") and remove_attachment_ids. The section cannot change (400 invalid_batch_id). When published: students added get \"New homework\", the others get \"Due date changed\" if the due date moved.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Fractions worksheet (v2)\",\n  \"submission_date\": \"2026-12-12 10:00:00\",\n  \"marks\": 20,\n  \"learning_objectives\": [\n    \"Add fractions\",\n    \"Compare fractions\"\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Homework (draft)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assignments/{{assignment_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assignments",
+                "{{assignment_id}}",
+                "delete"
+              ]
+            },
+            "description": "Only a draft nobody has handed in (400 not_draft / has_submissions). Cancel a published homework instead."
           },
           "response": []
         }
@@ -17017,6 +17405,27 @@
             "description": ""
           },
           "response": []
+        },
+        {
+          "name": "Visit Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/visits/{{visit_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "visits",
+                "{{visit_id}}"
+              ]
+            },
+            "description": "Gate staff. The visitor, host, purpose, check-in and check-out."
+          },
+          "response": []
         }
       ]
     },
@@ -18220,6 +18629,205 @@
               "mode": "raw",
               "raw": "{\n  \"from_section_id\": 1,\n  \"to_section_id\": 2,\n  \"mode\": \"promote\",\n  \"academic_year_id\": 2,\n  \"roll_numbers\": \"keep\",\n  \"skip_blocked\": false\n}"
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/events/{{event_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events",
+                "{{event_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Not over and not already cancelled. Cancels every open registration and tells the families. No automatic refund: paid_registrations_to_refund lists the registrations the office refunds through /refunds.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Heavy rain expected.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reopen Event",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/events/{{event_id}}/reopen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "events",
+                "{{event_id}}",
+                "reopen"
+              ]
+            },
+            "description": "Undo a cancellation. Registrations stay cancelled."
+          },
+          "response": []
+        },
+        {
+          "name": "List Sections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/sections?q=&class_id={{course_id}}&academic_year_id={{academic_year_id}}&class_teacher_id={{teacher_id}}&without_class_teacher=1&active=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "sections"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": "true"
+                },
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "class_teacher_id",
+                  "value": "{{teacher_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "without_class_teacher",
+                  "value": "1",
+                  "disabled": "true"
+                },
+                {
+                  "key": "active",
+                  "value": "1",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "Every section with class, class teacher, strength and capacity. Paginated."
+          },
+          "response": []
+        },
+        {
+          "name": "Archive Class",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/classes/{{course_id}}/archive",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "classes",
+                "{{course_id}}",
+                "archive"
+              ]
+            },
+            "description": "The class and its sections. 400 class_has_students while students are enrolled."
+          },
+          "response": []
+        },
+        {
+          "name": "Restore Class",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/classes/{{course_id}}/restore",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "classes",
+                "{{course_id}}",
+                "restore"
+              ]
+            },
+            "description": "Brings the class and its sections back."
+          },
+          "response": []
+        },
+        {
+          "name": "Fee Category Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/fee-categories/{{fee_category_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "fee-categories",
+                "{{fee_category_id}}"
+              ]
+            },
+            "description": "With the fee structures that use it and can_delete."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Fee Category",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/fee-categories/{{fee_category_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "fee-categories",
+                "{{fee_category_id}}",
+                "delete"
+              ]
+            },
+            "description": "Only when no fee structure uses it (400 category_in_use); archive the others."
           },
           "response": []
         }
@@ -20665,6 +21273,85 @@
                   "mode": "raw",
                   "raw": "{}"
                 }
+              },
+              "response": []
+            },
+            {
+              "name": "Reported Posts (moderators)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/community/reports?state=hidden&section_id={{batch_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "community",
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "hidden",
+                      "disabled": "true"
+                    },
+                    {
+                      "key": "section_id",
+                      "value": "{{batch_id}}",
+                      "disabled": "true"
+                    }
+                  ]
+                },
+                "description": "Section teachers and coordinators. Reported posts, hidden first, each with its reports."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Post",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/community/posts/{{post_id}}/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "community",
+                    "posts",
+                    "{{post_id}}",
+                    "delete"
+                  ]
+                },
+                "description": "The author or a moderator. Replies, reports and files go with it."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Reply",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/community/replies/{{reply_id}}/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "community",
+                    "replies",
+                    "{{reply_id}}",
+                    "delete"
+                  ]
+                },
+                "description": "The reply's author or a moderator."
               },
               "response": []
             }
@@ -23810,6 +24497,760 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Student Documents Review (bxi_api_support)",
+      "item": [
+        {
+          "name": "Document Review Queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents?state=&class_id={{course_id}}&section_id={{batch_id}}&student_id={{student_id}}&doc_type=&search=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents"
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "",
+                  "disabled": "true"
+                },
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "section_id",
+                  "value": "{{batch_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}",
+                  "disabled": "true"
+                },
+                {
+                  "key": "doc_type",
+                  "value": "",
+                  "disabled": "true"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "School office. Waiting documents first (default state = processing + needs_review; state=all for everything). Paginated."
+          },
+          "response": []
+        },
+        {
+          "name": "Document Details (office)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents/{{document_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents",
+                "{{document_id}}"
+              ]
+            },
+            "description": "With checks, view_url/download_url for the file, and the allowed actions."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify Document",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents/{{document_id}}/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents",
+                "{{document_id}}",
+                "verify"
+              ]
+            },
+            "description": "The family is notified.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask for a Better Copy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents/{{document_id}}/ask-better",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents",
+                "{{document_id}}",
+                "ask-better"
+              ]
+            },
+            "description": "note is required (400 note_required).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"The scan is blurry: please upload a clearer copy.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reject Document",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents/{{document_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents",
+                "{{document_id}}",
+                "reject"
+              ]
+            },
+            "description": "note is required.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"This is not a transfer certificate.\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reopen Document",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/student-documents/{{document_id}}/reopen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "student-documents",
+                "{{document_id}}",
+                "reopen"
+              ]
+            },
+            "description": "Back to processing, to decide again."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Orientation Programs Admin (bxi_student_lectures)",
+      "item": [
+        {
+          "name": "List Orientation Programs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs?published=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs"
+              ],
+              "query": [
+                {
+                  "key": "published",
+                  "value": "1",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "School office and eLearning managers: all; eLearning officers: their own."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Orientation Program",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs"
+              ]
+            },
+            "description": "Unpublished by default. No class_ids = the whole school. The schedule parts may be sent here too.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Welcome to ORBIX!\",\n  \"subtitle\": \"Your first week\",\n  \"badge\": \"Welcome to Onboard\",\n  \"venue\": \"Main Campus\",\n  \"class_ids\": [\n    \"{{course_id}}\"\n  ],\n  \"expected_students\": 100\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Orientation Program Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs/{{orientation_program_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs",
+                "{{orientation_program_id}}"
+              ]
+            },
+            "description": "Banner fields, schedule, what to bring, contacts (contacts_shown = what the app shows)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Orientation Program",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs/{{orientation_program_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs",
+                "{{orientation_program_id}}",
+                "update"
+              ]
+            },
+            "description": "Any create field but the schedule.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue\": \"Auditorium\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish Orientation Program",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs/{{orientation_program_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs",
+                "{{orientation_program_id}}",
+                "publish"
+              ]
+            },
+            "description": "{\"published\": false} to hide it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Save Orientation Schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/orientation-programs/{{orientation_program_id}}/schedule",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "orientation-programs",
+                "{{orientation_program_id}}",
+                "schedule"
+              ]
+            },
+            "description": "Saves the whole in-person part in one call. Each key sent replaces that part; keys left out are kept. Times are school time (HH:MM); give end_time or duration_minutes. A contact needs a phone or an email.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"days\": [\n    {\n      \"date\": \"2027-04-05\",\n      \"title\": \"Welcome & Introduction\",\n      \"sessions\": [\n        {\n          \"start_time\": \"09:00\",\n          \"end_time\": \"10:00\",\n          \"title\": \"Welcome Assembly\",\n          \"venue\": \"Main Hall\",\n          \"mandatory\": true\n        },\n        {\n          \"start_time\": \"10:30\",\n          \"duration_minutes\": 90,\n          \"title\": \"Campus Tour\",\n          \"mandatory\": false\n        }\n      ]\n    }\n  ],\n  \"what_to_bring\": {\n    \"required\": [\n      \"Admission letter\",\n      \"Photo ID\"\n    ],\n    \"recommended\": [\n      \"Water bottle\"\n    ]\n  },\n  \"contacts\": [\n    {\n      \"name\": \"Orientation Office\",\n      \"phone\": \"+91 90000 00000\",\n      \"email\": \"orientation@school.example\",\n      \"note\": \"Weekdays 9-5\"\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Teacher Lectures (bxi_student_lectures)",
+      "item": [
+        {
+          "name": "My Lecture Courses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses?class_id={{course_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses"
+              ],
+              "query": [
+                {
+                  "key": "class_id",
+                  "value": "{{course_id}}",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "Teachers: courses they teach or are responsible for; eLearning managers: all. Also the classes the caller may add a course for."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Lecture Course",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses"
+              ]
+            },
+            "description": "Teachers only for classes they teach (403 not_your_class); the teacher becomes the course teacher. eLearning staff may set teacher_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Data Structures\",\n  \"subtitle\": \"Arrays to graphs\",\n  \"class_ids\": [\n    \"{{course_id}}\"\n  ],\n  \"section_ids\": [],\n  \"subject_id\": \"{{subject_id}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lecture Course Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses/{{lecture_course_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses",
+                "{{lecture_course_id}}"
+              ]
+            },
+            "description": "All lectures (drafts too) and course files."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Lecture Course",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses/{{lecture_course_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses",
+                "{{lecture_course_id}}",
+                "update"
+              ]
+            },
+            "description": "Any create field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Data Structures 2026\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Lecture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses/{{lecture_course_id}}/lectures",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses",
+                "{{lecture_course_id}}",
+                "lectures"
+              ]
+            },
+            "description": "A draft unless \"published\": true. Video by link (YouTube/Vimeo); live class = live_url + live_start/live_end (UTC). Publishing notifies the course's students.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Arrays\",\n  \"description\": \"Indexing and traversal\",\n  \"video_url\": \"https://www.youtube.com/watch?v=abcdefghijk\",\n  \"minutes\": 20,\n  \"learning_objectives\": [\n    \"Index an array\",\n    \"Traverse it\"\n  ],\n  \"icon\": \"academic\",\n  \"published\": false\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Lecture Details (teacher)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/{{lecture_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "{{lecture_id}}"
+              ]
+            },
+            "description": "With files and can_delete."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Lecture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/{{lecture_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "{{lecture_id}}",
+                "update"
+              ]
+            },
+            "description": "Any create field but published.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minutes\": 25\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish Lecture",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/{{lecture_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "{{lecture_id}}",
+                "publish"
+              ]
+            },
+            "description": "Publishing tells the students; {\"published\": false} unpublishes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Lecture",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/{{lecture_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "{{lecture_id}}",
+                "delete"
+              ]
+            },
+            "description": "Only while no student opened it (400 has_views): unpublish it instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Lecture Progress (who watched)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/{{lecture_id}}/progress?section_id={{batch_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "{{lecture_id}}",
+                "progress"
+              ],
+              "query": [
+                {
+                  "key": "section_id",
+                  "value": "{{batch_id}}",
+                  "disabled": "true"
+                }
+              ]
+            },
+            "description": "Every student the course is for: status, %, minutes watched."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Course File or Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/courses/{{lecture_course_id}}/materials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "courses",
+                "{{lecture_course_id}}",
+                "materials"
+              ]
+            },
+            "description": "One file (multipart, or base64 \"attachments\") or {\"link\"}; lecture_id ties it to one lecture. Up to 20 MB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Slides\",\n  \"kind\": \"slides\",\n  \"lecture_id\": \"{{lecture_id}}\",\n  \"attachments\": [\n    {\n      \"name\": \"arrays.pdf\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Download Course File",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/materials/{{material_id}}/file",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "materials",
+                "{{material_id}}",
+                "file"
+              ]
+            },
+            "description": "?download=1 to save it."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Course File",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teacher/lectures/materials/{{material_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teacher",
+                "lectures",
+                "materials",
+                "{{material_id}}",
+                "delete"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "auth": {
@@ -24265,6 +25706,30 @@
     },
     {
       "key": "material_id",
+      "value": "1"
+    },
+    {
+      "key": "health_student_id",
+      "value": "1"
+    },
+    {
+      "key": "orientation_program_id",
+      "value": "1"
+    },
+    {
+      "key": "vehicle_id",
+      "value": "1"
+    },
+    {
+      "key": "driver_id",
+      "value": "1"
+    },
+    {
+      "key": "reply_id",
+      "value": "1"
+    },
+    {
+      "key": "section_id",
       "value": "1"
     }
   ]

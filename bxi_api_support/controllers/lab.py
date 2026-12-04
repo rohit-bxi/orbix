@@ -6,7 +6,7 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
 
-from .common import get_own_faculty, parse_pagination, safe_create, json_body
+from .common import atomic, get_own_faculty, parse_date, parse_ids, parse_pagination, resolve_record, safe_create, json_body
 
 INSTRUCTOR_GROUP = 'op_student_lab_management.group_lab_instructor'
 ADMIN_GROUP = 'op_student_lab_management.group_lab_admin'
@@ -107,6 +107,62 @@ class BxiApiSupportLabController(http.Controller):
         if error:
             return error
         return api_response(_session_dict(session), status=201)
+
+    @http.route('/api/v1/lab/sessions/<int:session_id>/update', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def update_session(self, session_id, **kwargs):
+        """Reschedule or change a lab session before it starts (draft or
+        confirmed): room_id, subject_id, experiment_id, date, start_time,
+        end_time (hours, 14.5 = 14:30); student_ids while it is a draft
+        (confirming builds the attendance roster); faculty_id for lab
+        admins. Room and instructor clashes are refused."""
+        session, error = self._authorized_session(session_id)
+        if error:
+            return error
+        if session.state not in ('draft', 'confirmed'):
+            return api_error('Only a draft or confirmed session can be changed.', status=400, code='not_editable')
+        payload = json_body() or {}
+        vals = {}
+        for key, model in (('room_id', 'lab.room'), ('subject_id', 'op.subject'), ('experiment_id', 'lab.experiment'),
+                           ('faculty_id', 'op.faculty')):
+            if key not in payload:
+                continue
+            if key == 'faculty_id' and not _is_lab_admin(request.env.user):
+                return api_error('Only a lab admin can change the instructor.', status=403, code='forbidden')
+            record, error = resolve_record(request.env, model, payload[key], key)
+            if error:
+                return error
+            if not record and key in ('room_id', 'faculty_id'):
+                return api_error('%s is required.' % key, status=400, code='missing_%s' % key)
+            vals[key] = record.id or False
+        if 'date' in payload:
+            day, error = parse_date(payload['date'], 'date')
+            if error:
+                return error
+            vals['date'] = day
+        for key in ('start_time', 'end_time'):
+            if key in payload:
+                value = payload[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 24:
+                    return api_error('%s must be hours from 0 to 24 (14.5 = 14:30).' % key, status=400,
+                                     code='invalid_%s' % key)
+                vals[key] = float(value)
+        if 'student_ids' in payload:
+            if session.state != 'draft':
+                return api_error('The roster is fixed once the session is confirmed.', status=400,
+                                 code='roster_fixed')
+            ids, error = parse_ids(payload['student_ids'] or [], 'student_ids')
+            if error:
+                return error
+            students = request.env['op.student'].sudo().browse(ids).exists()
+            if len(students) != len(set(ids)):
+                return api_error('student_ids must be existing students.', status=400, code='invalid_student_ids')
+            vals['student_ids'] = [(6, 0, students.ids)]
+        _, error = atomic(lambda: session.write(vals))
+        if error:
+            return error
+        return api_response(_session_dict(session))
 
     @http.route('/api/v1/lab/sessions/<int:session_id>/confirm', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

@@ -17,7 +17,7 @@ PLATFORMS = ('android', 'ios', 'web')
 # created with (bxi_api_support/models/push_triggers.py and the student
 # app's notes, doubts and community). Anything else is "system".
 TABS = {
-    'assignments': ('homework', 'project', 'homework_reminder', 'study_reminder', 'doubt', 'note'),
+    'assignments': ('homework', 'project', 'homework_reminder', 'study_reminder', 'doubt', 'note', 'lecture'),
     'exams': ('exam', 'result'),
     'announcements': ('announcement', 'event', 'ptm', 'community', 'holiday'),
     'achievements': ('certificate', 'achievement'),
@@ -38,6 +38,7 @@ ACTIONS = {
     'study_reminder': ('View Tasks', 'tasks'),
     'doubt': ('View Doubt', 'doubt'),
     'note': ('View Note', 'note'),
+    'lecture': ('Watch Lecture', 'lecture'),
     'exam': ('View Details', 'exam_schedule'),
     'result': ('View Results', 'results'),
     'announcement': ('Read More', 'announcement'),

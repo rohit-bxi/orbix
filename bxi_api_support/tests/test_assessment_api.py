@@ -2,11 +2,13 @@
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 import base64
+from datetime import timedelta
 import io
 from unittest.mock import patch
 
 from openpyxl import Workbook
 
+from odoo import fields
 from odoo.tests import tagged
 
 from odoo.addons.mail.tests.common import mail_new_test_user
@@ -350,3 +352,47 @@ class TestBxiApiSupportAssessment(ApiSupportHttpCase):
                 (self._headers('assess_api_stranger', 'StrangerPass1!'), 403)):
             self.assertEqual(self.url_open(exam_url, headers=headers).status_code, expected)
             self.assertEqual(self.url_open(session_url, headers=headers).status_code, expected)
+
+    # -- edits ----------------------------------------------------------------------
+
+    def test_update_draft_exam(self):
+        exam = self._create_exam()
+        url = f"/api/v1/assessments/exams/{exam['id']}/update"
+        resp = self.url_open(url, headers=self._teacher_headers(), json={'name': 'API Exam renamed', 'duration': 45})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        record = self.env['bxi.exam'].browse(exam['id'])
+        self.assertEqual((record.name, record.duration), ('API Exam renamed', 45))
+        for body, code in (({'duration': 0}, 'invalid_duration'), ({'name': ''}, 'missing_name'),
+                           ({'subject_id': 999999}, 'invalid_subject_id')):
+            resp = self.url_open(url, headers=self._teacher_headers(), json=body)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+        self.assertEqual(self.url_open(url, headers=self._other_teacher(), json={'name': 'x'}).status_code, 403)
+        exam_id, _question, _correct = self._published_exam()
+        resp = self.url_open(f'/api/v1/assessments/exams/{exam_id}/update', headers=self._teacher_headers(),
+                             json={'name': 'x'})
+        self.assertEqual(resp.json()['error']['code'], 'not_editable')
+
+    def test_reschedule_session(self):
+        exam_id, _question, _correct = self._published_exam()
+        later = fields.Date.today() + timedelta(days=5)
+        headers = self._teacher_headers()
+        session = self.url_open('/api/v1/assessments/sessions', headers=headers, json={
+            'exam_id': exam_id, 'class_id': self.course.id, 'student_ids': [self.student.id],
+            'exam_date': str(later), 'exam_time': 10.0}).json()['data']
+        url = f"/api/v1/assessments/sessions/{session['id']}/update"
+        other = self._create_student('ASSAPI-002')
+        resp = self.url_open(url, headers=headers, json={
+            'exam_date': str(later + timedelta(days=1)), 'exam_time': 11.5, 'student_ids': [other.id]})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        record = self.env['bxi.assessment.session'].browse(session['id'])
+        self.assertEqual((record.exam_date, record.exam_time), (later + timedelta(days=1), 11.5))
+        self.assertEqual(record.submission_ids.student_id, other, 'One submission per student sitting it.')
+        for body, code in (({'exam_time': 25}, 'invalid_exam_time'), ({'exam_date': 'x'}, 'invalid_exam_date'),
+                           ({'student_ids': []}, 'invalid_student_ids')):
+            resp = self.url_open(url, headers=headers, json=body)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+        resp = self.url_open(url, headers=headers, json={'teacher_id': self.other_faculty.id})
+        self.assertEqual(resp.status_code, 403, 'Only a coordinator changes the teacher.')
+        record.submission_ids.status = 'submitted'
+        resp = self.url_open(url, headers=headers, json={'exam_time': 12.0})
+        self.assertEqual(resp.json()['error']['code'], 'has_submissions')
