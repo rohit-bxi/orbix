@@ -3,10 +3,13 @@
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 import base64
 import io
+import logging
 import re
 
 from odoo import _, fields, models
 from odoo.exceptions import UserError
+
+_logger = logging.getLogger(__name__)
 
 QUESTION_TYPE_ALIASES = {
     'mcq': 'mcq',
@@ -51,16 +54,20 @@ class BxiExamQuestionImportWizard(models.TransientModel):
         extension = self.file_name.rsplit('.', 1)[-1].lower()
         content = base64.b64decode(self.upload_file)
 
-        if extension == 'xlsx':
-            rows = self._parse_xlsx(content)
-        elif extension == 'docx':
-            rows = self._parse_docx(content)
-        elif extension == 'pdf':
-            rows = self._parse_pdf(content)
-        else:
+        parsers = {'xlsx': self._parse_xlsx, 'docx': self._parse_docx, 'pdf': self._parse_pdf}
+        if extension not in parsers:
             raise UserError(_(
                 'Unsupported file type ".%s". Upload an Excel (.xlsx), Word (.docx) or PDF (.pdf) file.'
             ) % extension)
+        try:
+            rows = parsers[extension](content)
+        except UserError:
+            raise
+        except Exception as exc:  # a damaged file, or another type renamed
+            _logger.info('Question import: %s could not be read: %s', self.file_name, exc)
+            raise UserError(_(
+                'This file could not be read. Check it is a real .%s file, not damaged or password-protected.'
+            ) % extension) from exc
 
         if not rows:
             raise UserError(_('No questions were found in this file.'))

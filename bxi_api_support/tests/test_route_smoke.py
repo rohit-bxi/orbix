@@ -180,6 +180,11 @@ class TestBxiApiSupportRemainingRoutes(ApiSupportHttpCase):
         self.assertEqual([a['id'] for a in listing['data']['admissions']], admission.ids)
         detail = self.url_open(f'/api/v1/admissions/{admission.id}', headers=office).json()['data']
         self.assertEqual(detail['email'], 'rmn@example.com')
+        # An RTE application has its own screens: not here, as in the list.
+        # (straight in the table: an RTE application also needs Aadhaar details)
+        self.env.cr.execute('UPDATE op_admission SET is_rte_applicant = true WHERE id = %s', [admission.id])
+        admission.invalidate_recordset(['is_rte_applicant'])
+        self.assertEqual(self.url_open(f'/api/v1/admissions/{admission.id}', headers=office).status_code, 404)
 
     def test_event_coordinator_registrations_and_payment_orders(self):
         start = fields.Datetime.now() + timedelta(days=2)

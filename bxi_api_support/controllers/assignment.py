@@ -255,11 +255,13 @@ class BxiApiSupportAssignmentController(http.Controller):
     @http.route('/api/v1/assignments/<int:assignment_id>/my-submission', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def my_submission(self, assignment_id, student_id=None, **kwargs):
-        if not student_id:
-            return api_error('student_id is required.', status=400, code='missing_student_id')
+        """The student's own submission: a student login (or a parent with
+        one child on the homework) need not send student_id."""
         assignment, student, error = self._resolve(assignment_id, student_id)
         if error:
             return error
+        if not student:  # staff: whose submission?
+            return api_error('student_id is required.', status=400, code='missing_student_id')
         return api_response({'submission': _submission_dict(_own_submission(assignment, student))})
 
     @http.route('/api/v1/assignments/<int:assignment_id>/submit', type='http', auth='public', methods=['POST'], csrf=False)

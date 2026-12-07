@@ -27,6 +27,10 @@ class TestBxiOnlineFeePayment(HttpCase):
     def setUpClass(cls):
         super().setUpClass()
         cls._setup_accounting()
+        # The order calls are mocked; the keys only have to be there.
+        ICP = cls.env['ir.config_parameter'].sudo()
+        ICP.set_param('bxi_online_fee_payment.razorpay_key_id', 'rzp_test_key')
+        ICP.set_param('bxi_online_fee_payment.razorpay_key_secret', 'test_secret')
 
         cls.student = cls.env['op.student'].create({
             'first_name': 'Online', 'last_name': 'Payer', 'gr_no': 'PAY-001', 'gender': 'm',
@@ -175,6 +179,17 @@ class TestBxiOnlineFeePayment(HttpCase):
             'fees_detail_id': self.detail.id, 'amount': 999999.0,
         })
         self.assertEqual(resp.status_code, 400)
+
+    def test_create_order_without_keys(self):
+        ICP = self.env['ir.config_parameter'].sudo()
+        ICP.set_param('bxi_online_fee_payment.razorpay_key_secret', '')
+        orders = self.env['bxi.payment.order'].search_count([])
+        token = self._login_token('payer_parent', 'ParentPass1!')
+        resp = self.url_open('/api/v1/payments/create-order', headers={'Authorization': f'Bearer {token}'}, json={
+            'fees_detail_id': self.detail.id, 'amount': 500.0,
+        })
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (503, 'payment_not_configured'))
+        self.assertEqual(self.env['bxi.payment.order'].search_count([]), orders, 'No failed order is left behind.')
 
     @patch.object(RazorpayClient, 'create_order', _fake_create_order_failure)
     def test_create_order_gateway_failure_reported(self):

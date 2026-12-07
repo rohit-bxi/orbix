@@ -280,6 +280,10 @@ class BxiApiSupportCanteenController(http.Controller):
         student, faculty, error = self._resolve_patron(payload)
         if error:
             return error
+        if not request.env['bxi.razorpay.client'].sudo().is_configured():
+            # No order is made: nothing for the family to pay with yet.
+            return api_error('Online payment is not set up yet. Please pay at the school office.',
+                             status=503, code='payment_not_configured')
         try:
             order = request.env['bxi.payment.order']._create_for_canteen_topup(
                 amount, request.env.user, student=student, faculty=faculty)
