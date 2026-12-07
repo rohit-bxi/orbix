@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_curriculum">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <h2>Smart Book Curriculum</h2>
+                    <p>
+                        <t t-if="report.get('academic_year')"><t t-esc="report['academic_year']"/> · </t>
+                        Generated on <t t-esc="report['generated_on']"/>
+                    </p>
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Class</th><th>Subject</th><th>Code</th><th>Curriculum</th>
+                                <th class="text-end">Duration</th><th class="text-end">Marks</th>
+                                <th>Exam Date</th><th>Topics</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="report['cards']" t-as="card">
+                                <td t-esc="card['class']['name'] if card['class'] else ''"/>
+                                <td t-esc="card['subject']['name'] if card['subject'] else ''"/>
+                                <td t-esc="card['code'] or ''"/>
+                                <td t-esc="card['curriculum']['name'] if card['curriculum'] else ''"/>
+                                <td class="text-end" t-esc="card['total_time_label'] or ''"/>
+                                <td class="text-end" t-esc="'%g' % card['total_marks'] if card['total_marks'] else ''"/>
+                                <td t-esc="card['exam_date'] or ''"/>
+                                <td t-esc="', '.join(t['name'] for t in card['topics'])"/>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

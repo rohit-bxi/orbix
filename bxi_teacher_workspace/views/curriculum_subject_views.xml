@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_curriculum_subject_list" model="ir.ui.view">
+        <field name="name">bxi.curriculum.subject.list</field>
+        <field name="model">bxi.curriculum.subject</field>
+        <field name="arch" type="xml">
+            <list string="Curriculum Subjects">
+                <field name="sequence" widget="handle"/>
+                <field name="curriculum_id"/>
+                <field name="class_id"/>
+                <field name="subject_id"/>
+                <field name="code"/>
+                <field name="academic_year_id" optional="show"/>
+                <field name="syllabus_year" optional="show"/>
+                <field name="exam_duration"/>
+                <field name="total_marks"/>
+                <field name="exam_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_curriculum_subject_form" model="ir.ui.view">
+        <field name="name">bxi.curriculum.subject.form</field>
+        <field name="model">bxi.curriculum.subject</field>
+        <field name="arch" type="xml">
+            <form string="Curriculum Subject">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="curriculum_id" options="{'no_create': True}"/>
+                            <field name="board_id"/>
+                            <field name="class_id" options="{'no_create': True}"/>
+                            <field name="subject_id" options="{'no_create': True}"/>
+                            <field name="code"/>
+                        </group>
+                        <group>
+                            <field name="academic_year_id" options="{'no_create': True}"/>
+                            <field name="syllabus_year"/>
+                            <field name="exam_duration"/>
+                            <field name="total_marks"/>
+                            <field name="theory_marks"/>
+                            <field name="internal_marks"/>
+                            <field name="exam_date"/>
+                        </group>
+                    </group>
+                    <field name="description" placeholder="Notes about this subject's syllabus"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_curriculum_subject_search" model="ir.ui.view">
+        <field name="name">bxi.curriculum.subject.search</field>
+        <field name="model">bxi.curriculum.subject</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="subject_id"/>
+                <field name="class_id"/>
+                <field name="curriculum_id"/>
+                <field name="code"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_class" string="Class" context="{'group_by': 'class_id'}"/>
+                    <filter name="group_curriculum" string="Curriculum" context="{'group_by': 'curriculum_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_curriculum_subject" model="ir.actions.act_window">
+        <field name="name">Curriculum Subjects</field>
+        <field name="res_model">bxi.curriculum.subject</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

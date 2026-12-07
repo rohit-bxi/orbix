@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The students' copy: questions and options, never the answers. -->
+    <template id="report_assignment_paper">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="exam">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <h2 t-esc="exam.name"/>
+                        <p>
+                            <t t-esc="exam.class_id.name"/> · <t t-esc="exam.subject_id.name"/>
+                            <t t-if="exam.bxi_topic"> · <t t-esc="exam.bxi_topic"/></t>
+                        </p>
+                        <table class="table table-sm">
+                            <tr>
+                                <td>Total Marks: <strong t-esc="'%g' % exam.total_marks"/></td>
+                                <td>Questions: <strong t-esc="exam.question_count"/></td>
+                                <td t-if="exam.duration">Time: <strong t-esc="exam.duration"/> min</td>
+                                <td t-if="exam.bxi_due_date">Due: <strong t-esc="exam.bxi_due_date" t-options="{'widget': 'datetime'}"/></td>
+                            </tr>
+                        </table>
+                        <div t-if="exam.bxi_instructions" class="mb-3">
+                            <strong>Instructions</strong>
+                            <p t-esc="exam.bxi_instructions" style="white-space: pre-line;"/>
+                        </div>
+                        <t t-foreach="exam.question_ids" t-as="question">
+                            <div class="mb-3" style="page-break-inside: avoid;">
+                                <p t-if="question.bxi_passage" class="fst-italic" t-esc="question.bxi_passage" style="white-space: pre-line;"/>
+                                <p>
+                                    <strong>Q<t t-esc="question_index + 1"/>.</strong>
+                                    <span t-esc="question.question_text" style="white-space: pre-line;"/>
+                                    <span class="float-end">[<t t-esc="'%g' % question.marks"/>]</span>
+                                </p>
+                                <ol t-if="question.option_ids" type="a">
+                                    <li t-foreach="question.option_ids" t-as="option" t-esc="option.option_text"/>
+                                </ol>
+                                <div t-if="question.question_type in ('short_answer', 'case_based')" style="height: 60px;"/>
+                                <div t-if="question.question_type == 'long_answer'" style="height: 140px;"/>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

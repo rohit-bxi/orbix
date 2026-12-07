@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix API Support',
-    'version': '19.0.11.19.0',
+    'version': '19.0.11.20.0',
     'category': 'Education',
     'summary': 'REST API for the Orbix mobile app across every Orbix school process',
     'description': """
@@ -48,6 +48,11 @@
         plans taught, tests linked to chapters, workload, the calendar's
         effect on lessons (with auto-rescheduling and locks) and the
         administrator's home tiles.
+        Teacher app: the dashboard, My Classes, notifications for
+        teachers, the AI assistant and Assignment Generator, Auto Notes,
+        Interactive Visual Content, the Smart Book Curriculum cards,
+        submission review with reminders, the Instant Report, Exam
+        Management and the Performance dashboard.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -66,6 +71,7 @@
         'bxi_academic_management',
         'bxi_lesson_plan',
         'bxi_academic_planner',
+        'bxi_teacher_workspace',
         'bxi_student_learning',
         'bxi_class_timetable_inhencement',
         'bxi_rte_admission',

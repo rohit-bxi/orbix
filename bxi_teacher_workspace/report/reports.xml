@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_assignment_paper" model="ir.actions.report">
+        <field name="name">Question Paper</field>
+        <field name="model">bxi.exam</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_teacher_workspace.report_assignment_paper</field>
+        <field name="report_file">bxi_teacher_workspace.report_assignment_paper</field>
+        <field name="print_report_name">'Questions - %s' % object.name</field>
+        <field name="binding_model_id" ref="bxi_assessment_hub.model_bxi_exam"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <!-- Rendered by the API only: it passes the report figures. -->
+    <record id="action_report_instant" model="ir.actions.report">
+        <field name="name">Instant Report</field>
+        <field name="model">op.batch</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_teacher_workspace.report_instant</field>
+        <field name="report_file">bxi_teacher_workspace.report_instant</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <record id="action_report_curriculum" model="ir.actions.report">
+        <field name="name">Curriculum Subjects</field>
+        <field name="model">bxi.curriculum.subject</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_teacher_workspace.report_curriculum</field>
+        <field name="report_file">bxi_teacher_workspace.report_curriculum</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+</odoo>

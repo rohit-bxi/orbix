@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_instant">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <t t-set="att" t-value="report['attendance']"/>
+                    <t t-set="hw" t-value="report['assignments']"/>
+                    <t t-set="ex" t-value="report['exams']"/>
+                    <t t-set="pr" t-value="report['projects']"/>
+                    <t t-set="ov" t-value="report['overall']"/>
+                    <h2>Instant Report</h2>
+                    <p>
+                        <t t-esc="report['class']['name'] if report['class'] else ''"/>
+                        <t t-esc="report['section']['name'] if report['section'] else ''"/>
+                        <t t-if="report['subject']"> · <t t-esc="report['subject']['name']"/></t>
+                        · <t t-esc="report['date_from']"/> to <t t-esc="report['date_to']"/>
+                        <br/>Generated on <t t-esc="report['generated_on']"/>
+                        <t t-if="report['teacher']"> by <t t-esc="report['teacher']['name']"/></t>
+                    </p>
+
+                    <h4>Overall</h4>
+                    <table class="table table-sm">
+                        <tr><td>Students</td><td class="text-end" t-esc="ov['students']"/></tr>
+                        <tr><td>Average Score</td><td class="text-end"><t t-esc="ov['average_pct'] if ov['average_pct'] is not None else '-'"/>%<t t-if="ov['grade']"> (<t t-esc="ov['grade']"/>)</t></td></tr>
+                        <tr><td>Attendance</td><td class="text-end"><t t-esc="att['present_pct'] if att['present_pct'] is not None else '-'"/>%</td></tr>
+                    </table>
+
+                    <h4>Attendance</h4>
+                    <table class="table table-sm">
+                        <tr><td>Periods</td><td class="text-end" t-esc="att['sessions']"/></tr>
+                        <tr><td>Present</td><td class="text-end"><t t-esc="att['present']"/> (<t t-esc="att['present_pct'] if att['present_pct'] is not None else '-'"/>%)</td></tr>
+                        <tr><td>Absent</td><td class="text-end"><t t-esc="att['absent']"/> (<t t-esc="att['absent_pct'] if att['absent_pct'] is not None else '-'"/>%)</td></tr>
+                        <tr><td>Late</td><td class="text-end"><t t-esc="att['late']"/></td></tr>
+                    </table>
+
+                    <h4>Assignments</h4>
+                    <table class="table table-sm">
+                        <tr><td>Given</td><td class="text-end" t-esc="hw['total']"/></tr>
+                        <tr><td>Handed in</td><td class="text-end"><t t-esc="hw['submitted']"/> of <t t-esc="hw['expected']"/> (<t t-esc="hw['submission_rate'] if hw['submission_rate'] is not None else '-'"/>%)</td></tr>
+                        <tr><td>On time / Late / Pending</td><td class="text-end"><t t-esc="hw['on_time']"/> / <t t-esc="hw['late']"/> / <t t-esc="hw['pending']"/></td></tr>
+                        <tr><td>Average Score</td><td class="text-end"><t t-esc="hw['average_pct'] if hw['average_pct'] is not None else '-'"/>%</td></tr>
+                    </table>
+
+                    <h4>Exams &amp; Tests</h4>
+                    <table class="table table-sm">
+                        <tr><td>Online tests / Exams</td><td class="text-end"><t t-esc="ex['online_tests']"/> / <t t-esc="ex['exams']"/></td></tr>
+                        <tr><td>Average / Highest / Lowest</td><td class="text-end"><t t-esc="ex['average_pct'] if ex['average_pct'] is not None else '-'"/>% / <t t-esc="ex['highest_pct'] if ex['highest_pct'] is not None else '-'"/>% / <t t-esc="ex['lowest_pct'] if ex['lowest_pct'] is not None else '-'"/>%</td></tr>
+                        <tr><td>Pass Rate</td><td class="text-end"><t t-esc="ex['pass_rate'] if ex['pass_rate'] is not None else '-'"/>%</td></tr>
+                    </table>
+
+                    <h4>Projects</h4>
+                    <table class="table table-sm">
+                        <tr><td>Projects</td><td class="text-end" t-esc="pr['total']"/></tr>
+                        <tr><td>Handed in / Pending</td><td class="text-end"><t t-esc="pr['submitted']"/> / <t t-esc="pr['pending']"/></td></tr>
+                        <tr><td>Average Score</td><td class="text-end"><t t-esc="pr['average_pct'] if pr['average_pct'] is not None else '-'"/>%</td></tr>
+                    </table>
+
+                    <t t-if="ov['grade_distribution']">
+                        <h4>Grades</h4>
+                        <table class="table table-sm">
+                            <tr t-foreach="ov['grade_distribution']" t-as="row"><td t-esc="row['grade']"/><td class="text-end" t-esc="row['count']"/></tr>
+                        </table>
+                    </t>
+                    <t t-if="ov['top']">
+                        <h4>Top Performers</h4>
+                        <table class="table table-sm">
+                            <tr t-foreach="ov['top']" t-as="row"><td t-esc="row['student']['name']"/><td class="text-end"><t t-esc="row['average_pct']"/>%</td></tr>
+                        </table>
+                    </t>
+                    <t t-if="ov['needs_attention']">
+                        <h4>Needs Attention</h4>
+                        <table class="table table-sm">
+                            <tr t-foreach="ov['needs_attention']" t-as="row"><td t-esc="row['student']['name']"/><td class="text-end"><t t-esc="row['average_pct'] if row['average_pct'] is not None else '-'"/>% · attendance <t t-esc="row['attendance_pct'] if row['attendance_pct'] is not None else '-'"/>%</td></tr>
+                        </table>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

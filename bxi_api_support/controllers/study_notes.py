@@ -15,7 +15,7 @@ from .common import (
     school_context,
 )
 from .notice import _notice_dict, _visible_domain as visible_notices_domain
-from .people_account import transaction
+from .people_account import PeopleError, transaction
 from .people_fields import _document_entries, apply_document_sets
 
 PRIORITIES = ('normal', 'high')
@@ -269,8 +269,12 @@ class BxiApiSupportStudyNotesController(http.Controller):
             return error
         env, context = request.env, school_context(request.env)
         family_only = not (context['faculty'] or _is_coordinator_or_manager(env.user) or _is_office(env.user))
-        return api_response(_note_dict(
-            note, detail=True, related_domain=student_notes_domain(env, context['students']) if family_only else None))
+        data = _note_dict(
+            note, detail=True, related_domain=student_notes_domain(env, context['students']) if family_only else None)
+        if _can_edit(env, note):
+            from .teacher_content import note_extra
+            data.update(note_extra(note))
+        return api_response(data)
 
     @http.route('/api/v1/notes/<int:note_id>/pdf', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -409,7 +413,11 @@ class BxiApiSupportStudyNotesController(http.Controller):
     @require_auth
     def update_note(self, note_id, **kwargs):
         """Any create key; "attachments" is the whole list (ids to keep plus
-        new files); "publish": true / false publishes or unpublishes."""
+        new files); "publish": true / false publishes or unpublishes. Auto
+        Notes keys too: "format_style", "visible_to_students",
+        "syllabus_chapter_id", "session_id" (the lecture), "taught_on". A
+        change to the text clears an AI note's approval."""
+        from .teacher_content import _check_note_links, note_extra, note_settings_vals
         note, error = self._note(note_id, for_edit=True)
         if error:
             return error
@@ -417,6 +425,14 @@ class BxiApiSupportStudyNotesController(http.Controller):
         vals, files, error = _note_vals(payload, note)
         if error:
             return error
+        extra, error = note_settings_vals(request.env, {k: v for k, v in payload.items() if k in (
+            'format_style', 'visible_to_students', 'syllabus_chapter_id', 'session_id', 'taught_on')})
+        if error:
+            return error
+        vals.update(extra)
+        if note.bxi_approved and any(k in vals for k in ('name', 'summary', 'key_points', 'content')) \
+                and payload.get('publish') is not True:
+            vals.update(bxi_approved=False, bxi_approved_by=False, bxi_approved_on=False)
         course_id = vals.get('course_id', note.course_id.id)
         subject_id = vals.get('subject_id', note.subject_id.id)
         # Moved to another class or subject: one they teach.
@@ -429,11 +445,17 @@ class BxiApiSupportStudyNotesController(http.Controller):
             was_published = note.state == 'published'
             if vals:
                 note.write(vals)
+            link_error = _check_note_links(note)
+            if link_error:
+                raise PeopleError('invalid link', 'invalid_link', response=link_error)
             if files is not None:
                 apply_document_sets(note, {'attachment_ids': files})
             if payload.get('publish') is True and not was_published:
                 note.action_publish()
-                self._announce(note)
+                if note.bxi_source == 'ai' and not note.bxi_approved:
+                    note.action_bxi_approve()
+                if note.bxi_visible_to_students:
+                    self._announce(note)
             elif payload.get('publish') is False:
                 note.action_unpublish()
             return True
@@ -441,7 +463,7 @@ class BxiApiSupportStudyNotesController(http.Controller):
         _result, error = transaction(write)
         if error:
             return error
-        return api_response(_note_dict(note, detail=True))
+        return api_response(dict(_note_dict(note, detail=True), **note_extra(note)))
 
     @http.route('/api/v1/notes/<int:note_id>/delete', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

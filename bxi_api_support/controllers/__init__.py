@@ -70,3 +70,10 @@ from . import admin_student_documents
 from . import account_privacy
 from . import planner_fields
 from . import planner
+from . import teacher_insights
+from . import teacher_home
+from . import teacher_review
+from . import teacher_reports
+from . import teacher_ai
+from . import teacher_generator
+from . import teacher_content

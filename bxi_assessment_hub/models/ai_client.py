@@ -74,6 +74,22 @@ class BxiAiClient(models.AbstractModel):
         }
 
     def _call(self, prompt, max_tokens=2000):
+        """Send one prompt and return the JSON the model answered with."""
+        text, choice = self._request([{'role': 'user', 'content': prompt}], max_tokens)
+        try:
+            return self._extract_json(text)
+        except UserError:
+            if choice.get('finish_reason') in ('length', 'max_tokens'):
+                raise BxiAiContentError(_(
+                    'The AI response was cut off before it finished (too long for the '
+                    'configured limit). Please try again.'))
+            raise
+
+    def _request(self, messages, max_tokens=2000):
+        """(text, choice): send a chat `messages` list and return the
+        model's reply text with the raw choice. Raises UserError on any
+        transport, auth or billing failure, BxiAiContentError on an empty
+        reply."""
         config = self._get_config()
         if not config['api_key']:
             raise UserError(_('AI is not configured. Add an API key under Settings > Assessments & Exams.'))
@@ -87,7 +103,7 @@ class BxiAiClient(models.AbstractModel):
                 json={
                     'model': config['model'],
                     'max_tokens': max_tokens,
-                    'messages': [{'role': 'user', 'content': prompt}],
+                    'messages': messages,
                 },
                 timeout=(CONNECT_TIMEOUT_SECONDS, CHUNK_READ_TIMEOUT_SECONDS),
                 stream=True,
@@ -135,15 +151,7 @@ class BxiAiClient(models.AbstractModel):
         if not text:
             _logger.error('OpenRouter response had no usable content: %s', body)
             raise BxiAiContentError(_('The AI service returned an empty response. Please try again.'))
-
-        try:
-            return self._extract_json(text)
-        except UserError:
-            if choice.get('finish_reason') in ('length', 'max_tokens'):
-                raise BxiAiContentError(_(
-                    'The AI response was cut off before it finished (too long for the '
-                    'configured limit). Please try again.'))
-            raise
+        return text, choice
 
     @staticmethod
     def _read_with_hard_deadline(response, seconds):

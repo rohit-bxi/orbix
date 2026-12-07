@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- For administrators: the teachers' AI chats, read-only. -->
+    <record id="view_ai_conversation_list" model="ir.ui.view">
+        <field name="name">bxi.ai.conversation.list</field>
+        <field name="model">bxi.ai.conversation</field>
+        <field name="arch" type="xml">
+            <list string="AI Chats" create="0">
+                <field name="name"/>
+                <field name="user_id"/>
+                <field name="kind"/>
+                <field name="project_id" optional="show"/>
+                <field name="message_count"/>
+                <field name="last_message_at"/>
+                <field name="archived" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_conversation_form" model="ir.ui.view">
+        <field name="name">bxi.ai.conversation.form</field>
+        <field name="model">bxi.ai.conversation</field>
+        <field name="arch" type="xml">
+            <form string="AI Chat" create="0">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="user_id" readonly="1"/>
+                            <field name="kind" readonly="1"/>
+                            <field name="project_id"/>
+                        </group>
+                        <group>
+                            <field name="class_id"/>
+                            <field name="subject_id"/>
+                            <field name="archived"/>
+                        </group>
+                    </group>
+                    <field name="message_ids" readonly="1">
+                        <list>
+                            <field name="create_date"/>
+                            <field name="role"/>
+                            <field name="content"/>
+                            <field name="attachment_ids" widget="many2many_tags"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_conversation" model="ir.actions.act_window">
+        <field name="name">AI Chats</field>
+        <field name="res_model">bxi.ai.conversation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>
