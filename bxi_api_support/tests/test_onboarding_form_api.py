@@ -121,8 +121,7 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
 
     def test_every_starred_field_is_required(self):
         for key in ('first_name', 'last_name', 'gender', 'birth_date', 'class_id', 'street', 'city', 'zip', 'state_id',
-                    'country_id', 'father_name', 'father_occupation', 'father_phone', 'father_email', 'mother_name',
-                    'mother_occupation', 'mother_phone', 'mother_email'):
+                    'country_id'):
             self._assert_error(self._post(self._fields(**{key: None})), 400, 'missing_' + key)
             self._assert_error(self._post(self._fields(**{key: '  '})), 400, 'missing_' + key)
         for key in ('aadhaar_card', 'birth_certificate', 'marksheet', 'transfer_certificate'):
@@ -137,6 +136,59 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         record = self._application(self._post(
             self._fields(email=None, phone=None, blood_group=None, street2=None), self._files(without=('image',))))
         self.assertFalse(record.email or record.phone or record.blood_group or record.image_1920)
+
+    # -- father, mother, other: at least one --------------------------------------
+
+    def _without(self, *sides):
+        keys = {'father': ('father_name', 'father_occupation', 'father_phone', 'father_email'),
+                'mother': ('mother_name', 'mother_occupation', 'mother_phone', 'mother_email')}
+        return {key: None for side in sides for key in keys[side]}
+
+    def test_apply_needs_one_parent(self):
+        self._assert_error(self._post(self._fields(**self._without('father', 'mother'))), 400, 'missing_parent')
+        self._assert_error(self._post(self._fields(**dict(self._without('father', 'mother'), father_name='  ',
+                                                         mother_email=''))), 400, 'missing_parent')
+        self.assertFalse(self.env['bxi.student.onboarding'].search([('last_name', '=', 'Formtest')]))
+
+    def test_apply_with_one_parent(self):
+        only_mother = self._application(self._post(self._fields(**self._without('father'))))
+        self.assertEqual((only_mother.father_name, only_mother.mother_name), (False, 'Rani Formtest'))
+        only_father = self._application(self._post(self._fields(first_name='Kabir', **self._without('mother'))))
+        self.assertEqual((only_father.father_name, only_father.mother_name), ('Raj Formtest', False))
+        only_other = self._application(self._post(self._fields(
+            first_name='Ishaan', **self._without('father', 'mother'), **self._other())))
+        self.assertEqual((only_other.father_name, only_other.mother_name, only_other.other_name),
+                         (False, False, 'Hari Formtest'))
+        # Name and phone are enough.
+        bare = self._application(self._post(self._fields(
+            first_name='Reyansh', **dict(self._without('father'), mother_occupation=None, mother_email=None))))
+        self.assertEqual((bare.mother_name, bare.mother_phone, bare.mother_email), ('Rani Formtest', '9800033333', False))
+
+    def test_parent_given_needs_name_and_phone(self):
+        for values, code in (
+                ({'father_name': None}, 'missing_father_name'), ({'father_phone': ' '}, 'missing_father_phone'),
+                ({'mother_name': ''}, 'missing_mother_name'), ({'mother_phone': None}, 'missing_mother_phone')):
+            self._assert_error(self._post(self._fields(**values)), 400, code)
+        # Only the occupation of the father: he is given, without a name.
+        self._assert_error(self._post(self._fields(**dict(self._without('father'), father_occupation='Engineer'))),
+                           400, 'missing_father_name')
+
+    def test_same_child_without_father(self):
+        values = self._fields(**self._without('father'))
+        self._application(self._post(values))
+        self._assert_error(self._post(dict(values, mother_phone='+91 98000 33333')), 409, 'already_applied')
+        self._application(self._post(dict(values, mother_phone='9800077777')))
+
+    def test_office_completes_without_father(self):
+        record = self._application(self._post(self._fields(**self._without('father'))))
+        headers, url = self._admin(), '/api/v1/onboarding/%s' % record.id
+        self.assertEqual(self.url_open(url + '/next', headers=headers, method='POST').status_code, 200)
+        self._json(url + '/update', {'section_id': self.batch.id}, headers)
+        self.assertEqual(self.url_open(url + '/next', headers=headers, method='POST').status_code, 200)
+        done = self.url_open(url + '/complete', headers=headers, method='POST')
+        self.assertEqual(done.status_code, 200, done.text)
+        student = self.env['op.student'].browse(done.json()['data']['student_id'])
+        self.assertEqual(student.parent_ids.name.mapped('name'), ['Rani Formtest'])
 
     # -- the person other than father and mother -----------------------------------
 
@@ -301,9 +353,11 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         self.assertEqual(data['files'], {'types': ['pdf', 'jpg', 'png'], 'max_mb': 5, 'max_per_document': 3})
         types = {row['key']: row for row in data['parent_types']}
         self.assertEqual([(row['key'], row['label'], row['required']) for row in data['parent_types']],
-                         [('father', 'Father', True), ('mother', 'Mother', True), ('other', 'Other', False)])
-        self.assertEqual(types['father']['required_fields'],
-                         ['father_name', 'father_occupation', 'father_phone', 'father_email'])
+                         [('father', 'Father', False), ('mother', 'Mother', False), ('other', 'Other', False)])
+        self.assertEqual(data['min_parent_types'], 1)
+        self.assertEqual(types['father']['required_fields'], ['father_name', 'father_phone'])
+        self.assertEqual(types['mother']['fields'],
+                         ['mother_name', 'mother_occupation', 'mother_phone', 'mother_email'])
         self.assertEqual(types['other']['fields'],
                          ['other_name', 'other_relationship_id', 'other_occupation', 'other_phone', 'other_email'])
         self.assertEqual(types['other']['required_fields'], ['other_name', 'other_phone'])

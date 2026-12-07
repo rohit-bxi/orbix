@@ -21,7 +21,7 @@ from odoo.tools.mimetypes import guess_mimetype
 from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, call_action, parse_int, rate_limit, require_auth,
 )
-from odoo.addons.bxi_student_onboarding.models.student_onboarding import OTHER_DETAILS
+from odoo.addons.bxi_student_onboarding.models.student_onboarding import PARENT_SIDES
 
 from .academic import _screen_date
 from .common import check_selection, date_str, parse_pagination, ref, resolve_record
@@ -76,13 +76,21 @@ ALIASES = {'class_id': 'course_id', 'section_id': 'batch_id'}
 FORM_REQUIRED = (
     'first_name', 'last_name', 'gender', 'birth_date', 'class_id',
     'street', 'city', 'zip', 'state_id', 'country_id',
-    'father_name', 'father_occupation', 'father_phone', 'father_email',
-    'mother_name', 'mother_occupation', 'mother_phone', 'mother_email',
 )
-# Somebody else than father and mother: left out, or with these two.
-OTHER_REQUIRED = ('other_name', 'other_phone')
-FORM_FIELDS = (set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2', 'other_name'}
-               | set(OTHER_DETAILS))
+
+
+def _person_fields(side):
+    """The fields of the father, the mother or the other person, in the
+    order of the form."""
+    return ['%s_name' % side] + (['other_relationship_id'] if side == 'other' else []) + [
+        '%s_%s' % (side, name) for name in ('occupation', 'phone', 'email')]
+
+
+# Father, mother, other person: at least one of the three, and each one
+# given with at least these two.
+PERSON_REQUIRED = ('name', 'phone')
+FORM_FIELDS = (set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2'}
+               | {key for side in PARENT_SIDES for key in _person_fields(side)})
 
 
 def _is_onboarding_admin(user):
@@ -408,21 +416,34 @@ def _onboarding_dict(record):
 
 
 def _parent_types(env):
-    """Father, Mother and Other: the fields of each in the form, which of
-    them are required, and the matching relationship record (null when the
-    school has none yet; the office's Complete creates it)."""
+    """Father, Mother and Other: the fields of each in the form, the ones
+    needed when that person is given (none of the three is required on its
+    own: at least one of them is), and the matching relationship record
+    (null when the school has none yet; the office's Complete creates it)."""
     Relationship = env['op.parent.relationship'].sudo()
     rows = []
-    for key, label, required in (('father', 'Father', True), ('mother', 'Mother', True), ('other', 'Other', False)):
-        fields_ = ['%s_name' % key] + (['other_relationship_id'] if key == 'other' else []) + [
-            '%s_%s' % (key, name) for name in ('occupation', 'phone', 'email')]
+    for key, (label, _gender) in PARENT_SIDES.items():
         relationship = Relationship.search([('name', '=ilike', label)], limit=1)
         rows.append({
-            'key': key, 'label': label, 'required': required, 'fields': fields_,
-            'required_fields': [f for f in fields_ if f in FORM_REQUIRED] if required else list(OTHER_REQUIRED),
+            'key': key, 'label': label, 'required': False, 'fields': _person_fields(key),
+            'required_fields': ['%s_%s' % (key, name) for name in PERSON_REQUIRED],
             'relationship': {'id': relationship.id, 'name': relationship.name} if relationship else None,
         })
     return rows
+
+
+def _check_people(payload):
+    """Error unless the father, the mother or the other person is given,
+    each one given with a name and a phone number."""
+    given = [side for side in PARENT_SIDES if any(not _blank(payload.get(key)) for key in _person_fields(side))]
+    if not given:
+        return api_error('Enter the details of at least one parent: the father, the mother or another person.',
+                         status=400, code='missing_parent')
+    for side in given:
+        for key in ('%s_%s' % (side, name) for name in PERSON_REQUIRED):
+            if _blank(payload.get(key)):
+                return api_error('%s is required.' % _label(key), status=400, code='missing_%s' % key)
+    return None
 
 
 class BxiApiSupportOnboardingController(http.Controller):
@@ -451,9 +472,9 @@ class BxiApiSupportOnboardingController(http.Controller):
                         for course in env['op.course'].sudo().search([], order='name')],
             'genders': options('gender'),
             'blood_groups': options('blood_group'),
-            # The three people of the form: father and mother are required,
-            # the other person is optional.
+            # The three people of the form: at least one of them is required.
             'parent_types': _parent_types(env),
+            'min_parent_types': 1,
             # For other_relationship_id: father and mother have their own fields.
             'relationships': [{'id': r.id, 'name': r.name}
                               for r in env['op.parent.relationship'].sudo().search([], order='name')
@@ -477,10 +498,11 @@ class BxiApiSupportOnboardingController(http.Controller):
         plus the files `image`, `aadhaar_card`, `birth_certificate`,
         `marksheet` and `transfer_certificate` (PDF, JPG or PNG, 5 MB each,
         up to 3 per document); or JSON with base64 in `image` and
-        `documents`. A person other than father and mother is optional:
-        `other_name` and `other_phone`, with `other_relationship_id`,
-        `other_occupation` and `other_email` if known. 400 missing_<field> / invalid_<field>; 409
-        already_applied for the same child and father's phone. Answers only
+        `documents`. The father, the mother and a person other than them
+        (`other_relationship_id`): at least one of the three, each with
+        `<side>_name` and `<side>_phone`; occupation and email if known.
+        400 missing_parent / missing_<field> / invalid_<field>; 409
+        already_applied for the same child and parent's phone. Answers only
         the application number."""
         payload, uploads, error = _read_body()
         if error:
@@ -491,10 +513,9 @@ class BxiApiSupportOnboardingController(http.Controller):
             # Not every country has states to choose from.
             if _blank(payload.get(key)) and key != 'state_id':
                 return api_error('%s is required.' % _label(key), status=400, code='missing_%s' % key)
-        if any(not _blank(payload.get(key)) for key in ('other_name',) + OTHER_DETAILS):
-            for key in OTHER_REQUIRED:
-                if _blank(payload.get(key)):
-                    return api_error('%s is required.' % _label(key), status=400, code='missing_%s' % key)
+        error = _check_people(payload)
+        if error:
+            return error
         vals, error = _parse_fields(payload)
         if error:
             return error
@@ -519,7 +540,7 @@ class BxiApiSupportOnboardingController(http.Controller):
 
         Onboarding = env['bxi.student.onboarding'].with_user(SUPERUSER_ID)
         key = Onboarding._application_key(vals['first_name'], vals['last_name'], vals['birth_date'],
-                                          vals['father_phone'])
+                                          Onboarding._family_phone(vals))
         already = PeopleError('An application for this child has already been sent. Please contact the school office.',
                               'already_applied', 409)
         if Onboarding._find_application(key, vals['birth_date']):

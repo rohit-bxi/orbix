@@ -225,16 +225,24 @@ class BxiStudentOnboarding(models.Model):
     # -- website applications -----------------------------------------------------
 
     @api.model
-    def _application_key(self, first_name, last_name, birth_date, father_phone):
+    def _application_key(self, first_name, last_name, birth_date, family_phone):
         """What makes two applications the same child's."""
         names = [' '.join((name or '').lower().split()) for name in (first_name, last_name)]
-        return '|'.join(names + [fields.Date.to_string(birth_date) or '', phone_digits(father_phone)])
+        return '|'.join(names + [fields.Date.to_string(birth_date) or '', phone_digits(family_phone)])
+
+    @api.model
+    def _family_phone(self, values):
+        """The phone of the first person given: the father's, else the
+        mother's, else the other person's. `values` is a dict or a record."""
+        phones = [values.get(key) if isinstance(values, dict) else values[key]
+                  for key in ('%s_phone' % side for side in PARENT_SIDES)]
+        return next(filter(None, phones), '')
 
     @api.model
     def _find_application(self, key, birth_date):
         """A record of that child, from the website or the office."""
         return self.sudo().search([('birth_date', '=', birth_date)]).filtered(
-            lambda r: r._application_key(r.first_name, r.last_name, r.birth_date, r.father_phone) == key)[:1]
+            lambda r: r._application_key(r.first_name, r.last_name, r.birth_date, r._family_phone(r)) == key)[:1]
 
     # -- parents ----------------------------------------------------------------
 
