@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
+import json
+
 from odoo.tests import HttpCase, tagged
 
 from odoo.addons.mail.tests.common import mail_new_test_user
@@ -14,6 +16,8 @@ class TestBxiTeacherSupport(HttpCase):
         super().setUpClass()
         cls.teacher_user = mail_new_test_user(
             cls.env, login='support_teacher', groups='base.group_user', password='TeacherPass1!')
+        # The seeded FAQs are tested on their own; these tests count their own.
+        cls.env['bxi.faq'].search([]).active = False
         cls.env['bxi.faq'].create([
             {'question': 'How do I reset my password?', 'answer': '<p>Go to Settings.</p>', 'category': 'Account'},
             {'question': 'Where do I mark attendance?', 'answer': '<p>Attendance tab.</p>', 'category': 'Attendance'},
@@ -260,3 +264,156 @@ class TestBxiTeacherSupport(HttpCase):
         from odoo.exceptions import ValidationError
         with self.assertRaises(ValidationError):
             self.env.company.write({'bxi_support_weekday_open': 18.0, 'bxi_support_weekday_close': 9.0})
+
+
+@tagged('post_install', '-at_install')
+class TestHelpAndSupportScreen(HttpCase):
+    """Help categories, FAQs by role, guides, Live Chat and the desk's
+    replies."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['bxi.faq'].search([]).active = False
+        cls.env['bxi.help.category'].search([]).active = False
+        Category = cls.env['bxi.help.category']
+        cls.start = Category.create({'name': 'Start Here', 'subtitle': 'Basics', 'icon': 'book', 'sequence': 1})
+        cls.contact = Category.create({'name': 'Reach Us', 'action': 'contact', 'sequence': 2})
+        cls.staff_only = Category.create({'name': 'Staff Room', 'audience': 'teacher', 'sequence': 3})
+        guide = cls.env['ir.attachment'].create({'name': 'guide.pdf', 'raw': b'%PDF-1.4 guide'})
+        Faq = cls.env['bxi.faq']
+        cls.student_faq = Faq.create({'question': 'Student Q', 'answer': '<p>s</p>', 'audience': 'student',
+                                      'category_id': cls.start.id, 'featured': True, 'sequence': 1,
+                                      'video_url': 'https://videos.test/1', 'attachment_ids': [(6, 0, guide.ids)]})
+        cls.all_faq = Faq.create({'question': 'Everyone Q', 'answer': '<p>a</p>', 'category_id': cls.start.id,
+                                  'sequence': 2})
+        cls.teacher_faq = Faq.create({'question': 'Teacher Q', 'answer': '<p>t</p>', 'audience': 'teacher',
+                                      'category_id': cls.start.id, 'featured': True, 'sequence': 3})
+        cls.guide = guide
+        cls.student_user = mail_new_test_user(cls.env, login='help_student', groups='base.group_portal',
+                                              password='StudentPass1!')
+        cls.student = cls.env['op.student'].create({
+            'first_name': 'Help', 'last_name': 'Student', 'gr_no': 'HLP-001', 'gender': 'f',
+            'user_id': cls.student_user.id})
+        cls.teacher_user = mail_new_test_user(cls.env, login='help_teacher', groups='base.group_user',
+                                              password='TeacherPass1!')
+        cls.env['op.faculty'].create({'first_name': 'Help', 'last_name': 'Teacher', 'birth_date': '1985-01-01',
+                                      'gender': 'male', 'user_id': cls.teacher_user.id})
+        cls.desk_user = mail_new_test_user(cls.env, login='help_desk', groups='base.group_user,helpdesk.group_helpdesk_user',
+                                           password='DeskPass1!')
+        cls.env.company.bxi_support_chat_enabled = True
+
+    def _headers(self, login='help_student', password='StudentPass1!'):
+        resp = self.url_open('/api/v1/auth/login', json={'login': login, 'password': password})
+        return {'Authorization': f'Bearer {resp.json()["data"]["token"]}'}
+
+    def _get(self, url, **kw):
+        resp = self.url_open(url, headers=self._headers(**kw))
+        self.assertEqual(resp.status_code, 200, resp.text)
+        return resp.json()
+
+    def _post(self, url, body, status=200, **kw):
+        resp = self.url_open(url, headers=self._headers(**kw), json=body, method='POST')
+        self.assertEqual(resp.status_code, status, resp.text)
+        return resp.json()
+
+    def test_help_categories_for_the_role(self):
+        rows = self._get('/api/v1/support/help-categories')['data']['categories']
+        self.assertEqual([(r['name'], r['action'], r['faq_count']) for r in rows],
+                         [('Start Here', 'faqs', 2), ('Reach Us', 'contact', 0)])
+        self.assertEqual((rows[0]['subtitle'], rows[0]['icon']), ('Basics', 'book'))
+        teacher = self._get('/api/v1/support/help-categories', login='help_teacher',
+                            password='TeacherPass1!')['data']['categories']
+        self.assertEqual([(r['name'], r['faq_count']) for r in teacher],
+                         [('Start Here', 2), ('Reach Us', 0), ('Staff Room', 0)])
+
+    def test_faqs_default_to_the_callers_role(self):
+        questions = [f['question'] for f in self._get('/api/v1/support/faqs')['data']['faqs']]
+        self.assertEqual(questions, ['Student Q', 'Everyone Q'], 'No teacher FAQs for a student.')
+        teacher = self._get('/api/v1/support/faqs', login='help_teacher', password='TeacherPass1!')['data']['faqs']
+        self.assertEqual([f['question'] for f in teacher], ['Everyone Q', 'Teacher Q'])
+        featured = self._get('/api/v1/support/faqs?featured=1')['data']['faqs']
+        self.assertEqual([f['question'] for f in featured], ['Student Q'])
+        by_card = self._get('/api/v1/support/faqs?category_id=%s' % self.start.id)
+        self.assertEqual(by_card['meta']['total'], 2)
+        page = self._get('/api/v1/support/faqs?limit=1&offset=1')
+        self.assertEqual(([f['question'] for f in page['data']['faqs']], page['meta']['total']), (['Everyone Q'], 2))
+        faq = self._get('/api/v1/support/faqs?q=Student')['data']['faqs'][0]
+        self.assertEqual((faq['category'], faq['video_url'], faq['featured']),
+                         ('Start Here', 'https://videos.test/1', True))
+        resp = self.url_open('/api/v1/support/faqs?audience=nobody', headers=self._headers())
+        self.assertEqual(resp.status_code, 400)
+        resp = self.url_open('/api/v1/support/faqs?limit=x', headers=self._headers())
+        self.assertEqual(resp.status_code, 400)
+
+    def test_faq_guide_file(self):
+        faq = self._get('/api/v1/support/faqs?q=Student')['data']['faqs'][0]
+        self.assertEqual(faq['files'][0]['name'], 'guide.pdf')
+        resp = self.url_open(faq['files'][0]['url'], headers=self._headers())
+        self.assertEqual((resp.status_code, resp.content), (200, b'%PDF-1.4 guide'))
+        # A teacher does not see the student FAQ, nor its file.
+        resp = self.url_open(faq['files'][0]['url'], headers=self._headers('help_teacher', 'TeacherPass1!'))
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(self.url_open(faq['files'][0]['url']).status_code, 401)
+
+    def test_live_chat(self):
+        started = self._post('/api/v1/support/chat', {'body': 'Hello, the app is slow'}, status=201)['data']
+        chat = started['chat']
+        self.assertEqual((chat['channel'], chat['is_open']), ('chat', True))
+        self.assertEqual([(m['body'], m['is_mine']) for m in chat['messages']],
+                         [('<p>Hello, the app is slow</p>', True)])
+        again = self._post('/api/v1/support/chat', {'body': 'Still there?'})['data']['chat']
+        self.assertEqual(again['id'], chat['id'], 'The open chat is used again.')
+        last_id = again['messages'][-1]['id']
+
+        ticket = self.env['helpdesk.ticket'].browse(chat['id'])
+        self.assertEqual(ticket.bxi_user_id, self.student_user)
+        Notification = self.env['bxi.notification'].sudo()
+        ticket.with_user(self.desk_user).message_post(body='Internal: check logs', message_type='comment',
+                                                      subtype_xmlid='mail.mt_note')
+        self.assertFalse(Notification.search([('category', '=', 'support_reply')]), 'A note is not pushed.')
+        ticket.with_user(self.desk_user).message_post(body='Please update the app', message_type='comment',
+                                                      subtype_xmlid='mail.mt_comment')
+        pushed = Notification.search([('category', '=', 'support_reply')])
+        self.assertEqual((pushed.user_id, pushed.res_id, pushed.body),
+                         (self.student_user, ticket.id, 'Please update the app'))
+
+        new = self._get('/api/v1/support/tickets/%s/messages?after_id=%s' % (ticket.id, last_id))['data']
+        self.assertEqual([(m['body'], m['is_mine']) for m in new['messages']],
+                         [('<p>Please update the app</p>', False)], 'Internal notes stay hidden.')
+        detail = self._get('/api/v1/support/tickets/%s' % ticket.id)['data']
+        self.assertNotIn('check logs', json.dumps(detail['messages']))
+        self.assertEqual(self._get('/api/v1/support/chat')['data']['chat']['id'], ticket.id)
+
+        # A closed chat: Start Chat opens a new one.
+        ticket.stage_id = self.env['helpdesk.stage'].create({'name': 'Solved Test', 'fold': True})
+        self.assertIsNone(self._get('/api/v1/support/chat')['data']['chat'])
+        fresh = self._post('/api/v1/support/chat', {}, status=201)['data']['chat']
+        self.assertNotEqual(fresh['id'], ticket.id)
+
+        self.env.company.bxi_support_chat_enabled = False
+        resp = self.url_open('/api/v1/support/chat', headers=self._headers(), json={}, method='POST')
+        self.assertEqual((resp.status_code, resp.json()['error']['code']), (403, 'live_chat_disabled'))
+
+    def test_customer_reply_reaches_the_desk(self):
+        ticket_id = self._post('/api/v1/support/tickets', {'subject': 'Email me', 'channel': 'email'})['data']['id']
+        ticket = self.env['helpdesk.ticket'].browse(ticket_id)
+        self.assertEqual(ticket.bxi_channel, 'email')
+        self._post('/api/v1/support/tickets/%s/reply' % ticket_id, {'body': 'More details'})
+        message = ticket.message_ids.filtered(lambda m: 'More details' in (m.body or ''))
+        self.assertFalse(message.subtype_id.internal, 'A public message, so the desk is told.')
+        self.assertFalse(self.env['bxi.notification'].sudo().search([('category', '=', 'support_reply')]),
+                         "The customer's own message is not pushed back to them.")
+
+    def test_ticket_input_checks(self):
+        for body, code in (({'subject': 'x', 'channel': 'fax'}, 'invalid_channel'),
+                           ({'subject': 'x', 'category_tag_id': 99999999}, 'invalid_category_tag_id'),
+                           ({'subject': 'x', 'description': ['a']}, 'invalid_description'),
+                           ({'subject': 5}, 'missing_subject')):
+            resp = self.url_open('/api/v1/support/tickets', headers=self._headers(), json=body, method='POST')
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, code), body)
+
+    def test_seeded_help_content(self):
+        self.assertEqual(self.env.ref('bxi_teacher_support.help_category_contact').action, 'contact')
+        self.assertEqual(self.env.ref('bxi_teacher_support.faq_student_reset_password').category_id,
+                         self.env.ref('bxi_teacher_support.help_category_getting_started'))

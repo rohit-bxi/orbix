@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- The cards of the app's Help & Support screen -->
+    <record id="help_category_getting_started" model="bxi.help.category">
+        <field name="name">Getting Started</field>
+        <field name="subtitle">Learn the basics of using the app</field>
+        <field name="icon">book</field>
+        <field name="color">#3B82F6</field>
+        <field name="sequence">10</field>
+    </record>
+    <record id="help_category_admission" model="bxi.help.category">
+        <field name="name">Admission Support</field>
+        <field name="subtitle">Watch step-by-step guides</field>
+        <field name="icon">briefcase</field>
+        <field name="color">#22C55E</field>
+        <field name="sequence">20</field>
+    </record>
+    <record id="help_category_troubleshooting" model="bxi.help.category">
+        <field name="name">Troubleshooting</field>
+        <field name="subtitle">Fix common issues quickly</field>
+        <field name="icon">help-circle</field>
+        <field name="color">#A855F7</field>
+        <field name="sequence">30</field>
+    </record>
+    <record id="help_category_contact" model="bxi.help.category">
+        <field name="name">Contact Support</field>
+        <field name="subtitle">Get help from our team</field>
+        <field name="icon">at-sign</field>
+        <field name="color">#F97316</field>
+        <field name="action">contact</field>
+        <field name="sequence">40</field>
+    </record>
+
+    <!-- Student FAQs of the screen -->
+    <record id="faq_student_reset_password" model="bxi.faq">
+        <field name="question">How do I reset my password?</field>
+        <field name="answer"><![CDATA[<p>On the login screen tap <b>Forgot password</b> and follow the code sent to you. If you are logged in, open <b>Settings &gt; Change Password</b>. Still stuck? Ask the school office to send you new login details.</p>]]></field>
+        <field name="category_id" ref="help_category_getting_started"/>
+        <field name="audience">student</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">10</field>
+    </record>
+    <record id="faq_student_offline_books" model="bxi.faq">
+        <field name="question">How do I download books for offline reading?</field>
+        <field name="answer"><![CDATA[<p>Turn on <b>Settings &gt; App Preferences &gt; Offline Mode</b>, then open a book under <b>Book</b> and tap <b>Download</b>. Downloaded books open without internet.</p>]]></field>
+        <field name="category_id" ref="help_category_getting_started"/>
+        <field name="audience">student</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">20</field>
+    </record>
+    <record id="faq_student_language" model="bxi.faq">
+        <field name="question">Can I change the app language?</field>
+        <field name="answer"><![CDATA[<p>Yes. Open <b>Settings &gt; App Preferences &gt; Language</b> and choose one of the languages your school offers.</p>]]></field>
+        <field name="category_id" ref="help_category_getting_started"/>
+        <field name="audience">student</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">30</field>
+    </record>
+    <record id="faq_student_progress" model="bxi.faq">
+        <field name="question">How do I track my learning progress?</field>
+        <field name="answer"><![CDATA[<p>Your <b>Dashboard</b> shows reading progress, attendance and upcoming work. Exam results and report cards are under <b>Info</b>.</p>]]></field>
+        <field name="category_id" ref="help_category_getting_started"/>
+        <field name="audience">student</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">40</field>
+    </record>
+    <record id="faq_student_app_crash" model="bxi.faq">
+        <field name="question">What should I do if the app crashes?</field>
+        <field name="answer"><![CDATA[<p>Close the app and open it again, check your internet connection and update the app to the latest version. If it keeps happening, start a <b>Live Chat</b> and tell us what you were doing when it closed.</p>]]></field>
+        <field name="category_id" ref="help_category_troubleshooting"/>
+        <field name="audience">all</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">50</field>
+    </record>
+    <record id="faq_student_submit_assignment" model="bxi.faq">
+        <field name="question">How do I submit assignments?</field>
+        <field name="answer"><![CDATA[<p>Open the homework under <b>Tasks</b>, attach your work and tap <b>Submit</b> before the due date. Your teacher sees it at once.</p>]]></field>
+        <field name="category_id" ref="help_category_getting_started"/>
+        <field name="audience">student</field>
+        <field name="featured" eval="True"/>
+        <field name="sequence">60</field>
+    </record>
+    <record id="faq_admission_apply" model="bxi.faq">
+        <field name="question">How do I apply for admission?</field>
+        <field name="answer"><![CDATA[<p>Fill in the admission form on the school website with the child's details, at least one parent and the documents asked for. The office contacts you with the application number.</p>]]></field>
+        <field name="category_id" ref="help_category_admission"/>
+        <field name="audience">all</field>
+        <field name="sequence">70</field>
+    </record>
+    <record id="faq_troubleshooting_login" model="bxi.faq">
+        <field name="question">I cannot log in. What should I check?</field>
+        <field name="answer"><![CDATA[<p>Check the username and password for spaces, and that two-factor codes come from the right authenticator account. After five wrong tries wait a few minutes before trying again.</p>]]></field>
+        <field name="category_id" ref="help_category_troubleshooting"/>
+        <field name="audience">all</field>
+        <field name="sequence">80</field>
+    </record>
+</odoo>

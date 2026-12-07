@@ -1,2 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_bxi_people_account_wizard_user,bxi.people.account.wizard user,model_bxi_people_account_wizard,base.group_user,1,1,1,0
+access_bxi_data_export_request_system,bxi.data.export.request system,model_bxi_data_export_request,base.group_system,1,1,1,1
+access_bxi_account_deletion_request_office,bxi.account.deletion.request office,model_bxi_account_deletion_request,openeducat_core.group_op_back_office_admin,1,1,0,0
+access_bxi_account_deletion_request_system,bxi.account.deletion.request system,model_bxi_account_deletion_request,base.group_system,1,1,1,1

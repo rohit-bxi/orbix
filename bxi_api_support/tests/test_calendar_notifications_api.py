@@ -44,7 +44,7 @@ class TestCalendarNotificationsApi(ApiSupportHttpCase):
         # A parent of children in two classes.
         cls._create_parent(cls.parent_user, cls.student | cls.other)
         cls.teacher = cls._create_faculty(cls.teacher_user, first_name='Sarah', last_name='Lee')
-        cls.hw_type = cls.env['grading.assignment.type'].search([], limit=1) or \
+        cls.hw_type = cls.env['grading.assignment.type'].search([('bxi_is_project', '=', False)], limit=1) or \
             cls.env['grading.assignment.type'].create({'name': 'CN Homework', 'code': 'CNHW'})
 
     def _get(self, url, login='cn_student', password='StudentPass1!'):

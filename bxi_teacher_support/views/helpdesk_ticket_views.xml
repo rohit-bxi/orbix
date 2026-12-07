@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="helpdesk_ticket_view_form_bxi_channel" model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.bxi.channel</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id" ref="helpdesk.helpdesk_ticket_view_form"/>
+        <field name="arch" type="xml">
+            <field name="tag_ids" position="after">
+                <field name="bxi_channel"/>
+            </field>
+        </field>
+    </record>
+</odoo>

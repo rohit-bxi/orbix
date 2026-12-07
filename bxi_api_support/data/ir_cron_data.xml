@@ -36,4 +36,13 @@
         <field name="interval_type">days</field>
         <field name="active" eval="True"/>
     </record>
+    <record id="ir_cron_bxi_data_exports" model="ir.cron">
+        <field name="name">Orbix: Build Download My Data Exports (app)</field>
+        <field name="model_id" ref="bxi_api_support.model_bxi_data_export_request"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_bxi_data_exports()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

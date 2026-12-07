@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_bxi_help_category_list" model="ir.ui.view">
+        <field name="name">bxi.help.category.list</field>
+        <field name="model">bxi.help.category</field>
+        <field name="arch" type="xml">
+            <list string="Help Categories" editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="subtitle"/>
+                <field name="icon"/>
+                <field name="color"/>
+                <field name="action"/>
+                <field name="audience"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_bxi_help_category" model="ir.actions.act_window">
+        <field name="name">Help Categories</field>
+        <field name="res_model">bxi.help.category</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="menu_help_category" name="Help Categories" parent="bxi_api.menu_api_root"
+              action="action_bxi_help_category" sequence="41"/>
+</odoo>

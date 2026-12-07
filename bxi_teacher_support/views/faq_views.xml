@@ -7,8 +7,9 @@
             <list string="FAQs" editable="bottom">
                 <field name="sequence" widget="handle"/>
                 <field name="question"/>
-                <field name="category"/>
+                <field name="category_id"/>
                 <field name="audience"/>
+                <field name="featured" widget="boolean_toggle"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
@@ -22,8 +23,12 @@
                 <sheet>
                     <group>
                         <field name="question"/>
-                        <field name="category"/>
+                        <field name="category_id"/>
+                        <field name="category" invisible="not category"/>
                         <field name="audience"/>
+                        <field name="featured"/>
+                        <field name="video_url" widget="url"/>
+                        <field name="attachment_ids" widget="many2many_binary"/>
                         <field name="active"/>
                     </group>
                     <field name="answer"/>

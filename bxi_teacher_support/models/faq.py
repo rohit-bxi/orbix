@@ -4,6 +4,8 @@
 
 from odoo import fields, models
 
+from .help_category import AUDIENCES
+
 
 class BxiFaq(models.Model):
     _name = 'bxi.faq'
@@ -12,12 +14,13 @@ class BxiFaq(models.Model):
 
     question = fields.Char(required=True)
     answer = fields.Html(required=True)
-    category = fields.Char()
-    audience = fields.Selection([
-        ('all', 'All'),
-        ('student', 'Student'),
-        ('parent', 'Parent'),
-        ('teacher', 'Teacher'),
-    ], default='all', required=True)
+    category_id = fields.Many2one('bxi.help.category', string='Help Category', index=True, ondelete='set null')
+    category = fields.Char(help='Free-text group of older FAQs; the help category replaces it.')
+    audience = fields.Selection(AUDIENCES, default='all', required=True)
+    featured = fields.Boolean(help='Listed on the Help screen itself, not only under its category.')
+    video_url = fields.Char(string='Video Guide URL', help='A step-by-step video for this question.')
+    attachment_ids = fields.Many2many(
+        'ir.attachment', 'bxi_faq_attachment_rel', 'faq_id', 'attachment_id', string='Guides',
+        help='Files the app offers with the answer (PDF guides, screenshots).')
     sequence = fields.Integer(default=10)
     active = fields.Boolean(default=True)

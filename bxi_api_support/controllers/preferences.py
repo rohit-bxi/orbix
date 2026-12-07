@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
-"""The app's Settings screen: Notification Settings switches and App
-Preferences (language, theme, offline mode, auto sync), per login."""
+"""The app's Settings screen: Notification Settings switches, App
+Preferences (language, theme, offline mode, auto sync) and the Privacy
+switches (data analytics, location services), per login."""
 from odoo import http
 from odoo.http import request
 
@@ -12,6 +13,7 @@ from ..models.student_preferences import NOTIFICATION_SWITCHES, THEMES
 from .common import json_body
 
 THEME_KEYS = tuple(key for key, _label in THEMES)
+PRIVACY_FIELDS = {'data_analytics': 'bxi_privacy_analytics', 'location_services': 'bxi_privacy_location'}
 
 
 def _languages(env):
@@ -28,6 +30,7 @@ def _preferences(user):
             'offline_mode': user.bxi_app_offline_mode,
             'auto_sync': user.bxi_app_auto_sync,
         },
+        'privacy': user._bxi_privacy(),
         'languages': [{'code': lang.code, 'name': lang.name} for lang in _languages(user.env)],
         'themes': list(THEME_KEYS),
     }
@@ -50,14 +53,22 @@ class BxiApiSupportPreferencesController(http.Controller):
         """Change any of the settings; keys not sent keep their value.
         Body: {"notifications": {"grade_updates": false, ...},
         "app": {"language": "hi_IN", "theme": "dark", "offline_mode": true,
-        "auto_sync": false}}."""
+        "auto_sync": false}, "privacy": {"data_analytics": true,
+        "location_services": false}}. Both privacy switches start off."""
         payload = json_body()
         if not isinstance(payload, dict):
             return api_error('Send a JSON object.', status=400, code='invalid_payload')
         notifications = payload.get('notifications') or {}
         app = payload.get('app') or {}
-        if not isinstance(notifications, dict) or not isinstance(app, dict):
-            return api_error('notifications and app must be objects.', status=400, code='invalid_payload')
+        privacy = payload.get('privacy') or {}
+        if not isinstance(notifications, dict) or not isinstance(app, dict) or not isinstance(privacy, dict):
+            return api_error('notifications, app and privacy must be objects.', status=400, code='invalid_payload')
+        unknown = set(privacy) - set(PRIVACY_FIELDS)
+        if unknown:
+            return api_error('Unknown privacy setting: %s.' % ', '.join(sorted(unknown)), status=400,
+                             code='invalid_privacy_setting')
+        if any(not isinstance(value, bool) for value in privacy.values()):
+            return api_error('Privacy settings must be true or false.', status=400, code='invalid_value')
         unknown = set(notifications) - set(NOTIFICATION_SWITCHES)
         if unknown:
             return api_error('Unknown notification setting: %s.' % ', '.join(sorted(unknown)),
@@ -79,6 +90,7 @@ class BxiApiSupportPreferencesController(http.Controller):
                 if not isinstance(app[key], bool):
                     return api_error('%s must be true or false.' % key, status=400, code='invalid_value')
                 vals[field] = app[key]
+        vals.update({PRIVACY_FIELDS[key]: value for key, value in privacy.items()})
         user = request.env.user.sudo()
         if vals:
             user.write(vals)

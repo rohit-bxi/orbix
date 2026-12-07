@@ -101,6 +101,7 @@ class BxiApiSupportProfileController(http.Controller):
                 'state': ref(partner.state_id), 'country': ref(partner.country_id),
             },
             'has_photo': bool(partner.image_128),
+            'two_factor_enabled': user.sudo().totp_enabled,
             'student': student_summary(context['student']) if context['student'] else None,
             'parent': {
                 'id': context['parent'].id,

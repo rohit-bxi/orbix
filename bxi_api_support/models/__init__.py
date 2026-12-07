@@ -10,3 +10,4 @@ from . import student_preferences
 from . import student_scholarship
 from . import report_card
 from . import student_requests
+from . import account_privacy
