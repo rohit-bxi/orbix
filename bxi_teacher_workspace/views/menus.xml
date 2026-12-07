@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_curriculum_subject"
+              name="Curriculum Subjects"
+              parent="bxi_academic_management.menu_academic_management_root"
+              action="action_curriculum_subject"
+              sequence="12"/>
+
+    <menuitem id="menu_visual_content"
+              name="Visual Content"
+              parent="bxi_academic_planner.menu_academic_planner_root"
+              action="action_visual_content"
+              sequence="30"/>
+
+    <menuitem id="menu_ai_conversation"
+              name="AI Chats"
+              parent="bxi_assessment_hub.menu_assessment_hub_root"
+              action="action_ai_conversation"
+              groups="base.group_system"
+              sequence="90"/>
+</odoo>

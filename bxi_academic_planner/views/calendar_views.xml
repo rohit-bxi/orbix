@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_academic_holiday_form_planner" model="ir.ui.view">
+        <field name="name">resource.calendar.leaves.academic.form.planner</field>
+        <field name="model">resource.calendar.leaves</field>
+        <field name="inherit_id" ref="bxi_academic_management.view_academic_holiday_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='description']" position="before">
+                <field name="bxi_class_ids" widget="many2many_tags" placeholder="All classes"
+                       options="{'no_create': True}" readonly="bxi_locked"/>
+                <field name="bxi_academic_impact" readonly="bxi_locked"/>
+                <field name="bxi_lesson_adjustment" invisible="bxi_academic_impact != 'paused'" readonly="bxi_locked"/>
+                <field name="bxi_locked"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_exam_schedule_form_planner" model="ir.ui.view">
+        <field name="name">bxi.exam.schedule.form.planner</field>
+        <field name="model">bxi.exam.schedule</field>
+        <field name="inherit_id" ref="bxi_academic_management.view_exam_schedule_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='subject_ids']" position="after">
+                <field name="chapter_ids" widget="many2many_tags" options="{'no_create': True}"
+                       domain="[('subject_id', 'in', subject_ids), ('class_id', 'in', batch_ids)]"/>
+                <field name="teaching_allowed"/>
+                <field name="bxi_locked"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_ptm_meeting_form_planner" model="ir.ui.view">
+        <field name="name">bxi.ptm.meeting.form.planner</field>
+        <field name="model">bxi.ptm.meeting</field>
+        <field name="inherit_id" ref="bxi_academic_management.view_ptm_meeting_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='venue']" position="after">
+                <field name="bxi_teaching_during"/>
+                <field name="bxi_locked"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_event_form_planner" model="ir.ui.view">
+        <field name="name">event.event.form.planner</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="bxi_school_event_management.view_event_form_school"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='batch_ids']" position="after">
+                <field name="bxi_lesson_impact"/>
+                <field name="bxi_locked"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_exam_form_planner" model="ir.ui.view">
+        <field name="name">bxi.exam.form.planner</field>
+        <field name="model">bxi.exam</field>
+        <field name="inherit_id" ref="bxi_assessment_hub.view_exam_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='curriculum_id']" position="after">
+                <field name="chapter_ids" widget="many2many_tags" options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

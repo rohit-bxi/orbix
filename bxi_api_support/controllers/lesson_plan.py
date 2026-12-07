@@ -13,8 +13,10 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_a
 
 from .academic import _blank, _match_name, _screen_date
 from .common import (
-    atomic, get_own_faculty, parse_pagination, ref, resolve_record, teacher_permission, json_body,
+    atomic, get_own_faculty, is_true, parse_int, parse_pagination, ref, resolve_record, teacher_permission,
+    json_body,
 )
+from .planner_fields import lesson_plan_extra, lesson_plan_vals
 
 COORDINATOR_GROUP = 'bxi_academic_management.group_academic_coordinator'
 MANAGER_GROUP = 'bxi_academic_management.group_academic_manager'
@@ -74,6 +76,7 @@ def _plan_dict(plan):
     }
     for key, line_type, _required in LIST_FIELDS:
         data[key] = [{'id': line.id, 'text': line.name} for line in lines if line.line_type == line_type]
+    data.update(lesson_plan_extra(plan))
     return data
 
 
@@ -197,6 +200,10 @@ def _plan_vals(payload, plan=None):
         return None, error
     if lines:
         vals['line_ids'] = lines
+    planner, error = lesson_plan_vals(request.env, payload, vals, plan)
+    if error:
+        return None, error
+    vals.update(planner)
 
     # Checks on the values the plan would end up with.
     Plan = request.env['bxi.lesson.plan']
@@ -259,6 +266,16 @@ class BxiApiSupportLessonPlanController(http.Controller):
         else:
             faculty = get_own_faculty(request.env)
             domain = [('teacher_id', '=', faculty.id)] if faculty else [('id', '=', 0)]
+        # Academic Planner filters: ?chapter_id, ?section_id, ?subject_id, ?class_id, ?taught=1|0.
+        for param, field in (('chapter_id', 'chapter_id'), ('section_id', 'batch_id'), ('subject_id', 'subject_id'),
+                             ('class_id', 'class_id')):
+            if kwargs.get(param):
+                value, error = parse_int(kwargs[param], param)
+                if error:
+                    return error
+                domain.append((field, '=', value))
+        if kwargs.get('taught') not in (None, ''):
+            domain.append(('taught', '=', is_true(kwargs['taught'])))
         Plan = request.env['bxi.lesson.plan'].sudo()
         total = Plan.search_count(domain)
         plans = Plan.search(domain, limit=limit, offset=offset, order='id desc')

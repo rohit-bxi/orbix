@@ -15,6 +15,7 @@ from .common import (
     atomic, get_own_faculty, get_own_student_ids, parse_date, parse_ids, parse_pagination, resolve_record,
     resolve_teacher_for_create, safe_create, teacher_permission, json_body,
 )
+from .planner_fields import online_test_extra, online_test_vals
 
 COORDINATOR_GROUP = 'bxi_academic_management.group_academic_coordinator'
 MANAGER_GROUP = 'bxi_academic_management.group_academic_manager'
@@ -53,6 +54,7 @@ def _exam_dict(exam):
         'state': exam.state,
         'question_count': exam.question_count,
         'total_marks': exam.total_marks,
+        **online_test_extra(exam),
     }
 
 
@@ -148,13 +150,26 @@ class BxiApiSupportAssessmentController(http.Controller):
 
         faculty = get_own_faculty(request.env)
         teacher_id = faculty.id if faculty else None
+        course, error = resolve_record(request.env, 'op.course', payload['class_id'], 'class_id')
+        if error:
+            return error
+        subject, error = resolve_record(request.env, 'op.subject', payload['subject_id'], 'subject_id')
+        if error:
+            return error
         vals = {
-            'name': payload['name'], 'class_id': payload['class_id'], 'subject_id': payload['subject_id'],
+            'name': payload['name'], 'class_id': course.id, 'subject_id': subject.id,
             'duration': payload.get('duration', 60),
         }
         if teacher_id:
             vals['teacher_id'] = teacher_id
-        exam = request.env['bxi.exam'].sudo().create(vals)
+        # "chapter_ids": the chapters the test covers (Assessment Planning).
+        planner, error = online_test_vals(request.env, payload, course.id, subject.id)
+        if error:
+            return error
+        vals.update(planner)
+        exam, error = atomic(lambda: request.env['bxi.exam'].sudo().create(vals))
+        if error:
+            return error
         return api_response(_exam_dict(exam), status=201)
 
     @http.route('/api/v1/assessments/exams/<int:exam_id>/update', type='http', auth='public', methods=['POST'],
@@ -192,6 +207,11 @@ class BxiApiSupportAssessmentController(http.Controller):
             if not 1 <= duration <= 600:
                 return api_error('duration must be 1 to 600 minutes.', status=400, code='invalid_duration')
             vals['duration'] = duration
+        planner, error = online_test_vals(request.env, payload, vals.get('class_id', exam.class_id.id),
+                                          vals.get('subject_id', exam.subject_id.id))
+        if error:
+            return error
+        vals.update(planner)
         _, error = atomic(lambda: exam.write(vals))
         if error:
             return error

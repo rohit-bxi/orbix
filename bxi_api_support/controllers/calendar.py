@@ -176,6 +176,9 @@ class BxiApiSupportCalendarController(http.Controller):
         enrollment = running_enrollment(student)
         items = []
         for holiday in _holidays(start, end):
+            # A holiday for some classes only (Academic Planner's "Applicable To").
+            if holiday.bxi_class_ids and not (enrollment and enrollment.course_id in holiday.bxi_class_ids):
+                continue
             item = _item(tz, 'holiday', holiday.id, holiday.name, holiday.date_from, holiday.date_to,
                          all_day=True, description=holiday.description or None)
             items.append(item)

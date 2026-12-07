@@ -14,10 +14,10 @@ from odoo.addons.bxi_api.controllers.auth import (
 )
 
 from .assessment import _exam_dict, _is_coordinator_or_manager, _submission_dict
-from .common import get_own_faculty, safe_create, teacher_permission, json_body
+from .common import get_own_faculty, json_body, resolve_record, safe_create, teacher_permission
 
 QUESTION_FIELDS = ('question_type', 'question_text', 'marks', 'sample_answer_keywords', 'sequence')
-QUESTION_TYPES = ('mcq', 'short_answer', 'long_answer')
+QUESTION_TYPES = ('mcq', 'short_answer', 'long_answer', 'true_false', 'case_based')
 
 
 def _can_author(env, exam):
@@ -32,6 +32,9 @@ def _question_dict(question):
         'question_text': question.question_text,
         'marks': question.marks,
         'sample_answer_keywords': question.sample_answer_keywords or None,
+        'passage': question.bxi_passage or None,
+        'chapter': {'id': question.chapter_id.id, 'name': question.chapter_id.display_name}
+        if question.chapter_id else None,
         'options': [{
             'id': o.id, 'label': o.label, 'option_text': o.option_text, 'is_correct': o.is_correct,
         } for o in question.option_ids],
@@ -45,6 +48,19 @@ def _question_vals(payload):
     if 'question_type' in vals and vals['question_type'] not in QUESTION_TYPES:
         return None, api_error('question_type must be one of %s.' % ', '.join(QUESTION_TYPES),
                                status=400, code='invalid_question_type')
+    if 'passage' in payload:
+        vals['bxi_passage'] = payload['passage'] or False
+    if 'chapter_id' in payload:
+        chapter, error = resolve_record(request.env, 'bxi.syllabus.chapter', payload['chapter_id'], 'chapter_id')
+        if error:
+            return None, error
+        vals['chapter_id'] = chapter.id or False
+    if 'answer' in payload and 'options' not in payload:
+        # A true/false question's answer: {"answer": true | false}.
+        if not isinstance(payload['answer'], bool):
+            return None, api_error('answer must be true or false.', status=400, code='invalid_answer')
+        payload = dict(payload, options=[{'option_text': 'True', 'is_correct': payload['answer']},
+                                         {'option_text': 'False', 'is_correct': not payload['answer']}])
     if 'options' in payload:
         options = payload['options'] or []
         if any(not (o or {}).get('option_text') for o in options):

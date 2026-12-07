@@ -1,0 +1,533 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
+# License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
+"""The teacher app's screens: dashboard, My Classes, notifications,
+submissions review and reminders, Instant Report, Exam Management,
+Performance, the AI assistant and Assignment Generator (AI mocked), Auto
+Notes, visual content and the Smart Book Curriculum cards."""
+import base64
+import io
+import json
+import zipfile
+from datetime import timedelta
+from unittest.mock import patch
+
+from odoo import fields
+from odoo.exceptions import UserError
+from odoo.tests import tagged
+
+from odoo.addons.mail.tests.common import mail_new_test_user
+
+from .common import ApiSupportHttpCase
+
+PNG = base64.b64encode(b'\x89PNG\r\n\x1a\n' + b'\x00' * 32).decode()
+
+
+def fake_ai(replies):
+    """A bxi.ai.client._request stand-in answering `replies` in turn (a
+    reply that is an Exception is raised)."""
+    calls = []
+
+    def request_(self_, messages, max_tokens=2000):
+        calls.append(messages)
+        reply = replies[min(len(calls), len(replies)) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply if isinstance(reply, str) else json.dumps(reply), {}
+    return request_, calls
+
+
+@tagged('post_install', '-at_install')
+class TestTeacherScreensApi(ApiSupportHttpCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env.company.resource_calendar_id.tz = 'Asia/Kolkata'
+        cls.teacher_user = mail_new_test_user(cls.env, login='tsc_teacher', password='TeacherPass1!',
+                                              groups='base.group_user,openeducat_core.group_op_faculty', tz='Asia/Kolkata')
+        cls.other_user = mail_new_test_user(cls.env, login='tsc_other', password='OtherPass1!',
+                                            groups='base.group_user,openeducat_core.group_op_faculty')
+        mail_new_test_user(cls.env, login='tsc_coord', password='CoordPass1!',
+                           groups='base.group_user,bxi_academic_management.group_academic_coordinator')
+        cls.parent_user = mail_new_test_user(cls.env, login='tsc_parent', password='ParentPass1!',
+                                             groups='base.group_portal')
+        cls.maths = cls.env['op.subject'].create({'name': 'Tsc Maths', 'code': 'TSC-M'})
+        cls.course = cls.env['op.course'].create({'name': 'Tsc Class 7', 'code': 'TSC-7',
+                                                  'subject_ids': [(6, 0, cls.maths.ids)]})
+        cls.batch = cls.env['op.batch'].create({'name': 'Tsc 7 A', 'code': 'TSC-7A', 'course_id': cls.course.id,
+                                                'start_date': '2026-01-01', 'end_date': '2032-12-31'})
+        cls.batch_b = cls.env['op.batch'].create({'name': 'Tsc 7 B', 'code': 'TSC-7B', 'course_id': cls.course.id,
+                                                  'start_date': '2026-01-01', 'end_date': '2032-12-31'})
+        cls.faculty = cls._create_faculty(cls.teacher_user, first_name='Tsc')
+        cls.faculty.emp_id = cls.env['hr.employee'].create({'name': 'Tsc Teacher', 'user_id': cls.teacher_user.id})
+        cls.other_faculty = cls._create_faculty(cls.other_user, first_name='Tscother')
+        cls.timing = cls.env['op.timing'].create({'name': 'Tsc P1', 'hour': '9', 'minute': '00', 'am_pm': 'am',
+                                                  'duration': 1.0})
+        timetable = cls.env['bxi.timetable'].create({'course_id': cls.course.id, 'batch_id': cls.batch.id})
+        cls.env['bxi.timetable.line'].create({'timetable_id': timetable.id, 'day': 'monday',
+                                              'timing_id': cls.timing.id, 'subject_id': cls.maths.id,
+                                              'teacher_id': cls.faculty.id})
+        cls.students = cls.env['op.student']
+        for n in range(3):
+            student = cls._create_student('TSC-%d' % n, first_name='Tsc%d' % n, last_name='Pupil')
+            cls._enroll(student, cls.course, cls.batch)
+            cls.students |= student
+        cls.student_b = cls._create_student('TSC-B', first_name='Tscb', last_name='Pupil')
+        cls._enroll(cls.student_b, cls.course, cls.batch_b)
+        cls._create_parent(cls.parent_user, cls.students[0])
+        cls.today = fields.Date.context_today(cls.env.user)
+        cls.year = cls.env['op.academic.year'].create({'name': 'Tsc AY', 'start_date': cls.today - timedelta(days=100),
+                                                       'end_date': cls.today + timedelta(days=200)})
+        cls.term = cls.env['op.academic.term'].create({'name': 'Tsc Term', 'academic_year_id': cls.year.id,
+                                                       'term_start_date': cls.today - timedelta(days=100),
+                                                       'term_end_date': cls.today + timedelta(days=200)})
+        cls.chapter = cls.env['bxi.syllabus.chapter'].create({
+            'name': 'Integers', 'code': 'Ch 1', 'sequence': 1, 'class_id': cls.course.id,
+            'subject_id': cls.maths.id, 'academic_year_id': cls.year.id,
+            'planned_start': cls.today - timedelta(days=20), 'planned_end': cls.today + timedelta(days=20)})
+        cls.hw_type = cls.env['grading.assignment.type'].create({'name': 'Tsc Homework', 'code': 'TSC-HW'})
+        cls.env['ir.config_parameter'].sudo().set_param('bxi_assessment_hub.anthropic_api_key', 'test-key')
+
+    # -- helpers ---------------------------------------------------------------------
+
+    def _get(self, url, login='tsc_teacher', password='TeacherPass1!'):
+        return self.url_open(url, headers=self._headers(login, password))
+
+    def _post(self, url, body=None, login='tsc_teacher', password='TeacherPass1!'):
+        return self.url_open(url, headers=self._headers(login, password), json=body or {}, method='POST')
+
+    def _ok(self, resp, status=200):
+        self.assertEqual(resp.status_code, status, resp.text)
+        return resp.json()['data']
+
+    def _error(self, resp, status, code):
+        self.assertEqual(resp.status_code, status, resp.text)
+        self.assertEqual(resp.json()['error']['code'], code)
+
+    def _ai(self, replies):
+        request_, calls = fake_ai(replies)
+        patcher = patch.object(type(self.env['bxi.ai.client']), '_request', request_)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return calls
+
+    def _period(self, start, state=None):
+        session = self.env['op.session'].create({
+            'course_id': self.course.id, 'batch_id': self.batch.id, 'subject_id': self.maths.id,
+            'faculty_id': self.faculty.id, 'start_datetime': start, 'end_datetime': start + timedelta(minutes=45),
+            'timing_id': self.timing.id})
+        if state:
+            session.state = state
+        return session
+
+    def _homework(self, due, project=False, marks=20):
+        hw_type = self.hw_type
+        if project:
+            hw_type = self.env['grading.assignment.type'].search([('bxi_is_project', '=', True)], limit=1)
+        assignment = self.env['op.assignment'].create({
+            'name': 'Tsc %s' % ('Project' if project else 'HW'), 'description': 'Do it', 'course_id': self.course.id,
+            'batch_id': self.batch.id, 'subject_id': self.maths.id, 'assignment_type': hw_type.id,
+            'faculty_id': self.faculty.id, 'issued_date': fields.Datetime.now() - timedelta(days=5),
+            'submission_date': due, 'marks': marks, 'allocation_ids': [(6, 0, self.students.ids)]})
+        assignment.act_publish()
+        return assignment
+
+    def _hand_in(self, assignment, student, when=None):
+        line = self.env['op.assignment.sub.line'].create({
+            'assignment_id': assignment.id, 'student_id': student.id,
+            'submission_date': when or fields.Datetime.now() - timedelta(days=2)})
+        line.act_submit()
+        return line
+
+    # -- dashboard, classes, notifications ----------------------------------------------
+
+    def test_dashboard(self):
+        now = fields.Datetime.now().replace(second=0, microsecond=0)
+        live = self._period(now - timedelta(minutes=10))
+        later = self._period(now + timedelta(hours=2))
+        self.env['bxi.lesson.plan'].create({
+            'teacher_id': self.faculty.id, 'subject_id': self.maths.id, 'class_id': self.course.id,
+            'batch_id': self.batch.id, 'quarter_id': self.term.id, 'topic': 'Adding integers', 'objective': 'o',
+            'activities': 'a', 'resources': 'r', 'assessment_method': 'm', 'start_date': self.today,
+            'end_date': self.today, 'plan_date': self.today, 'chapter_id': self.chapter.id})
+        self.env['calendar.event'].create({'name': 'Staff Meeting', 'start': now + timedelta(hours=1),
+                                           'stop': now + timedelta(minutes=90),
+                                           'partner_ids': [(6, 0, self.teacher_user.partner_id.ids)]})
+        self.url_open('/api/v1/attendance/sessions/%d/bulk-mark' % live.id,
+                      headers=self._headers('tsc_teacher', 'TeacherPass1!'),
+                      json={'marks': [{'student_id': s.id, 'status': 'present' if i else 'absent'}
+                                      for i, s in enumerate(self.students)]})
+        hw = self._homework(fields.Datetime.now() + timedelta(days=2))
+        self._hand_in(hw, self.students[1])
+        data = self._ok(self._get('/api/v1/teacher/dashboard'))
+        cards = data['cards']
+        self.assertEqual(cards['classes_today'], 2)
+        self.assertEqual(cards['total_students'], 3)
+        self.assertEqual(cards['pending_evaluations'], 1)
+        self.assertAlmostEqual(cards['avg_attendance'], 66.7)
+        classes = [i for i in data['schedule'] if i['kind'] == 'class']
+        self.assertEqual([c['id'] for c in classes], [live.id, later.id])
+        self.assertEqual(classes[0]['status'], 'in_progress')
+        self.assertEqual(classes[1]['status'], 'upcoming')
+        self.assertEqual(classes[0]['topic'], 'Adding integers')
+        self.assertTrue(classes[0]['attendance_complete'])
+        meetings = [i for i in data['schedule'] if i['kind'] == 'meeting']
+        self.assertEqual(meetings[0]['title'], 'Staff Meeting')
+        actions = {a['key']: a for a in data['quick_actions']}
+        self.assertEqual(actions['review_submissions']['badge'], 1)
+        self.assertEqual(actions['take_attendance']['badge'], 1)
+        other_day = self._ok(self._get('/api/v1/teacher/dashboard?date=%s' % (self.today + timedelta(days=1))))
+        self.assertFalse([i for i in other_day['schedule'] if i['kind'] == 'class'])
+        self._error(self._get('/api/v1/teacher/dashboard', 'tsc_coord', 'CoordPass1!'), 400, 'missing_teacher_id')
+        self.assertEqual(self._ok(self._get('/api/v1/teacher/dashboard?teacher_id=%d' % self.faculty.id,
+                                            'tsc_coord', 'CoordPass1!'))['teacher']['id'], self.faculty.id)
+        self._error(self._get('/api/v1/teacher/dashboard?teacher_id=%d' % self.faculty.id, 'tsc_other',
+                              'OtherPass1!'), 403, 'forbidden')
+
+    def test_my_classes(self):
+        now = fields.Datetime.now().replace(second=0, microsecond=0)
+        self._period(now + timedelta(minutes=30))
+        hw = self._homework(fields.Datetime.now() - timedelta(days=1))
+        line = self._hand_in(hw, self.students[0])
+        line.write({'marks': 18})
+        line.act_accept()
+        self._hand_in(hw, self.students[1])
+        data = self._ok(self._get('/api/v1/teacher/my-classes'))
+        self.assertEqual(len(data['classes']), 1)
+        card = data['classes'][0]
+        self.assertEqual((card['section']['id'], card['subject']['id']), (self.batch.id, self.maths.id))
+        self.assertEqual(card['status'], 'starts_soon')
+        self.assertEqual(card['average_pct'], 90.0)
+        self.assertEqual(card['average_grade'], 'A+')
+        detail = self._ok(self._get('/api/v1/teacher/my-classes/%d?subject_id=%d' % (self.batch.id, self.maths.id)))
+        recent = detail['recent_assignments'][0]
+        self.assertEqual((recent['submitted'], recent['total'], recent['status']), (2, 3, 'pending_review'))
+        students = self._ok(self._get('/api/v1/teacher/my-classes/%d/students?sort=average' % self.batch.id))
+        self.assertEqual(students['students'][0]['student']['id'], self.students[0].id)
+        self.assertEqual(students['students'][0]['grade'], 'A+')
+        found = self._ok(self._get('/api/v1/teacher/my-classes/%d/students?q=tsc1' % self.batch.id))
+        self.assertEqual([s['id'] for s in found['students']], [self.students[1].id])
+        self._error(self._get('/api/v1/teacher/my-classes/%d' % self.batch_b.id), 403, 'forbidden')
+
+    def test_submissions_review_and_remind(self):
+        hw = self._homework(fields.Datetime.now() + timedelta(days=1))
+        on_time = self._hand_in(hw, self.students[0])
+        late_hw = self._homework(fields.Datetime.now() - timedelta(days=3), project=True)
+        late = self._hand_in(late_hw, self.students[1], when=fields.Datetime.now() - timedelta(days=1))
+        data = self._ok(self._get('/api/v1/teacher/submissions?section_id=%d' % self.batch.id))
+        self.assertEqual(data['summary']['total'], 6)
+        self.assertEqual((data['summary']['on_time'], data['summary']['late'], data['summary']['pending']), (1, 1, 4))
+        projects = self._ok(self._get('/api/v1/teacher/submissions?kind=project&status=late'))
+        self.assertEqual([r['submission_id'] for r in projects['submissions']], [late.id])
+        notices = self.env['bxi.notification'].search([('user_id', '=', self.teacher_user.id),
+                                                       ('category', '=', 'submission')])
+        self.assertEqual(len(notices), 2)
+        tabs = self._ok(self._get('/api/v1/notifications?tab=assignments'))['notifications']
+        self.assertEqual(tabs[0]['action']['screen'], 'submission_review')
+
+        draft = self._ok(self._post('/api/v1/teacher/submissions/%d/review' % on_time.id,
+                                    {'marks': 15, 'comments': 'Good start', 'final': False}))
+        self.assertEqual((draft['review_state'], draft['marks'], draft['grade']), ('draft', 15.0, 'B+'))
+        self.assertEqual(on_time.state, 'submit')
+        self._error(self._post('/api/v1/teacher/submissions/%d/review' % on_time.id, {'grade': 'Z'}), 400,
+                    'invalid_grade')
+        final = self._ok(self._post('/api/v1/teacher/submissions/%d/review' % on_time.id, {'marks': 19}))
+        self.assertEqual((final['review_state'], final['marks'], final['grade'], final['comments']),
+                         ('reviewed', 19.0, 'A+', 'Good start'))
+        counts = self._ok(self._get('/api/v1/notifications/counts'))['quick_actions']
+        self.assertEqual((counts['submissions_to_review'], counts['reviewed_today']), (1, 1))
+
+        reminded = self._ok(self._post('/api/v1/assignments/%d/remind' % hw.id))
+        self.assertEqual({r['id'] for r in reminded['reminded']}, set((self.students - self.students[0]).ids))
+        again = self._ok(self._post('/api/v1/assignments/%d/remind' % hw.id))
+        self.assertFalse(again['reminded'])
+        self.assertEqual(len(again['already_reminded_today']), 2)
+        self._error(self._post('/api/v1/assignments/%d/remind' % hw.id, login='tsc_other', password='OtherPass1!'),
+                    403, 'forbidden')
+
+    def test_reports_exams_and_performance(self):
+        hw = self._homework(fields.Datetime.now() - timedelta(days=1))
+        for student, marks in zip(self.students, (18, 10, 6)):
+            line = self._hand_in(hw, student)
+            line.write({'marks': marks})
+            line.act_accept()
+        exam_type = self.env['op.exam.type'].create({'name': 'Tsc Unit', 'code': 'TSC-U'})
+        now = fields.Datetime.now()
+        session = self.env['op.exam.session'].create({
+            'name': 'Tsc UT', 'exam_code': 'TSC-UT', 'course_id': self.course.id, 'batch_id': self.batch.id,
+            'exam_type': exam_type.id, 'start_date': self.today - timedelta(days=5),
+            'end_date': self.today + timedelta(days=5)})
+        paper = self.env['op.exam'].create({
+            'name': 'Tsc Maths UT', 'exam_code': 'TSC-UT-M', 'session_id': session.id, 'subject_id': self.maths.id,
+            'start_time': now - timedelta(days=1, hours=3), 'end_time': now - timedelta(days=1, hours=1),
+            'total_marks': 50, 'min_marks': 17, 'responsible_id': [(6, 0, self.faculty.ids)]})
+        paper.attendees_line.unlink()
+        self.env['op.exam.attendees'].create([{'exam_id': paper.id, 'student_id': s.id, 'course_id': self.course.id,
+                                               'batch_id': self.batch.id, 'marks': m, 'status': 'present'}
+                                              for s, m in zip(self.students, (45, 30, 10))])
+        paper.state = 'held'
+        listing = self._ok(self._get('/api/v1/teacher/exam-management'))
+        self.assertEqual(listing['overview']['to_evaluate'], 1)
+        self.assertEqual(listing['exams'][0]['id'], paper.id)
+        paper.state = 'result_updated'
+        detail = self._ok(self._get('/api/v1/teacher/exam-management/exams/%d' % paper.id))
+        summary = detail['result_summary']
+        self.assertEqual((summary['highest'], summary['lowest'], summary['passed'], summary['failed']), (45, 10, 2, 1))
+        self.assertAlmostEqual(summary['average_pct'], 56.7)
+
+        report = self._ok(self._get('/api/v1/teacher/reports/instant?section_id=%d&subject_id=%d'
+                                    % (self.batch.id, self.maths.id)))
+        self.assertEqual(report['assignments']['submitted'], 3)
+        self.assertEqual(report['exams']['exams'], 1)
+        self.assertEqual(report['exams']['highest_pct'], 90.0)
+        self.assertEqual(report['overall']['top'][0]['student']['id'], self.students[0].id)
+        self.assertEqual(report['overall']['needs_attention'][0]['student']['id'], self.students[2].id)
+        pdf = self._get('/api/v1/teacher/reports/instant/pdf?section_id=%d' % self.batch.id)
+        # Tests render reports as HTML (no wkhtmltopdf): check the file name and its text.
+        self.assertEqual(pdf.status_code, 200, pdf.text[:300])
+        self.assertIn('.pdf', pdf.headers['Content-Disposition'])
+        self.assertIn(b'Instant Report', pdf.content)
+        wise = self._ok(self._get('/api/v1/teacher/reports/instant/assignment-wise?section_id=%d' % self.batch.id))
+        self.assertEqual(wise['assignments'][0]['average_pct'], 56.7)
+        subjects = self._ok(self._get('/api/v1/teacher/reports/instant/subject-analysis?section_id=%d'
+                                      % self.batch.id))
+        self.assertEqual(subjects['subjects'][0]['subject']['id'], self.maths.id)
+        self._ok(self._get('/api/v1/teacher/reports/instant/attendance-monthly?section_id=%d' % self.batch.id))
+        self._error(self._get('/api/v1/teacher/reports/instant?section_id=%d' % self.batch_b.id), 403, 'forbidden')
+
+        perf = self._ok(self._get('/api/v1/teacher/performance?section_id=%d&subject_id=%d'
+                                  % (self.batch.id, self.maths.id)))
+        self.assertEqual(perf['performers']['top']['count'], 1)
+        self.assertEqual(perf['performers']['low']['count'], 1)
+        self.assertTrue(any(s['type'] == 'remedial' for s in perf['suggestions']))
+        rows = self._ok(self._get('/api/v1/teacher/performance/students?section_id=%d&band=low' % self.batch.id))
+        self.assertEqual([r['student']['id'] for r in rows['students']], [self.students[2].id])
+
+    # -- AI assistant ---------------------------------------------------------------------
+
+    def test_ai_chat_and_library(self):
+        calls = self._ai(['Here is a plan:\n# Fractions\n- Warm-up quiz', {
+            'topic': 'Fractions', 'objective': 'Add fractions', 'activities': 'Pair work', 'resources': 'Board',
+            'assessment_method': 'Exit ticket', 'recall_questions': ['What is a numerator?'],
+            'class_work': ['Worksheet 1'], 'home_work': ['Ex 2.1'], 'teaching_aids': ['Fraction strips']}])
+        chat = self._ok(self._post('/api/v1/teacher/ai/conversations', {
+            'kind': 'lesson_plan', 'class_id': self.course.id, 'subject_id': self.maths.id,
+            'message': 'Plan a lesson on adding fractions with unlike denominators for my class',
+            'attachments': [{'name': 'board.png', 'data': PNG, 'mimetype': 'image/png'}]}), 201)
+        self.assertEqual(chat['title'][:20], 'Plan a lesson on add')
+        self.assertEqual([m['role'] for m in chat['messages']], ['user', 'assistant'])
+        self.assertEqual(chat['messages'][0]['files'][0]['name'], 'board.png')
+        user_turn = calls[0][-1]['content']
+        self.assertEqual(user_turn[1]['type'], 'image_url', 'The photo goes to the AI as an image.')
+        answer_id = chat['messages'][1]['id']
+        saved = self._ok(self._post('/api/v1/teacher/ai/messages/%d/save' % answer_id, {'as': 'lesson_plan'}), 201)
+        plan = self.env['bxi.lesson.plan'].browse(saved['record']['id'])
+        self.assertEqual((plan.topic, plan.state, plan.teacher_id), ('Fractions', 'pending', self.faculty))
+        self.assertEqual(len(plan.line_ids), 4)
+        note = self._ok(self._post('/api/v1/teacher/ai/messages/%d/save' % answer_id, {'as': 'note'}), 201)
+        self.assertIn('<h2>Fractions</h2>', self.env['bxi.study.note'].browse(note['record']['id']).content)
+        library = self._ok(self._get('/api/v1/teacher/ai/library'))
+        self.assertEqual({i['kind'] for i in library['items']}, {'lesson_plan', 'note'})
+
+        project = self._ok(self._post('/api/v1/teacher/ai/projects', {'name': 'Term 2'}), 201)
+        self._ok(self._post('/api/v1/teacher/ai/conversations/%d/move' % chat['id'], {'project_id': project['id']}))
+        self._ok(self._post('/api/v1/teacher/ai/conversations/%d/rename' % chat['id'], {'title': 'Fractions plan'}))
+        found = self._ok(self._get('/api/v1/teacher/ai/conversations?q=numerator'))
+        self.assertFalse(found['conversations'])
+        found = self._ok(self._get('/api/v1/teacher/ai/conversations?q=Warm-up&project_id=%d' % project['id']))
+        self.assertEqual(found['conversations'][0]['title'], 'Fractions plan')
+        self._ok(self._post('/api/v1/teacher/ai/conversations/%d/archive' % chat['id']))
+        self.assertFalse(self._ok(self._get('/api/v1/teacher/ai/conversations'))['conversations'])
+        self.assertTrue(self._ok(self._get('/api/v1/teacher/ai/conversations?archived=1'))['conversations'])
+        self._error(self._get('/api/v1/teacher/ai/conversations/%d' % chat['id'], 'tsc_other', 'OtherPass1!'),
+                    404, 'not_found')
+        self._ok(self._post('/api/v1/teacher/ai/conversations/%d/delete' % chat['id']))
+        self.assertTrue(plan.exists(), 'Deleting the chat keeps what was saved from it.')
+
+    def test_ai_failure_keeps_nothing(self):
+        self._ai([UserError('AI is not configured.')])
+        chat = self._ok(self._post('/api/v1/teacher/ai/conversations', {}), 201)
+        self._error(self._post('/api/v1/teacher/ai/conversations/%d/messages' % chat['id'], {'message': 'Hi'}),
+                    502, 'ai_error')
+        self.assertFalse(self.env['bxi.ai.message'].search([('conversation_id', '=', chat['id'])]))
+        self._error(self._post('/api/v1/teacher/assignment-generator', {
+            'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'Integers',
+            'question_counts': {'mcq': 1}}), 502, 'ai_error')
+        self.assertFalse(self.env['bxi.exam'].search([('bxi_generator', '=', True)]))
+
+    # -- Assignment Generator -----------------------------------------------------------------
+
+    def _generated(self, **extra):
+        self._ai([[
+            {'question_type': 'mcq', 'question_text': 'Which is negative?', 'options': [
+                {'option_text': '-3', 'is_correct': True}, {'option_text': '3', 'is_correct': False}]},
+            {'question_type': 'short_answer', 'question_text': 'Define an integer.',
+             'sample_answer_keywords': 'whole number'},
+            {'question_type': 'case_based', 'passage': 'A lift goes down 3 floors...',
+             'question_text': 'Where is it now?', 'sample_answer_keywords': '-3'},
+        ], 'The material covers integers.', {'reply': 'Made it harder.', 'questions': [
+            {'question_type': 'true_false', 'question_text': '-5 < -2', 'answer': True},
+            {'question_type': 'long_answer', 'question_text': 'Explain the number line.',
+             'sample_answer_keywords': 'order'}]}])
+        body = dict({'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'Integers',
+                     'chapter_id': self.chapter.id, 'question_counts': {'mcq': 1, 'short_answer': 1, 'case_based': 1},
+                     'total_marks': 20, 'difficulty': 'hard', 'section_ids': [self.batch.id],
+                     'due_date': fields.Datetime.to_string(fields.Datetime.now() + timedelta(days=3)),
+                     'attachments': [{'name': 'notes.txt', 'data': base64.b64encode(b'Integers: ...').decode(),
+                                      'mimetype': 'text/plain'}]}, **extra)
+        return self._ok(self._post('/api/v1/teacher/assignment-generator', body), 201)
+
+    def test_assignment_generator(self):
+        draft = self._generated()
+        self.assertEqual(draft['summary']['question_count'], 3)
+        self.assertEqual(draft['summary']['total_marks'], 20)
+        self.assertEqual(draft['summary']['reference_summary'], 'The material covers integers.')
+        self.assertEqual(draft['questions'][2]['passage'], 'A lift goes down 3 floors...')
+        exam = self.env['bxi.exam'].browse(draft['id'])
+        first, second = exam.question_ids[:2]
+        dup = self._ok(self._post('/api/v1/assessments/questions/%d/duplicate' % first.id), 201)
+        self.assertEqual(exam.question_ids.sorted('sequence')[1].id, dup['id'])
+        rest = (exam.question_ids - first - second).filtered(lambda q: q.id != dup['id'])
+        order = [second.id, dup['id'], first.id] + rest.ids
+        self._error(self._post('/api/v1/teacher/assignment-generator/%d/reorder' % exam.id,
+                               {'question_ids': order[:-1]}), 400, 'invalid_question_ids')
+        moved = self._ok(self._post('/api/v1/teacher/assignment-generator/%d/reorder' % exam.id,
+                                    {'question_ids': order}))
+        self.assertEqual([q['id'] for q in moved['questions']], order)
+        self._ok(self._post('/api/v1/teacher/assignment-generator/%d/update' % exam.id, {'total_marks': 30}))
+        self.assertEqual(exam.total_marks, 30)
+        refined = self._ok(self._post('/api/v1/teacher/assignment-generator/%d/refine' % exam.id,
+                                      {'instruction': 'Make it harder'}))
+        self.assertEqual(refined['reply'], 'Made it harder.')
+        self.assertEqual([q['question_type'] for q in refined['questions']], ['true_false', 'long_answer'])
+        self.assertEqual(refined['summary']['total_marks'], 30)
+        self.assertEqual([m['role'] for m in refined['chat']], ['user', 'assistant'])
+        template = self._ok(self._post('/api/v1/teacher/assignment-generator/%d/save-template' % exam.id,
+                                       {'name': 'Integers drill'}), 201)
+        self.assertEqual(self._ok(self._get('/api/v1/teacher/assignment-templates'))['templates'][0]['id'],
+                         template['id'])
+        published = self._ok(self._post('/api/v1/teacher/assignment-generator/%d/publish' % exam.id))
+        self.assertEqual(published['published_as'], 'homework')
+        homework = exam.bxi_assignment_ids
+        self.assertEqual((homework.batch_id, homework.marks, homework.state), (self.batch, 30, 'publish'))
+        paper = self.env['ir.attachment'].search([('res_model', '=', 'op.assignment'), ('res_id', '=', homework.id)])
+        self.assertEqual(len(paper), 1)
+        self.assertTrue(paper.name.endswith('.pdf'))
+        self.assertIn(b'Total Marks: <strong>30</strong>', paper.raw)
+        self._error(self._post('/api/v1/teacher/assignment-generator/%d/refine' % exam.id, {'instruction': 'x'}),
+                    400, 'already_published')
+        new = self._ok(self._post('/api/v1/teacher/assignment-templates/%d/use' % template['id'],
+                                  {'section_ids': [self.batch.id]}), 201)
+        self.assertEqual(len(new['questions']), 2)
+
+    def test_practice_test_publishes_an_online_test(self):
+        draft = self._generated(assignment_type='practice_test', question_counts={'mcq': 1})
+        exam = self.env['bxi.exam'].browse(draft['id'])
+        exam.question_ids[1:].unlink()
+        self._ok(self._post('/api/v1/teacher/assignment-generator/%d/publish' % exam.id))
+        self.assertEqual(exam.state, 'published')
+        session = self.env['bxi.assessment.session'].search([('exam_id', '=', exam.id)])
+        self.assertEqual(session.student_ids, self.students)
+        self._error(self._post('/api/v1/teacher/assignment-generator', {
+            'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'x',
+            'question_counts': {'essay': 1}}), 400, 'invalid_question_counts')
+
+    # -- notes, visual content, curriculum ---------------------------------------------------
+
+    def test_auto_notes(self):
+        self._ai([{'title': 'Integers', 'summary': 'Whole numbers and negatives.',
+                   'key_points': ['Zero is neither', 'Number line'],
+                   'content_html': '<h2>Integers</h2><p>Body</p>'},
+                  {'title': 'Integers 2', 'summary': 'Again.', 'key_points': ['One'], 'content_html': '<p>New</p>'}])
+        period = self._period(fields.Datetime.now() - timedelta(hours=3))
+        note = self._ok(self._post('/api/v1/teacher/notes/generate', {
+            'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'Integers', 'format_style': 'bullet',
+            'session_id': period.id, 'syllabus_chapter_id': self.chapter.id, 'visible_to_students': False}), 201)
+        self.assertEqual((note['state'], note['source'], note['approved']), ('draft', 'ai', False))
+        self.assertEqual(note['lecture']['id'], period.id)
+        self.assertEqual(note['key_points'], ['Zero is neither', 'Number line'])
+        again = self._ok(self._post('/api/v1/notes/%d/regenerate' % note['id'], {'format_style': 'qa'}))
+        self.assertEqual((again['summary'], again['title']), ('Again.', 'Integers'))
+        approved = self._ok(self._post('/api/v1/notes/%d/approve' % note['id']))
+        self.assertTrue(approved['approved'])
+        edited = self._ok(self._post('/api/v1/notes/%d/update' % note['id'], {'summary': 'Changed'}))
+        self.assertFalse(edited['approved'], 'Editing the text needs a new approval.')
+        published = self._ok(self._post('/api/v1/notes/%d/publish' % note['id']))
+        self.assertTrue(published['approved'])
+        student_notes = self._ok(self._get('/api/v1/notes?student_id=%d' % self.students[0].id, 'tsc_parent',
+                                           'ParentPass1!'))
+        self.assertFalse(student_notes['recent'] + student_notes['today'], 'Hidden from students.')
+        self._ok(self._post('/api/v1/notes/%d/update' % note['id'], {'visible_to_students': True}))
+        student_notes = self._ok(self._get('/api/v1/notes?student_id=%d' % self.students[0].id, 'tsc_parent',
+                                           'ParentPass1!'))
+        self.assertEqual(len(student_notes['recent'] + student_notes['today']), 1)
+        docx = self._get('/api/v1/notes/%d/download?format=docx' % note['id'])
+        self.assertEqual(docx.status_code, 200)
+        self.assertIn(b'Changed', zipfile.ZipFile(io.BytesIO(docx.content)).read('word/document.xml'))
+        other = self._period(fields.Datetime.now() - timedelta(hours=1))
+        other.faculty_id = self.other_faculty
+        self._error(self._post('/api/v1/notes/%d/update' % note['id'], {'session_id': other.id}), 400,
+                    'invalid_session_id')
+
+    def test_visual_content(self):
+        created = self._ok(self._post('/api/v1/teacher/visual-content', {
+            'title': 'Number line', 'class_id': self.course.id, 'subject_id': self.maths.id,
+            'section_ids': [self.batch.id], 'chapter_id': self.chapter.id, 'content_type': 'diagram',
+            'attachments': [{'name': 'line.png', 'data': PNG, 'mimetype': 'image/png'}],
+            'labels': [{'text': 'Zero', 'x': 50, 'y': 50}, {'text': 'Negatives', 'x': 20, 'y': 50}],
+            'interactions': {'zoom': True, 'show_labels': False, 'step_through': True}, 'mode': 'interactive'}), 201)
+        self.assertEqual(created['source']['kind'], 'file')
+        self.assertEqual(len(created['labels']), 2)
+        self.assertFalse(created['interactions']['show_labels'])
+        content_id = created['id']
+        self.assertFalse(self._ok(self._get('/api/v1/student/visual-content?student_id=%d' % self.students[0].id,
+                                            'tsc_parent', 'ParentPass1!'))['visual_content'])
+        self._ok(self._post('/api/v1/teacher/visual-content/%d/publish' % content_id))
+        seen = self._ok(self._get('/api/v1/student/visual-content?student_id=%d' % self.students[0].id,
+                                  'tsc_parent', 'ParentPass1!'))
+        self.assertEqual(seen['visual_content'][0]['id'], content_id)
+        file_resp = self._get('/api/v1/visual-content/%d/file' % content_id, 'tsc_parent', 'ParentPass1!')
+        self.assertEqual(file_resp.status_code, 200)
+        self._error(self._post('/api/v1/teacher/visual-content/%d/update' % content_id, {'title': 'x'},
+                               'tsc_other', 'OtherPass1!'), 403, 'forbidden')
+        self._error(self._post('/api/v1/teacher/visual-content/%d/update' % content_id,
+                               {'labels': [{'text': 'Bad', 'x': 150, 'y': 0}]}), 400, 'validation_error')
+        updated = self._ok(self._post('/api/v1/teacher/visual-content/%d/update' % content_id,
+                                      {'url': 'https://example.com/sim', 'remove_file': True}))
+        self.assertEqual(updated['source'], {'kind': 'url', 'url': 'https://example.com/sim', 'file': None})
+
+    def test_curriculum_cards(self):
+        board = self.env['bxi.board'].create({'name': 'Tsc CBSE'})
+        curriculum = self.env['bxi.curriculum'].create({'name': 'Tsc CBSE 2026', 'board_id': board.id,
+                                                        'description': 'x', 'class_ids': [(6, 0, self.course.ids)]})
+        empty = self._ok(self._get('/api/v1/teacher/curriculum'))
+        self.assertEqual(len(empty['cards']), 1)
+        self.assertFalse(empty['cards'][0]['has_details'])
+        self.assertEqual(empty['cards'][0]['topics'][0]['name'], 'Integers')
+        self._error(self._post('/api/v1/academic/curriculum-subjects', {'curriculum_id': curriculum.id}), 403,
+                    'forbidden')
+        card = self._ok(self._post('/api/v1/academic/curriculum-subjects', {
+            'curriculum_id': curriculum.id, 'class_id': self.course.id, 'subject_id': self.maths.id,
+            'academic_year_id': self.year.id, 'code': '041', 'exam_duration': 180, 'total_marks': 80,
+            'exam_date': '2027-03-10'}, 'tsc_coord', 'CoordPass1!'), 201)
+        cards = self._ok(self._get('/api/v1/teacher/curriculum'))['cards']
+        self.assertEqual(len(cards), 1)
+        self.assertEqual((cards[0]['code'], cards[0]['total_time_label'], cards[0]['total_marks']),
+                         ('041', '3 Hours', 80))
+        xlsx = self._get('/api/v1/teacher/curriculum/export?format=xlsx')
+        self.assertEqual(xlsx.status_code, 200)
+        self.assertTrue(xlsx.content.startswith(b'PK'))
+        pdf = self._get('/api/v1/teacher/curriculum/export')
+        self.assertEqual(pdf.status_code, 200, pdf.text[:300])
+        self.assertIn('.pdf', pdf.headers['Content-Disposition'])
+        self.assertIn(b'041', pdf.content)
+        self._error(self._post('/api/v1/academic/curriculum-subjects/%d/update' % card['id'],
+                               {'theory_marks': 90}, 'tsc_coord', 'CoordPass1!'), 400, 'validation_error')
+        self._ok(self._post('/api/v1/academic/curriculum-subjects/%d/delete' % card['id'], {}, 'tsc_coord',
+                            'CoordPass1!'))
+
+    def test_assessment_hub(self):
+        hub = self._ok(self._get('/api/v1/teacher/assessment-hub'))
+        self.assertEqual([t['key'] for t in hub['tiles']], [
+            'assignment_generator', 'submissions', 'instant_report', 'exam_management', 'performance'])

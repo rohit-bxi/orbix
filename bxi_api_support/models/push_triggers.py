@@ -208,11 +208,17 @@ class ResourceCalendarLeaves(models.Model):
                                         and l.date_to >= fields.Datetime.now())
         if not holidays:
             return
-        students = self.env['op.student.course'].sudo().search([('state', '=', 'running')]).student_id
+        enrollments = self.env['op.student.course'].sudo().search([('state', '=', 'running')])
         teachers = self.env['op.faculty'].sudo().search([('user_id', '!=', False)]).user_id
-        users = (students._bxi_family_users() | teachers).filtered('active')
+        everyone = (enrollments.student_id._bxi_family_users() | teachers).filtered('active')
         tz = pytz.timezone(self.env.company.sudo().resource_calendar_id.tz or 'UTC')
         for holiday in holidays:
+            # A holiday for some classes only (Academic Planner's "Applicable To")
+            # goes to those classes' families; teachers hear of every holiday.
+            users = everyone
+            if holiday.bxi_class_ids:
+                students = enrollments.filtered(lambda e, h=holiday: e.course_id in h.bxi_class_ids).student_id
+                users = (students._bxi_family_users() | teachers).filtered('active')
             first = pytz.utc.localize(holiday.date_from).astimezone(tz).date()
             last = pytz.utc.localize(holiday.date_to).astimezone(tz).date()
             if first == last:

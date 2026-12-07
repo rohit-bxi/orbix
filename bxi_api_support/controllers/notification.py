@@ -9,7 +9,7 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
 
 from .assignment import DONE_SUBMISSION_STATES, _student_tasks
-from .common import date_str, get_app_student, parse_pagination, json_body
+from .common import date_str, get_app_student, get_own_faculty, parse_pagination, json_body
 
 PLATFORMS = ('android', 'ios', 'web')
 
@@ -17,13 +17,14 @@ PLATFORMS = ('android', 'ios', 'web')
 # created with (bxi_api_support/models/push_triggers.py and the student
 # app's notes, doubts and community). Anything else is "system".
 TABS = {
-    'assignments': ('homework', 'project', 'homework_reminder', 'study_reminder', 'doubt', 'note', 'lecture'),
-    'exams': ('exam', 'result'),
+    'assignments': ('homework', 'project', 'homework_reminder', 'study_reminder', 'doubt', 'note', 'lecture',
+                    'submission', 'lesson_plan', 'visual_content'),
+    'exams': ('exam', 'result', 'marks_due', 'test_tomorrow'),
     'announcements': ('announcement', 'event', 'ptm', 'community', 'holiday'),
     'achievements': ('certificate', 'achievement'),
 }
 TAB_NAMES = tuple(TABS) + ('system',)
-URGENT = ('absence', 'fee_due', 'security')
+URGENT = ('absence', 'fee_due', 'security', 'marks_due')
 # Urgent only while the homework it is about is still to hand in.
 URGENT_WHILE_OPEN = ('homework_reminder',)
 TAB_LABELS = {'assignments': 'Assignment', 'exams': 'Exam', 'announcements': 'Announcement',
@@ -58,6 +59,12 @@ ACTIONS = {
     'meeting': ('View Details', 'meeting'),
     'security': ('Review', 'security'),
     'face_login': ('Review', 'security'),
+    # Teachers.
+    'submission': ('Review', 'submission_review'),
+    'lesson_plan': ('View Lesson Plan', 'lesson_plan'),
+    'marks_due': ('Enter Marks', 'exam_marks'),
+    'test_tomorrow': ('View Details', 'exam_management'),
+    'visual_content': ('View Content', 'visual_content'),
 }
 
 
@@ -121,6 +128,28 @@ def _notification_dict(notification, urgent_ids=None):
             'res_model': notification.res_model or None,
             'res_id': notification.res_id or None,
         },
+    }
+
+
+def _teacher_quick_actions(env):
+    """The teacher's Quick Actions: hand-ins to review, reviewed today,
+    papers to mark and classes today (0 for anyone else)."""
+    teacher = get_own_faculty(env)
+    if not teacher:
+        return {'submissions_to_review': 0, 'reviewed_today': 0, 'marks_to_enter': 0, 'classes_today': 0}
+    today = fields.Date.context_today(env.user)
+    start, end = env['bxi.academic.planner'].sudo()._utc_bounds(today, today)
+    Line = env['op.assignment.sub.line'].sudo()
+    return {
+        'submissions_to_review': Line.search_count([('assignment_id.faculty_id', '=', teacher.id),
+                                                    ('state', '=', 'submit')]),
+        'reviewed_today': Line.search_count([('assignment_id.faculty_id', '=', teacher.id), ('state', '=', 'accept'),
+                                             ('bxi_reviewed_on', '>=', start), ('bxi_reviewed_on', '<=', end)]),
+        'marks_to_enter': env['op.exam'].sudo().search_count([('responsible_id', 'in', teacher.ids),
+                                                              ('state', '=', 'held')]),
+        'classes_today': env['op.session'].sudo().search_count([('faculty_id', '=', teacher.id),
+                                                                ('session_date', '=', today),
+                                                                ('state', '!=', 'cancel')]),
     }
 
 
@@ -211,6 +240,7 @@ class BxiApiSupportNotificationController(http.Controller):
                 1 for a, _sub, status in tasks
                 if status in ('due_today', 'upcoming') and a.submission_date and a.submission_date <= soon])
             quick['completed_tasks'] = len([1 for _a, _sub, status in tasks if status == 'completed'])
+        quick.update(_teacher_quick_actions(request.env))
         return api_response({'all': Notification.search_count(mine), 'unread': Notification.search_count(unread),
                              'tabs': tabs, 'quick_actions': quick})
 
