@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Help & Support',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Education',
     'summary': 'Student/Parent/Teacher support tickets (via the generic helpdesk app) and a simple FAQ list, via the Orbix API',
     'description': """
@@ -24,6 +24,9 @@
           order) with a list endpoint filterable by audience and searchable.
         - The support desk's contact details and opening hours (company
           settings) for the app's Contact Support / Support Hours.
+        - Help categories (the Help screen's cards), featured FAQs with
+          video guides, and Live Chat on top of a helpdesk ticket: the
+          desk's public replies are pushed to the app.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -31,6 +34,7 @@
     'depends': [
         'base',
         'bxi_api',
+        'bxi_notification_gateway',
         'helpdesk',
         'openeducat_core',
         'openeducat_parent',
@@ -38,7 +42,10 @@
     'data': [
         'security/ir.model.access.csv',
         'data/helpdesk_team_data.xml',
+        'data/help_data.xml',
         'views/faq_views.xml',
+        'views/help_category_views.xml',
+        'views/helpdesk_ticket_views.xml',
         'views/res_company_views.xml',
     ],
     'installable': True,

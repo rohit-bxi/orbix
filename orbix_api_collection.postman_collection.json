@@ -1637,7 +1637,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/support/faqs?category=general",
+              "raw": "{{base_url}}/api/v1/support/faqs?category_id={{help_category_id}}",
               "host": [
                 "{{base_url}}"
               ],
@@ -1649,13 +1649,41 @@
               ],
               "query": [
                 {
-                  "key": "category",
-                  "value": "general",
-                  "description": "Optional category filter"
+                  "key": "category_id",
+                  "value": "{{help_category_id}}",
+                  "description": "One help card's FAQs"
+                },
+                {
+                  "key": "featured",
+                  "value": "1",
+                  "description": "Only the Help screen's own list",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "password",
+                  "description": "Search box",
+                  "disabled": true
+                },
+                {
+                  "key": "audience",
+                  "value": "student",
+                  "description": "Defaults to the caller's role",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "offset",
+                  "value": "0",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Requires auth. ?q= searches questions and answers."
+            "description": "Requires auth. Defaults to the caller's role (a student gets student + all FAQs). Each FAQ has category, featured, video_url and files (download with the file url)."
           },
           "response": []
         },
@@ -1692,7 +1720,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subject\": \"Unable to mark attendance\",\n  \"description\": \"The attendance screen crashes when I select a section.\",\n  \"category_tag_id\": {{tag_id}}\n}"
+              "raw": "{\n  \"subject\": \"Unable to mark attendance\",\n  \"description\": \"The attendance screen crashes when I select a section.\",\n  \"category_tag_id\": {{tag_id}},\n  \"channel\": \"app\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/support/tickets",
@@ -1706,7 +1734,7 @@
                 "tickets"
               ]
             },
-            "description": "Requires auth. description and category_tag_id are optional."
+            "description": "Requires auth. description, category_tag_id and channel (app | email | chat; Email Support sends \"email\") are optional."
           },
           "response": []
         },
@@ -1794,6 +1822,132 @@
               ]
             },
             "description": "email, phone, live_chat (opens a ticket), weekly hours and currently_open, from the company form tab \"Help & Support\"."
+          },
+          "response": []
+        },
+        {
+          "name": "Help Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/support/help-categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support",
+                "help-categories"
+              ]
+            },
+            "description": "Requires auth. The cards at the top of the Help screen for the caller's role: name, subtitle, icon, color, action (faqs = open its FAQs, contact = scroll to Contact Support) and faq_count."
+          },
+          "response": []
+        },
+        {
+          "name": "FAQ Guide File",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/support/faqs/:faq_id/files/:file_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support",
+                "faqs",
+                ":faq_id",
+                "files",
+                ":file_id"
+              ]
+            },
+            "description": "Requires auth. A guide attached to an FAQ the caller can see (the url in the FAQ's files)."
+          },
+          "response": []
+        },
+        {
+          "name": "Ticket Messages (poll)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/messages?after_id=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support",
+                "tickets",
+                ":ticket_id",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "after_id",
+                  "value": "0",
+                  "description": "Last message id the app has"
+                }
+              ]
+            },
+            "description": "Requires auth. The conversation oldest first; after_id = the last message id the app has. Internal notes of the desk are never returned."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Live Chat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/support/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support",
+                "chat"
+              ]
+            },
+            "description": "Requires auth. The caller's open chat with its messages, or null, plus currently_open."
+          },
+          "response": []
+        },
+        {
+          "name": "Start Live Chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/support/chat",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "support",
+                "chat"
+              ]
+            },
+            "description": "Requires auth. Start Chat: reuses the open chat or starts one (201); body is optional. Send more with Reply To Ticket, poll with Ticket Messages. The desk's replies also arrive as push notifications (category support_reply). 403 live_chat_disabled when the school turned chat off.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Hello, I need help with my homework upload.\"\n}"
+            }
           },
           "response": []
         }
@@ -22238,10 +22392,10 @@
                     "preferences"
                   ]
                 },
-                "description": "Requires auth. Keys not sent keep their value.",
+                "description": "Requires auth. Keys not sent keep their value. privacy: data_analytics and location_services switches (both start off).",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"notifications\": {\n    \"grade_updates\": false\n  },\n  \"app\": {\n    \"theme\": \"dark\",\n    \"offline_mode\": true,\n    \"language\": \"en_US\"\n  }\n}",
+                  "raw": "{\n  \"notifications\": {\n    \"grade_updates\": false\n  },\n  \"app\": {\n    \"theme\": \"dark\",\n    \"offline_mode\": true,\n    \"language\": \"en_US\"\n  },\n  \"privacy\": {\n    \"data_analytics\": true,\n    \"location_services\": false\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22509,6 +22663,266 @@
                       "language": "json"
                     }
                   }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Download My Data - status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/data-export",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "data-export"
+                  ]
+                },
+                "description": "Requires auth. Latest request or null. state: requested / ready (download_url until expires_at, 7 days) / failed / expired."
+              },
+              "response": []
+            },
+            {
+              "name": "Download My Data - request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/data-export",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "data-export"
+                  ]
+                },
+                "description": "Requires auth. Request Data: 201 with state requested; the ZIP is built in the background and a push (category data_export) says when it is ready. The active request comes back while one exists; 429 too_soon more than once a day.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Download My Data - file",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/data-export/file?token=:token",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "data-export",
+                    "file"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "",
+                      "description": "From download_url"
+                    }
+                  ]
+                },
+                "description": "No login header: open the download_url from the status. 403 invalid_link / link_expired.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Account - status",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/account/deletion-request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "account",
+                    "deletion-request"
+                  ]
+                },
+                "description": "Requires auth. Latest deletion request or null: pending / approved / rejected (decision_note) / cancelled."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Account - request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/account/deletion-request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "account",
+                    "deletion-request"
+                  ]
+                },
+                "description": "Requires auth. The password again plus an optional reason. The school office decides; approval closes the login and erases app data, school records stay. 400 invalid_password, 409 already_requested, 403 for administrator accounts.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"password\": \"{{password}}\",\n  \"reason\": \"We are moving to another city.\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Account - cancel",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/me/account/deletion-request/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "me",
+                    "account",
+                    "deletion-request",
+                    "cancel"
+                  ]
+                },
+                "description": "Requires auth. Withdraw a pending request.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Office - Account Deletion Requests",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/account-deletion-requests?state=pending",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "account-deletion-requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "pending",
+                      "description": "Optional"
+                    }
+                  ]
+                },
+                "description": "School office. Newest first, ?state= pending | approved | rejected | cancelled, limit/offset."
+              },
+              "response": []
+            },
+            {
+              "name": "Office - Approve Deletion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/account-deletion-requests/:request_id/approve",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "account-deletion-requests",
+                    ":request_id",
+                    "approve"
+                  ]
+                },
+                "description": "School office. Archives the login, revokes its sessions, removes devices, face login, 2FA, app settings and app usage. School records stay.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Office - Reject Deletion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/account-deletion-requests/:request_id/reject",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "account-deletion-requests",
+                    ":request_id",
+                    "reject"
+                  ]
+                },
+                "description": "School office. The note is sent to the account holder as a notification.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"Please clear the pending fees first.\"\n}"
                 }
               },
               "response": []

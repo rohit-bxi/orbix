@@ -68,6 +68,12 @@ class ResUsers(models.Model):
                                        groups='base.group_system',
                                        help='Why no face could be built from the record photo (e.g. no_face).')
 
+    def _bxi_erase_app_data(self):
+        """A closed account loses its face login too."""
+        super()._bxi_erase_app_data()
+        self.env['bxi.face.enrolment'].sudo().with_context(active_test=False).search(
+            [('user_id', '=', self.id)]).unlink()
+
     @api.model_create_multi
     def create(self, vals_list):
         users = super().create(vals_list)

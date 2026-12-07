@@ -67,3 +67,4 @@ from . import student_documents
 from . import student_badges
 from . import student_projects
 from . import admin_student_documents
+from . import account_privacy

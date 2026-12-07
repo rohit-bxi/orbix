@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_bxi_account_deletion_request_list" model="ir.ui.view">
+        <field name="name">bxi.account.deletion.request.list</field>
+        <field name="model">bxi.account.deletion.request</field>
+        <field name="arch" type="xml">
+            <list string="Account Deletion Requests" decoration-info="state == 'pending'"
+                  decoration-muted="state in ('cancelled', 'rejected')">
+                <field name="create_date" string="Asked On"/>
+                <field name="name"/>
+                <field name="login"/>
+                <field name="roles"/>
+                <field name="state"/>
+                <field name="decided_by_id" optional="hide"/>
+                <field name="decided_at" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_bxi_account_deletion_request_form" model="ir.ui.view">
+        <field name="name">bxi.account.deletion.request.form</field>
+        <field name="model">bxi.account.deletion.request</field>
+        <field name="arch" type="xml">
+            <form string="Account Deletion Request">
+                <header>
+                    <button name="action_approve" type="object" string="Approve and Close Account"
+                            class="btn-primary" invisible="state != 'pending'"
+                            confirm="The login is archived and its app data (sign-ins, devices, settings, app usage, face login) erased. School records stay. Continue?"/>
+                    <button name="action_reject" type="object" string="Reject" invisible="state != 'pending'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,approved"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="user_id" readonly="1"/>
+                            <field name="login"/>
+                            <field name="roles"/>
+                            <field name="create_date" string="Asked On"/>
+                        </group>
+                        <group>
+                            <field name="decided_by_id"/>
+                            <field name="decided_at"/>
+                        </group>
+                    </group>
+                    <group string="Reason">
+                        <field name="reason" nolabel="1" readonly="1" colspan="2"/>
+                    </group>
+                    <group string="Note to the account holder">
+                        <field name="decision_note" nolabel="1" colspan="2" readonly="state != 'pending'"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_bxi_account_deletion_request" model="ir.actions.act_window">
+        <field name="name">Account Deletion Requests</field>
+        <field name="res_model">bxi.account.deletion.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+    </record>
+
+    <record id="view_bxi_account_deletion_request_search" model="ir.ui.view">
+        <field name="name">bxi.account.deletion.request.search</field>
+        <field name="model">bxi.account.deletion.request</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/>
+                <filter name="pending" string="Waiting" domain="[('state', '=', 'pending')]"/>
+            </search>
+        </field>
+    </record>
+
+    <menuitem id="menu_bxi_account_deletion_request" name="Account Deletion Requests"
+              parent="openeducat_core.menu_op_general_student"
+              action="action_bxi_account_deletion_request" sequence="70"
+              groups="openeducat_core.group_op_back_office_admin"/>
+</odoo>
