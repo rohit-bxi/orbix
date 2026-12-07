@@ -179,6 +179,17 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         self._assert_error(self._post(dict(values, mother_phone='+91 98000 33333')), 409, 'already_applied')
         self._application(self._post(dict(values, mother_phone='9800077777')))
 
+    def test_office_completes_without_section(self):
+        record = self._application(self._post(self._fields(first_name='Nosection')))
+        headers, url = self._admin(), '/api/v1/onboarding/%s' % record.id
+        for _step in range(2):
+            resp = self.url_open(url + '/next', headers=headers, method='POST')
+            self.assertEqual(resp.status_code, 200, resp.text)
+        done = self.url_open(url + '/complete', headers=headers, method='POST')
+        self.assertEqual(done.status_code, 200, done.text)
+        enrollment = self.env['op.student'].browse(done.json()['data']['student_id']).course_detail_ids
+        self.assertEqual((enrollment.course_id, enrollment.batch_id), (self.course, self.env['op.batch']))
+
     def test_office_completes_without_father(self):
         record = self._application(self._post(self._fields(**self._without('father'))))
         headers, url = self._admin(), '/api/v1/onboarding/%s' % record.id

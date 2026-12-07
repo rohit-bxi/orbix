@@ -185,12 +185,21 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
             {'requests': [_deletion_dict(d, staff=True) for d in Deletion.search(domain, limit=limit, offset=offset)]},
             meta={'total': Deletion.search_count(domain), 'limit': limit, 'offset': offset})
 
-    @http.route('/api/v1/admin/account-deletion-requests/<int:request_id>/<any(approve,reject):decision>',
-                type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route('/api/v1/admin/account-deletion-requests/<int:request_id>/approve', type='http', auth='public',
+                methods=['POST'], csrf=False)
     @require_auth
-    def decide_deletion(self, request_id, decision, **kwargs):
-        """{"note"}: told to the account holder when rejected. Approving
-        archives the login and erases its app data."""
+    def approve_deletion(self, request_id, **kwargs):
+        """Archives the login and erases its app data; {"note"} optional."""
+        return self._decide_deletion(request_id, 'approve')
+
+    @http.route('/api/v1/admin/account-deletion-requests/<int:request_id>/reject', type='http', auth='public',
+                methods=['POST'], csrf=False)
+    @require_auth
+    def reject_deletion(self, request_id, **kwargs):
+        """{"note"}: told to the account holder."""
+        return self._decide_deletion(request_id, 'reject')
+
+    def _decide_deletion(self, request_id, decision):
         if not _is_office(request.env.user):
             return api_error('Only the school office can decide these requests.', status=403, code='forbidden')
         payload = json_body()

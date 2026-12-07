@@ -402,7 +402,6 @@ class BxiStudentOnboarding(models.Model):
                 'admission_number': _('Admission Number'),
                 'admission_date': _('Admission Date'),
                 'course_id': _('Class'),
-                'batch_id': _('Section'),
                 'enrollment_status': _('Status'),
             })
             self.state = 'documents'
