@@ -9,7 +9,10 @@ microphone is the phone's speech-to-text: the app sends the text.
 Every message sent is a paid call to the AI connection set up for test
 questions (Settings > Assessments & Exams)."""
 import base64
+import io
 import mimetypes
+
+from PIL import Image
 
 from odoo import fields, http
 from odoo.exceptions import UserError
@@ -18,6 +21,7 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, parse_request, require_auth,
 )
+from odoo.addons.bxi_assessment_hub.models.ai_client import BxiAiTimeoutError
 from odoo.addons.bxi_teacher_workspace.models.ai_writer import markdown_html, split_marks
 
 from .common import (
@@ -25,6 +29,7 @@ from .common import (
     school_context,
 )
 from .planner import _is_staff
+from .study_notes import _not_teaching, _teaches
 
 KINDS = ('assistant', 'lesson_plan', 'assignment', 'notes')
 SAVE_AS = ('lesson_plan', 'assignment', 'note')
@@ -38,10 +43,19 @@ class AiFailed(Exception):
     """An AI call failed: kept apart from UserError so that atomic() does
     not report it as a 400 validation error."""
 
+    def __init__(self, message, timeout=False):
+        super().__init__(message)
+        self.timeout = timeout
+
 
 def ai_error(exc):
-    """The API answer for a failed AI call."""
-    return api_error(str(exc.args[0] if exc.args else exc), status=502, code='ai_error')
+    """The API answer for a failed AI call: 504 ai_timeout when the AI took
+    too long (the app may suggest fewer questions or a shorter text), else
+    502 ai_error."""
+    message = str(exc.args[0] if exc.args else exc)
+    if getattr(exc, 'timeout', False) or isinstance(exc, BxiAiTimeoutError):
+        return api_error(message, status=504, code='ai_timeout')
+    return api_error(message, status=502, code='ai_error')
 
 
 def run_ai(func, *args, **kwargs):
@@ -49,7 +63,8 @@ def run_ai(func, *args, **kwargs):
     try:
         return func(*args, **kwargs)
     except UserError as exc:
-        raise AiFailed(str(exc.args[0] if exc.args else exc)) from exc
+        raise AiFailed(str(exc.args[0] if exc.args else exc),
+                       timeout=isinstance(exc, BxiAiTimeoutError)) from exc
 
 
 def ai_atomic(func):
@@ -65,14 +80,36 @@ def can_use_ai(env):
     return bool(get_own_faculty(env)) or _is_staff(env.user)
 
 
+def upload_mimetype(upload):
+    """The upload's declared type, or the one its name suggests."""
+    mimetype = upload.get('mimetype') or 'application/octet-stream'
+    if mimetype == 'application/octet-stream':
+        mimetype = mimetypes.guess_type(upload['name'])[0] or mimetype
+    return mimetype
+
+
+def check_images(files):
+    """400 invalid_image for a picture that cannot be read, e.g. one cut
+    short in the upload: Odoo would otherwise fail on it while saving."""
+    for upload in files:
+        mimetype = upload_mimetype(upload)
+        if not mimetype.startswith('image/') or mimetype == 'image/svg+xml':
+            continue
+        try:
+            with Image.open(io.BytesIO(upload['content'])) as image:
+                image.load()
+        except Exception:  # noqa: BLE001 - any decoding failure means a bad file
+            return api_error('%s could not be read as a picture.' % upload['name'], status=400,
+                             code='invalid_image')
+    return None
+
+
 def store_files(files, res_model=None, res_id=0):
     """ir.attachment records for parsed upload files."""
     Attachment = request.env['ir.attachment'].sudo()
     records = Attachment
     for f in files:
-        mimetype = f.get('mimetype') or 'application/octet-stream'
-        if mimetype == 'application/octet-stream':
-            mimetype = mimetypes.guess_type(f['name'])[0] or mimetype
+        mimetype = upload_mimetype(f)
         records |= Attachment.create({
             'name': f['name'], 'datas': base64.b64encode(f['content']), 'mimetype': mimetype,
             'res_model': res_model or False, 'res_id': res_id or 0,
@@ -86,7 +123,7 @@ def check_files(files):
     if any(len(f['content']) > MAX_FILE_BYTES for f in files):
         return api_error('Each file must be %d MB or smaller.' % (MAX_FILE_BYTES // (1024 * 1024)), status=413,
                          code='file_too_large')
-    return None
+    return check_images(files)
 
 
 def _file_list(message):
@@ -350,10 +387,12 @@ class BxiApiSupportTeacherAiController(http.Controller):
     def save(self, message_id, **kwargs):
         """Save an AI answer: {"as": "lesson_plan" | "assignment" | "note",
         "class_id", "subject_id", "section_id"?, "chapter_id"?, "title"?}
-        plus, for a lesson plan, "start_date"? / "end_date"? (default
-        today). A lesson plan goes for review; an assignment becomes an
+        plus, for a lesson plan, "start_date"? (default today) /
+        "end_date"? (default the start date) and "quarter_id"? (default the term covering the start
+        date). A lesson plan goes for review; an assignment becomes an
         Assignment Generator draft; notes a draft note. The lesson plan
-        and the assignment are one more AI call each."""
+        and the assignment are one more AI call each. 403
+        not_your_subject for a class and subject you do not teach."""
         env = request.env
         message = env['bxi.ai.message'].sudo().browse(message_id).exists()
         if not message or message.conversation_id.user_id != env.user:
@@ -391,6 +430,28 @@ class BxiApiSupportTeacherAiController(http.Controller):
             return api_error('The section must belong to the class.', status=400, code='section_not_in_class')
         if chapter and (chapter.class_id, chapter.subject_id) != (course, subject):
             return api_error('The chapter must be from the class and subject.', status=400, code='chapter_mismatch')
+        if not _teaches(env, context, course.id, subject.id):
+            return _not_teaching()
+        # Everything is checked before the AI is asked (each call is paid).
+        today = fields.Date.context_today(env.user)
+        dates = {}
+        for key in ('start_date', 'end_date'):
+            # The end date defaults to the start date, the start date to today.
+            default = dates.get('start_date', today)
+            dates[key], error = parse_date(payload[key], key) if payload.get(key) else (default, None)
+            if error:
+                return error
+        quarter = env['op.academic.term']
+        if kind == 'lesson_plan':
+            if dates['end_date'] < dates['start_date']:
+                return api_error('end_date cannot be before start_date.', status=400, code='invalid_dates')
+            quarter, error = resolve_record(env, 'op.academic.term', payload.get('quarter_id'), 'quarter_id')
+            if error:
+                return error
+            quarter = quarter or env['bxi.lesson.plan']._bxi_quarter_for(dates['start_date'])
+            if not quarter:
+                return api_error('No academic term (quarter) covers the start date: add one first, or send '
+                                 'quarter_id.', status=400, code='no_quarter')
         spec = {'class_name': course.name, 'subject_name': subject.name, 'chapter': chapter.name if chapter else None}
         title = str(payload.get('title') or '').strip() or conversation.name
         Writer = env['bxi.teacher.ai'].sudo()
@@ -401,12 +462,6 @@ class BxiApiSupportTeacherAiController(http.Controller):
                 rows = Writer.questions_from_text(message.content or '', spec)
         except UserError as exc:
             return ai_error(exc)
-        today = fields.Date.context_today(env.user)
-        dates = {}
-        for key in ('start_date', 'end_date'):
-            dates[key], error = parse_date(payload[key], key) if payload.get(key) else (today, None)
-            if error:
-                return error
 
         def create():
             if kind == 'lesson_plan':
@@ -426,7 +481,7 @@ class BxiApiSupportTeacherAiController(http.Controller):
                     'resources': structured.get('resources') or '-',
                     'assessment_method': structured.get('assessment_method') or '-',
                     'start_date': dates['start_date'], 'end_date': dates['end_date'],
-                    'plan_date': dates['start_date'], 'line_ids': lines,
+                    'plan_date': dates['start_date'], 'quarter_id': quarter.id, 'line_ids': lines,
                 })
             elif kind == 'assignment':
                 record = env['bxi.exam'].sudo().create({

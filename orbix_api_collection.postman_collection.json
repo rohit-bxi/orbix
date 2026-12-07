@@ -26543,7 +26543,7 @@
     },
     {
       "name": "Teacher App Screens (bxi_api_support)",
-      "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI (New AI Chat with a message, Send AI Message, Save AI Answer as a lesson plan or assignment, Generate / Regenerate / Refine Assignment, Generate / Regenerate Notes) use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, and nothing is kept then.",
+      "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, or 504 ai_timeout when it is too slow to answer within the request time limit (suggest fewer questions or a shorter text), and nothing is kept then.",
       "item": [
         {
           "name": "Dashboard & My Classes",
@@ -27560,10 +27560,10 @@
                     }
                   ]
                 },
-                "description": "Save an AI answer: {\"as\": \"lesson_plan\" | \"assignment\" | \"note\", \"class_id\", \"subject_id\", \"section_id\"?, \"chapter_id\"?, \"title\"?} plus, for a lesson plan, \"start_date\"? / \"end_date\"? (default today). A lesson plan goes for review; an assignment becomes an Assignment Generator draft; notes a draft note. The lesson plan and the assignment are one more AI call each.",
+                "description": "Save an AI answer: {\"as\": \"lesson_plan\" | \"assignment\" | \"note\", \"class_id\", \"subject_id\", \"section_id\"?, \"chapter_id\"?, \"title\"?} plus, for a lesson plan, \"start_date\"? (default today) / \"end_date\"? (default the start date) and \"quarter_id\"? (default the term covering the start date). A lesson plan goes for review; an assignment becomes an Assignment Generator draft; notes a draft note. The lesson plan and the assignment are one more AI call each. 403 not_your_subject for a class and subject you do not teach.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"as\": \"lesson_plan\",\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"section_id\": \"{{section_id}}\",\n  \"chapter_id\": \"{{chapter_id}}\",\n  \"title\": \"Integers - warm-ups\",\n  \"start_date\": \"2026-12-08\",\n  \"end_date\": \"2026-12-08\"\n}"
+                  "raw": "{\n  \"as\": \"lesson_plan\",\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"section_id\": \"{{section_id}}\",\n  \"chapter_id\": \"{{chapter_id}}\",\n  \"title\": \"Integers - warm-ups\",\n  \"start_date\": \"2026-12-08\",\n  \"end_date\": \"2026-12-08\",\n  \"quarter_id\": \"{{quarter_id}}\"\n}"
                 }
               },
               "response": []
@@ -29585,6 +29585,10 @@
     },
     {
       "key": "visual_content_id",
+      "value": "1"
+    },
+    {
+      "key": "quarter_id",
       "value": "1"
     }
   ]

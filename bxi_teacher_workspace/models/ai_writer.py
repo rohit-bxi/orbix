@@ -328,6 +328,9 @@ class BxiTeacherAi(models.AbstractModel):
             try:
                 data = self._ask_json(self._mixed_prompt(spec, counts), max_tokens=min(8000, 450 * sum(
                     counts.values()) + 800))
+            except BxiAiTimeoutError:
+                # No time is left in this request for the calls per type.
+                raise
             except BxiAiContentError:
                 data = None
             for row in (parse_question(item) for item in (data if isinstance(data, list) else [])):
@@ -343,6 +346,8 @@ class BxiTeacherAi(models.AbstractModel):
                 try:
                     data = self._ask_json(self._question_prompt(spec, qtype, want, [r['question_text'] for r in got]),
                                           max_tokens=min(8000, 400 * want + 800))
+                except BxiAiTimeoutError:
+                    raise
                 except BxiAiContentError:
                     failures += 1
                     continue

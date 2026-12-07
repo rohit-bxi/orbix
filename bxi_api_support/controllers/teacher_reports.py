@@ -24,6 +24,7 @@ ATTENDANCE_BANDS = (('90_plus', 'Attendance 90% or more', 90.0, 101.0),
                     ('75_to_90', 'Attendance 75-90%', 75.0, 90.0),
                     ('below_75', 'Attendance below 75%', 0.0, 75.0))
 TREND_MONTHS = 6
+EXAM_STATUSES = ('upcoming', 'ongoing', 'to_evaluate', 'evaluated', 'cancelled')
 
 
 def _scope(env, kwargs, need_section=True):
@@ -314,6 +315,10 @@ class BxiApiSupportTeacherReportsController(http.Controller):
         to_evaluate, evaluated, cancelled) and how many are evaluated.
         ?section_id, ?subject_id, ?status."""
         env = request.env
+        status = kwargs.get('status')
+        if status and status not in EXAM_STATUSES:
+            return api_error('status must be one of %s.' % ', '.join(EXAM_STATUSES), status=400,
+                             code='invalid_status')
         teacher, staff, section, subject, error = self._exam_scope(env, kwargs)
         if error:
             return error
@@ -364,7 +369,6 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'status': self._test_status(session, today), 'state': session.state,
             })
         overview = Counter(item['status'] for item in items)
-        status = kwargs.get('status')
         if status:
             items = [i for i in items if i['status'] == status]
         items.sort(key=lambda i: i['start_datetime'] or '', reverse=True)
@@ -416,6 +420,17 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'evaluated': evaluated,
                 'note': attendee.note or None,
             })
+        # Students of the section without a marks line yet (lines are made
+        # when marks are entered) are listed as not evaluated.
+        unmarked = section_students(env, exam.batch_id) - exam.attendees_line.student_id
+        more = running_enrollments(env, unmarked)
+        for student in unmarked:
+            students.append({
+                'student': ref(student),
+                'roll_number': more.get(student.id) and more[student.id].roll_number or None,
+                'status': None, 'marks': None, 'pct': None, 'grade': None, 'passed': None,
+                'evaluated': False, 'note': None,
+            })
         marks = [a.marks for a in present]
         schedule = exam.session_id.bxi_schedule_id
         chapters = schedule.chapter_ids.filtered(lambda c: c.subject_id == exam.subject_id) if schedule else []
@@ -440,8 +455,8 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'can_enter_marks': exam.state in ('held', 'result_updated'),
             },
             'syllabus_covered': [{'id': c.id, 'name': c.display_name} for c in chapters],
-            'evaluation': {'students': len(students), 'evaluated': len(students) if evaluated else 0,
-                           'pending': 0 if evaluated else len(students),
+            'evaluation': {'students': len(students), 'evaluated': len([s for s in students if s['evaluated']]),
+                           'pending': len([s for s in students if not s['evaluated']]),
                            'absent': len([s for s in students if s['status'] == 'absent'])},
             'result_summary': {
                 'average_marks': round(sum(marks) / len(marks), 1) if marks else None,
