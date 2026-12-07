@@ -190,7 +190,8 @@ class StudentScholarship(models.Model):
             if step.kind == 'application':
                 done, when = sent, self.submitted_date
             elif step.kind == 'documents':
-                done, when = sent or not (missing - {'essay'}), self.submitted_date
+                files = {key for key in missing if key.startswith('document:') or key in DOCUMENT_TYPES}
+                done, when = sent or not files, self.submitted_date
             elif step.kind == 'decision':
                 done, when = decided, self.decision_date or self.approval_date
             else:

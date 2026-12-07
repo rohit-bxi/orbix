@@ -20,6 +20,7 @@ from odoo.tools import mute_logger
 from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, model_error, parse_int, parse_request, require_auth,
 )
+from odoo.addons.bxi_school_scholarship.models.application_form import accepted_types
 from odoo.addons.bxi_school_scholarship.models.scholarship_program import CATEGORIES
 from odoo.addons.bxi_school_scholarship.models.student_scholarship_application import DOCUMENT_TYPES
 
@@ -27,9 +28,9 @@ from .common import atomic, date_str, get_app_student, json_body, parse_paginati
 from .file_links import open_link, send_attachment, send_stream, signed_link
 from .people_account import _checked_file
 from .scholarship import _is_scholarship_staff
-
-BASE = '/api/v1/student/scholarships'
-LINK_SCOPE = 'bxi_api_support.scholarship_file'
+from .scholarship_form import (
+    BASE, LINK_SCOPE, MB, apply_form, check_upload, document_dict, form_dict, form_preview, parse_form,
+)
 # App status -> (approval status in Odoo, label).
 STATUSES = {
     'in_progress': ('draft', 'In Progress'),
@@ -189,6 +190,7 @@ def _program_dict(program, student, detail=False):
         data.update(_about(program, program.award_amount, program.currency_id))
         data['process'] = [{'id': step.id, 'name': step.name, 'description': step.description or None,
                             'kind': step.kind} for step in program.step_ids]
+        data['form'] = form_preview(program)
     return data
 
 
@@ -210,16 +212,6 @@ def _about(program, amount, currency):
         'expected_decision': date_str(program.decision_date),
         'award_applied_on': date_str(program.disbursement_date),
     }
-
-
-def _document_dict(document):
-    attachment = document.attachment_id
-    return dict({
-        'id': document.id, 'doc_type': document.doc_type, 'label': DOCUMENT_TYPES[document.doc_type][0],
-        'name': attachment.name, 'mimetype': attachment.mimetype or None, 'size': attachment.file_size,
-        'uploaded_at': date_str(document.create_date),
-    }, **signed_link(LINK_SCOPE, '%s/files/document/%s' % (BASE[1:], document.id),
-                     document.scholarship_id.student_id, 'document', document.id))
 
 
 def _important_dates(scholarship):
@@ -270,7 +262,8 @@ def _detail(scholarship):
         } for row in scholarship._application_steps()],
         'important_dates': _important_dates(scholarship),
         'essay': scholarship.essay or None,
-        'documents': [_document_dict(d) for d in scholarship.application_document_ids],
+        'documents': [document_dict(d) for d in scholarship.application_document_ids],
+        'application_url': '%s/%s/application' % (BASE, scholarship.id),
         'missing': [{'key': key, 'label': label} for key, label in missing] if draft else [],
         'can_submit': draft and not missing and not refused,
         'cannot_submit_reason': {'code': refused[0], 'message': refused[1]} if draft and refused else None,
@@ -515,7 +508,7 @@ class BxiApiSupportStudentScholarshipsController(http.Controller):
             'bxi_school_scholarship.action_report_award_letter', scholarship.ids)
         return api_file_response(pdf, 'Award Letter - %s.pdf' % scholarship.name.replace('/', '-'))
 
-    @http.route(BASE + '/files/<any("document", "resource"):kind>/<int:file_id>', type='http', auth='public',
+    @http.route(BASE + '/files/<any("document", "resource", "answer"):kind>/<int:file_id>', type='http', auth='public',
                 methods=['GET'], csrf=False)
     def open_file(self, kind, file_id, token=None, download=None, **kwargs):
         """The file behind a view_url / download_url (no login header):
@@ -528,6 +521,11 @@ class BxiApiSupportStudentScholarshipsController(http.Controller):
             document = request.env['bxi.student.scholarship.document'].sudo().search([
                 ('id', '=', file_id), ('scholarship_id.student_id', '=', student.id)], limit=1)
             return send_attachment(document.attachment_id, download) if document else gone
+        if kind == 'answer':
+            answer = request.env['bxi.student.scholarship.answer'].sudo().search([
+                ('attachment_ids', 'in', [file_id]), ('scholarship_id.student_id', '=', student.id)], limit=1)
+            attachment = answer.attachment_ids.filtered(lambda a: a.id == file_id)
+            return send_attachment(attachment, download) if attachment else gone
         resource = request.env['bxi.scholarship.resource'].sudo().search(
             [('id', '=', file_id)] + self._resource_domain(student), limit=1)
         if not resource.file:
@@ -583,6 +581,7 @@ class BxiApiSupportStudentScholarshipsController(http.Controller):
         try:
             with mute_logger('odoo.sql_db'), env.cr.savepoint():
                 scholarship = env['bxi.student.scholarship'].sudo().create(vals)
+                scholarship._bxi_prefill_form()
         except psycopg2.errors.UniqueViolation:
             # A second tap on Apply, a moment after the first.
             return api_error('There is already an application for this scholarship.', status=409,
@@ -614,42 +613,253 @@ class BxiApiSupportStudentScholarshipsController(http.Controller):
     @require_auth
     def add_documents(self, scholarship_id, **kwargs):
         """Upload files to a draft: multipart/form-data, or JSON
-        {"attachments": [{"name", "data" (base64)}]}, with "doc_type"
-        (income_certificate, marksheet, recommendation or other). Images and
-        PDFs, 5 MB each, at most 10 on one application."""
+        {"attachments": [{"name", "data" (base64)}]}, with "requirement_id"
+        (a document slot of the form: its file types, size and number of
+        files apply) or, for older apps, "doc_type" (income_certificate,
+        marksheet, recommendation or other: images and PDFs, 5 MB each, at
+        most 10 on one application)."""
         scholarship, error = _application(scholarship_id, own=True, draft=True)
         if error:
             return error
-        payload, files, error = parse_request(max_bytes=MAX_DOCUMENT_BYTES)
+        slots = scholarship.program_id.document_requirement_ids
+        payload, files, error = parse_request(max_bytes=max(slots.mapped('max_mb') + [5]) * MB)
         if error:
             return error
-        doc_type = payload.get('doc_type') or 'other'
-        if doc_type not in DOCUMENT_TYPES:
-            return api_error('doc_type must be one of %s.' % ', '.join(DOCUMENT_TYPES), status=400,
-                             code='invalid_doc_type')
+        slot, doc_type, error = self._slot_of(scholarship, payload)
+        if error:
+            return error
         if not files:
             return api_error('Send at least one file.', status=400, code='missing_files')
-        if len(scholarship.application_document_ids) + len(files) > MAX_DOCUMENTS:
-            return api_error('At most %s files on one application.' % MAX_DOCUMENTS, status=400, code='too_many_files')
-        checked = []
-        for index, file in enumerate(files):
-            # The type is read from the content, never from the name.
-            file, error = _checked_file(file, doc_type, index)
-            if error:
-                return error
-            checked.append(file)
+        checked, error = self._checked_uploads(scholarship, slot, doc_type, files)
+        if error:
+            return error
 
         def add():
             attachments = request.env['ir.attachment'].sudo().create([{
                 'name': file['name'], 'raw': file['content'], 'mimetype': file['mimetype']} for file in checked])
             request.env['bxi.student.scholarship.document'].sudo().create([{
-                'scholarship_id': scholarship.id, 'doc_type': doc_type, 'attachment_id': attachment.id}
-                for attachment in attachments])
+                'scholarship_id': scholarship.id, 'doc_type': doc_type, 'attachment_id': attachment.id,
+                'requirement_id': slot.id or False} for attachment in attachments])
 
         _done, error = atomic(add)
         if error:
             return error
         return api_response(_detail(scholarship), status=201)
+
+    def _slot_of(self, scholarship, payload):
+        """(slot, doc_type, error) of an upload."""
+        slots = scholarship.program_id.document_requirement_ids
+        Slot = request.env['bxi.scholarship.document.requirement']
+        if payload.get('requirement_id'):
+            requirement_id, error = parse_int(payload['requirement_id'], 'requirement_id')
+            if error:
+                return None, None, error
+            slot = slots.filtered(lambda s: s.id == requirement_id)
+            if not slot:
+                return None, None, api_error('This document is not asked by the application.', status=400,
+                                             code='invalid_requirement_id')
+            return slot, slot.legacy_doc_type or 'other', None
+        doc_type = payload.get('doc_type') or 'other'
+        if doc_type not in DOCUMENT_TYPES:
+            return None, None, api_error('doc_type must be one of %s.' % ', '.join(DOCUMENT_TYPES), status=400,
+                                         code='invalid_doc_type')
+        slot = slots.filtered(lambda s: s.legacy_doc_type == doc_type)[:1] if doc_type != 'other' else Slot
+        return slot, doc_type, None
+
+    def _checked_uploads(self, scholarship, slot, doc_type, files, replacing=None):
+        documents = scholarship.application_document_ids - (replacing or scholarship.application_document_ids.browse())
+        if slot:
+            if len(documents.filtered(lambda d: d.requirement_id == slot)) + len(files) > slot.max_files:
+                return None, api_error('%s takes %s file(s) at most.' % (slot.name, slot.max_files), status=400,
+                                       code='too_many_files')
+        elif len(documents) + len(files) > MAX_DOCUMENTS:
+            return None, api_error('At most %s files on one application.' % MAX_DOCUMENTS, status=400,
+                                   code='too_many_files')
+        checked = []
+        for index, file in enumerate(files):
+            if slot:
+                file, error = check_upload(file, accepted_types(slot.file_types), slot.max_mb, slot.name, index)
+            else:
+                # The type is read from the content, never from the name.
+                if len(file['content']) > MAX_DOCUMENT_BYTES:
+                    return None, api_error('Each file must be 5 MB or smaller.', status=413, code='file_too_large')
+                file, error = _checked_file(file, doc_type, index)
+            if error:
+                return None, error
+            checked.append(file)
+        return checked, None
+
+    @http.route(BASE + '/<int:scholarship_id>/documents/<int:document_id>/replace', type='http', auth='public',
+                methods=['POST'], csrf=False)
+    @require_auth
+    def replace_document(self, scholarship_id, document_id, **kwargs):
+        """The pencil of an uploaded file: one new file in its place, with
+        the same rules as its slot."""
+        scholarship, error = _application(scholarship_id, own=True, draft=True)
+        if error:
+            return error
+        document = scholarship.application_document_ids.filtered(lambda d: d.id == document_id)
+        if not document:
+            return api_error('Document not found.', status=404, code='not_found')
+        slot = document.requirement_id
+        payload, files, error = parse_request(max_bytes=(slot.max_mb if slot else 5) * MB)
+        if error:
+            return error
+        if len(files) != 1:
+            return api_error('Send exactly one file.', status=400, code='missing_files')
+        checked, error = self._checked_uploads(scholarship, slot, document.doc_type, files, replacing=document)
+        if error:
+            return error
+
+        def replace():
+            old = document.attachment_id
+            new = request.env['ir.attachment'].sudo().create({
+                'name': checked[0]['name'], 'raw': checked[0]['content'], 'mimetype': checked[0]['mimetype'],
+                'res_model': document._name, 'res_id': document.id})
+            document.sudo().attachment_id = new
+            old.sudo().unlink()
+
+        _done, error = atomic(replace)
+        if error:
+            return error
+        return api_response(self._form(scholarship))
+
+    # -- Continue Application: the form ---------------------------------------------
+
+    def _form(self, scholarship):
+        data = form_dict(scholarship)
+        program, student = scholarship.program_id, scholarship.student_id
+        status = STATUS_OF[scholarship.approval_status]
+        draft = status == 'in_progress'
+        refused = program._apply_error(student, running_enrollment(student).course_id, submitting=True) \
+            if program and draft else None
+        data.update({
+            'status': status,
+            'status_label': STATUSES[status][1],
+            'deadline': _deadline(program, status),
+            'editable': draft and student in school_context(request.env)['students'],
+            'can_submit': draft and not data['missing'] and not refused,
+            'cannot_submit_reason': {'code': refused[0], 'message': refused[1]} if refused else None,
+        })
+        return data
+
+    @http.route(BASE + '/<int:scholarship_id>/application', type='http', auth='public', methods=['GET'],
+                csrf=False)
+    @require_auth
+    def application_form(self, scholarship_id, **kwargs):
+        """Continue Application: the whole form - progress and the status of
+        each section, personal and academic details (pre-filled when the
+        application started), document slots, the essay and the program's
+        questions with what was answered, what is still missing and whether
+        it can be submitted."""
+        scholarship, error = _application(scholarship_id)
+        if error:
+            return error
+        return api_response(self._form(scholarship))
+
+    @http.route(BASE + '/<int:scholarship_id>/application', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def save_application(self, scholarship_id, **kwargs):
+        """Save as Draft / Save & Continue: any of {"personal": {first_name,
+        last_name, email, phone, birth_date, address}, "academic": {school,
+        stream, class, passing_year, result, result_scale, test_score,
+        achievements}, "answers": {"<question_id>": value}, "essay"}. Keys
+        not sent keep their value; null or "" clears one. A draft may be
+        half done: maximum words are checked now, minimum words on submit.
+        A choice is sent as its option id, an amount as a number."""
+        payload = json_body()
+        if not isinstance(payload, dict):
+            return api_error('Send a JSON object.', status=400, code='invalid_payload')
+        scholarship, error = _application(scholarship_id, own=True, draft=True)
+        if error:
+            return error
+        essay, error = _essay(payload)
+        if error:
+            return error
+        vals, answers, error = parse_form(scholarship, {k: v for k, v in payload.items() if k != 'essay'})
+        if error:
+            return error
+        vals.update(essay)
+        _done, error = atomic(lambda: apply_form(scholarship, vals, answers))
+        if error:
+            return error
+        return api_response(self._form(scholarship))
+
+    def _file_question(self, scholarship, question_id):
+        question = scholarship.program_id.question_ids.filtered(
+            lambda q: q.id == question_id and q.active and q.question_type == 'file')
+        if not question:
+            return None, api_error('Question not found.', status=404, code='not_found')
+        return question, None
+
+    @http.route(BASE + '/<int:scholarship_id>/answers/<int:question_id>/files', type='http', auth='public',
+                methods=['POST'], csrf=False)
+    @require_auth
+    def add_answer_files(self, scholarship_id, question_id, **kwargs):
+        """Files for a file question (e.g. Supporting Materials): multipart
+        or JSON "attachments", in its file types and size."""
+        scholarship, error = _application(scholarship_id, own=True, draft=True)
+        if error:
+            return error
+        question, error = self._file_question(scholarship, question_id)
+        if error:
+            return error
+        _payload, files, error = parse_request(max_bytes=question.max_mb * MB)
+        if error:
+            return error
+        if not files:
+            return api_error('Send at least one file.', status=400, code='missing_files')
+        answer = scholarship.answer_ids.filtered(lambda a: a.question_id == question)
+        if len(answer.attachment_ids) + len(files) > question.max_files:
+            return api_error('%s takes %s file(s) at most.' % (question.name, question.max_files), status=400,
+                             code='too_many_files')
+        checked = []
+        for index, file in enumerate(files):
+            file, error = check_upload(file, accepted_types(question.file_types), question.max_mb, question.name,
+                                       index)
+            if error:
+                return error
+            checked.append(file)
+
+        def add():
+            row = answer or request.env['bxi.student.scholarship.answer'].sudo().create(
+                {'scholarship_id': scholarship.id, 'question_id': question.id})
+            attachments = request.env['ir.attachment'].sudo().create([{
+                'name': file['name'], 'raw': file['content'], 'mimetype': file['mimetype'],
+                'res_model': row._name, 'res_id': row.id} for file in checked])
+            row.attachment_ids = [(4, attachment.id) for attachment in attachments]
+
+        _done, error = atomic(add)
+        if error:
+            return error
+        return api_response(self._form(scholarship), status=201)
+
+    @http.route(BASE + '/<int:scholarship_id>/answers/<int:question_id>/files/<int:file_id>/delete', type='http',
+                auth='public', methods=['POST'], csrf=False)
+    @require_auth
+    def delete_answer_file(self, scholarship_id, question_id, file_id, **kwargs):
+        scholarship, error = _application(scholarship_id, own=True, draft=True)
+        if error:
+            return error
+        question, error = self._file_question(scholarship, question_id)
+        if error:
+            return error
+        answer = scholarship.answer_ids.filtered(lambda a: a.question_id == question)
+        attachment = answer.attachment_ids.filtered(lambda a: a.id == file_id)
+        if not attachment:
+            return api_error('File not found.', status=404, code='not_found')
+
+        def remove():
+            answer.attachment_ids = [(3, attachment.id)]
+            attachment.sudo().unlink()
+            if not answer.attachment_ids:
+                answer.unlink()
+
+        _done, error = atomic(remove)
+        if error:
+            return error
+        return api_response(self._form(scholarship))
 
     @http.route(BASE + '/<int:scholarship_id>/documents/<int:document_id>/delete', type='http', auth='public',
                 methods=['POST'], csrf=False)
@@ -672,11 +882,11 @@ class BxiApiSupportStudentScholarshipsController(http.Controller):
         scholarship, error = _application(scholarship_id, own=True, draft=True)
         if error:
             return error
-        missing = scholarship._missing_items()
+        missing = form_dict(scholarship)['missing']
         if missing:
             return request.make_json_response({'success': False, 'error': {
-                'message': 'Complete the application before submitting.', 'code': 'incomplete',
-                'missing': [{'key': key, 'label': label} for key, label in missing]}}, status=400)
+                'message': 'Complete all required sections before submitting.', 'code': 'incomplete',
+                'missing': missing}}, status=400)
         student = scholarship.student_id
         refused = scholarship.program_id._apply_error(student, running_enrollment(student).course_id, submitting=True)
         if refused:

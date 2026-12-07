@@ -23389,6 +23389,215 @@
                 "description": "400 incomplete (with what is missing) or deadline_passed. Cannot be changed afterwards."
               },
               "response": []
+            },
+            {
+              "name": "Application Form",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/application",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "application"
+                  ]
+                },
+                "description": "Continue Application: progress, sections with status (complete / in_progress / not_started), personal and academic fields (pre-filled when the application started; student_id_number read-only), document slots (\"2 of 4\"), the essay if asked, the program's question sections (e.g. Project Proposal) with answers and word counts, missing items by section, can_submit, editable."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Application (draft)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/application",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "application"
+                  ]
+                },
+                "description": "Save as Draft / Save & Continue. Any subset of personal, academic, answers ({question_id: value}; a choice = option id, an amount = number, null clears) and essay. Maximum words checked now, minimum words on submit. Returns the whole form.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"personal\": {\n    \"phone\": \"+91 98000 12345\",\n    \"address\": \"123 University Ave, Pune 411001\"\n  },\n  \"academic\": {\n    \"stream\": \"Science\",\n    \"passing_year\": \"2027\",\n    \"result\": 88.5,\n    \"result_scale\": \"percent\",\n    \"test_score\": \"JEE Main 96 percentile\",\n    \"achievements\": \"Science Olympiad gold\"\n  },\n  \"answers\": {\n    \"{{question_id}}\": \"Smart Irrigation\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Upload to Document Slot",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/documents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "documents"
+                  ]
+                },
+                "description": "Upload to a document slot (requirement_id from the form): the slot's file types (PDF/DOC/DOCX...), size and number of files apply. Older apps may still send doc_type.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "requirement_id",
+                      "value": "{{requirement_id}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": ""
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Replace Document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/documents/:document_id/replace",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "documents",
+                    ":document_id",
+                    "replace"
+                  ]
+                },
+                "description": "The pencil icon: one new file in place of the old one, same slot rules.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": ""
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Upload Answer Files",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/answers/:question_id/files",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "answers",
+                    ":question_id",
+                    "files"
+                  ]
+                },
+                "description": "Files for a file question (e.g. Supporting Materials: PNG/JPG/PDF, 25 MB).",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": ""
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete Answer File",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/:scholarship_id/answers/:question_id/files/:file_id/delete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    ":scholarship_id",
+                    "answers",
+                    ":question_id",
+                    "files",
+                    ":file_id",
+                    "delete"
+                  ]
+                },
+                "description": "Remove one file of a file question.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             }
           ]
         },

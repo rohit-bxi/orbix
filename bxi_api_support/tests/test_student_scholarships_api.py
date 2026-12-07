@@ -70,6 +70,8 @@ class TestStudentScholarshipsApi(ApiSupportHttpCase):
     @classmethod
     def _program(cls, name, deadline=None, **vals):
         return cls.env['bxi.scholarship.program'].create(dict({
+            # The older, short form: the full one is tested on its own.
+            'form_personal': False, 'form_academic': False,
             'name': name, 'is_published': True, 'academic_year_id': cls.year.id, 'open_date': cls.today - timedelta(days=9)
             if deadline is None or deadline >= 0 else cls.today - timedelta(days=30),
             'deadline_date': cls.today + timedelta(days=deadline) if deadline is not None else False,
