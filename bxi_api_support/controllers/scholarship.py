@@ -7,6 +7,7 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
 
 from .common import get_authorized_student, get_own_student_ids, parse_pagination, safe_create, json_body
+from .scholarship_form import form_dict
 
 SCHOLARSHIP_STAFF_GROUP = 'bxi_school_scholarship.group_scholarship_staff'
 
@@ -70,7 +71,11 @@ class BxiApiSupportScholarshipController(http.Controller):
             return api_error('Not authorized for this scholarship.', status=403, code='forbidden')
         if not _is_scholarship_staff(request.env.user) and not scholarship.filtered_domain(scholarship._family_domain()):
             return api_error('Scholarship not found.', status=404, code='not_found')
-        return api_response(_scholarship_dict(scholarship))
+        data = _scholarship_dict(scholarship)
+        if _is_scholarship_staff(request.env.user) and scholarship.program_id:
+            # What the family filled in on the app's application form.
+            data['application_form'] = form_dict(scholarship)
+        return api_response(data)
 
     @http.route('/api/v1/scholarships', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth

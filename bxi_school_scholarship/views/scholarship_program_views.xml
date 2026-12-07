@@ -86,6 +86,73 @@
                                 </group>
                             </group>
                         </page>
+                        <page string="Application Form">
+                            <group>
+                                <group string="Sections">
+                                    <field name="form_personal"/>
+                                    <field name="form_academic"/>
+                                </group>
+                                <group string="Document Requirements">
+                                    <field name="document_rules" nolabel="1" colspan="2"
+                                           placeholder="One rule per line, e.g. Transcripts must be official and sealed"/>
+                                </group>
+                            </group>
+                            <separator string="Required Documents"/>
+                            <field name="document_requirement_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="description"/>
+                                    <field name="required"/>
+                                    <field name="file_types"/>
+                                    <field name="max_mb"/>
+                                    <field name="max_files"/>
+                                    <field name="legacy_doc_type" optional="hide"/>
+                                </list>
+                            </field>
+                            <separator string="Questions"/>
+                            <button name="action_add_project_proposal" type="object" class="btn-link" icon="fa-plus"
+                                    string="Add Project Proposal questions"/>
+                            <field name="question_ids">
+                                <list>
+                                    <field name="section_sequence" optional="hide"/>
+                                    <field name="section"/>
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="question_type"/>
+                                    <field name="required"/>
+                                    <field name="min_words" optional="show"/>
+                                    <field name="max_words" optional="show"/>
+                                    <field name="active" widget="boolean_toggle" optional="hide"/>
+                                </list>
+                                <form string="Question">
+                                    <group>
+                                        <group>
+                                            <field name="section"/>
+                                            <field name="section_sequence"/>
+                                            <field name="name"/>
+                                            <field name="question_type"/>
+                                            <field name="required"/>
+                                        </group>
+                                        <group>
+                                            <field name="help_text"/>
+                                            <field name="placeholder"/>
+                                            <field name="min_words" invisible="question_type != 'text'"/>
+                                            <field name="max_words" invisible="question_type != 'text'"/>
+                                            <field name="file_types" invisible="question_type != 'file'"/>
+                                            <field name="max_mb" invisible="question_type != 'file'"/>
+                                            <field name="max_files" invisible="question_type != 'file'"/>
+                                        </group>
+                                    </group>
+                                    <field name="option_ids" invisible="question_type != 'select'">
+                                        <list editable="bottom">
+                                            <field name="sequence" widget="handle"/>
+                                            <field name="name"/>
+                                        </list>
+                                    </field>
+                                </form>
+                            </field>
+                        </page>
                         <page string="Eligibility">
                             <field name="eligibility_ids">
                                 <list editable="bottom">

@@ -48,6 +48,9 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         cls.delhi = cls.env['res.country.state'].search([('country_id', '=', cls.india.id)], limit=1)
         cls.usa_state = cls.env['res.country.state'].search([('country_id', '=', cls.env.ref('base.us').id)], limit=1)
         cls.stateless = cls.env['res.country'].create({'name': 'Stateless Land', 'code': 'Q9'})
+        # These tests follow the office's review; the auto_admit tests
+        # switch automatic admission back on.
+        cls.env.company.bxi_onboarding_auto_admit = False
 
     def _fields(self, **overrides):
         values = {
@@ -93,7 +96,9 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
     def test_apply_saves_everything(self):
         resp = self._post()
         record = self._application(resp)
-        self.assertEqual(set(resp.json()['data']), {'admission_number', 'state'}, 'Nothing else is returned.')
+        self.assertEqual(set(resp.json()['data']), {'admission_number', 'state', 'admitted'},
+                         'Nothing else is returned.')
+        self.assertFalse(resp.json()['data']['admitted'])
         self.assertEqual((record.source, record.state, record.full_name), ('website', 'basic_info', 'Aarav Formtest'))
         self.assertEqual(str(record.birth_date), '2015-06-05')
         self.assertEqual((record.course_id, record.state_id, record.country_id),
@@ -482,3 +487,98 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
                              ({'mother_email': 'x'}, 'invalid_mother_email'),
                              ({'documents': {'marksheet': [keep]}}, 'invalid_documents')):
             self._assert_error(self._json(url, values, headers), 400, code)
+
+    # -- admitted automatically ---------------------------------------------------
+
+    def _auto_admit(self):
+        self.env.company.bxi_onboarding_auto_admit = True
+
+    def _existing_father(self, name, phone='9800022222'):
+        father = self.env['op.parent.relationship'].search([('name', '=ilike', 'father')], limit=1) \
+            or self.env['op.parent.relationship'].create({'name': 'Father'})
+        partner = self.env['res.partner'].create({'name': name, 'is_parent': True})
+        child = self.env['op.student'].create({'first_name': 'Elder', 'last_name': name.split()[-1],
+                                               'gender': 'm', 'birth_date': '2012-01-01'})
+        return self.env['op.parent'].create({'name': partner.id, 'mobile': phone, 'gender': 'm',
+                                             'relationship_id': father.id, 'student_ids': [(6, 0, child.ids)]})
+
+    def _office_notices(self, title):
+        admin = self.env['res.users'].search([('login', '=', 'ob_form_admin')])
+        return self.env['bxi.notification'].search([('user_id', '=', admin.id), ('category', '=', 'admission'),
+                                                    ('title', '=', title)])
+
+    def test_auto_admit_creates_the_student(self):
+        self._auto_admit()
+        options = self.url_open('/api/v1/onboarding/form-options').json()['data']
+        self.assertTrue(options['auto_admit'])
+        resp = self._post(self._fields(first_name='Auto'))
+        record = self._application(resp)
+        self.assertEqual(resp.json()['data'], {'admission_number': record.admission_number, 'state': 'done',
+                                               'admitted': True})
+        student = record.student_id
+        self.assertTrue(student)
+        self.assertEqual((student.first_name, student.gr_no, student.course_detail_ids.course_id),
+                         ('Auto', record.admission_number, self.course))
+        self.assertEqual(sorted(student.parent_ids.name.mapped('name')), ['Raj Formtest', 'Rani Formtest'])
+        self.assertEqual((len(student.bxi_aadhaar_card_ids), len(student.bxi_marksheet_ids)), (1, 1))
+        self.assertFalse(record.review_note)
+        self.assertIn('Admitted automatically', ' '.join(record.message_ids.mapped('body')))
+        self.assertEqual(len(self._office_notices('New admission: Auto Formtest')), 1)
+        # Still one application per child.
+        self._assert_error(self._post(self._fields(first_name='Auto')), 409, 'already_applied')
+        # Done: the office cannot send it through again.
+        self._assert_error(self.url_open('/api/v1/onboarding/%s/back' % record.id, headers=self._admin(),
+                                         method='POST'), 409, 'already_completed')
+
+    def test_auto_admit_with_one_parent(self):
+        self._auto_admit()
+        record = self._application(self._post(self._fields(first_name='Solo', **self._without('father'))))
+        self.assertEqual(record.state, 'done')
+        self.assertEqual(record.student_id.parent_ids.name.mapped('name'), ['Rani Formtest'])
+
+    def test_auto_admit_links_the_same_parent(self):
+        self._auto_admit()
+        father = self._existing_father('Raj Formtest', phone='+91 98000 22222')
+        record = self._application(self._post(self._fields(first_name='Sibling')))
+        self.assertEqual(record.state, 'done')
+        self.assertIn(record.student_id, father.student_ids)
+
+    def test_phone_of_somebody_else_waits_for_the_office(self):
+        """A phone number already in the system under another name: never
+        linked without a person checking (the child would show in that
+        family's app)."""
+        self._auto_admit()
+        stranger = self._existing_father('Vikram Unrelated')
+        resp = self._post(self._fields(first_name='Check'))
+        record = self._application(resp)
+        self.assertEqual((resp.json()['data']['state'], resp.json()['data']['admitted']), ('documents', False))
+        self.assertFalse(record.student_id)
+        self.assertEqual(stranger.student_ids.mapped('first_name'), ['Elder'])
+        self.assertIn('Vikram Unrelated', record.review_note)
+        self.assertEqual(len(self._office_notices('Admission to check: Check Formtest')), 1)
+        headers = self._admin()
+        listed = self.url_open('/api/v1/onboarding?needs_review=1', headers=headers).json()['data']['onboarding']
+        self.assertEqual([r['id'] for r in listed], [record.id])
+        self.assertIn('Vikram Unrelated', listed[0]['review_note'])
+        # The office checked it is the same father: Complete links him.
+        done = self.url_open('/api/v1/onboarding/%s/complete' % record.id, headers=headers, method='POST')
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertIn(record.student_id, stranger.student_ids)
+        self.assertFalse(done.json()['data']['review_note'])
+        self.assertFalse(self.url_open('/api/v1/onboarding?needs_review=1', headers=headers).json()['data']['onboarding'])
+
+    def test_email_of_somebody_else_waits_for_the_office(self):
+        self._auto_admit()
+        self.env['res.partner'].create({'name': 'Email Owner', 'email': 'taken@example.com'})
+        record = self._application(self._post(self._fields(first_name='Mail', email='taken@example.com')))
+        self.assertEqual(record.state, 'documents')
+        self.assertFalse(record.student_id)
+        self.assertIn('taken@example.com', record.review_note)
+
+    def test_no_auto_admit_when_switched_off(self):
+        self.assertFalse(self.url_open('/api/v1/onboarding/form-options').json()['data']['auto_admit'])
+        resp = self._post(self._fields(first_name='Manual'))
+        record = self._application(resp)
+        self.assertEqual((resp.json()['data']['state'], record.student_id, record.review_note),
+                         ('basic_info', self.env['op.student'], False))
+        self.assertEqual(len(self._office_notices('Admission to check: Manual Formtest')), 1)

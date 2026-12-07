@@ -7,3 +7,4 @@ from . import student_scholarship
 from . import student_scholarship_application
 from . import op_student
 from . import scholarship_dashboard
+from . import application_form

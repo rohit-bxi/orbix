@@ -2,10 +2,13 @@
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 
+import logging
 import re
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
 
 STEP_ORDER = ['basic_info', 'academic_info', 'documents', 'done']
 NAME_PARTS = ('first_name', 'middle_name', 'last_name')
@@ -45,6 +48,9 @@ class BxiStudentOnboarding(models.Model):
         ('website', 'Website'),
     ], string='Source', default='office', required=True, readonly=True, copy=False, index=True,
         help='Website: sent by the family with the admission form on the school website.')
+    review_note = fields.Text(
+        string='Needs Review', readonly=True, copy=False,
+        help='Why this website application was not admitted automatically.')
     application_key = fields.Char(
         copy=False, readonly=True, groups='base.group_system',
         help='Website applications only: the same child cannot be sent twice.')
@@ -381,6 +387,30 @@ class BxiStudentOnboarding(models.Model):
         return _('Linked to %(name)s, already in the system with this phone number (%(relationship)s).',
                  name=parent.name.name, relationship=relationship.name)
 
+    def _step_fields(self, step):
+        """{field: label} that must be filled to leave `step`."""
+        if step == 'basic_info':
+            return {
+                'full_name': _('Student Name'),
+                'gender': _('Gender'),
+                'birth_date': _('Date of Birth'),
+            }
+        if step == 'academic_info':
+            return {
+                'admission_number': _('Admission Number'),
+                'admission_date': _('Admission Date'),
+                'course_id': _('Class'),
+                'enrollment_status': _('Status'),
+            }
+        return {}
+
+    def _missing_fields(self):
+        """[(field, label, step)] still empty that completing needs: those of
+        every step, also one already passed and cleared afterwards."""
+        self.ensure_one()
+        return [(fname, label, step) for step in STEP_ORDER
+                for fname, label in self._step_fields(step).items() if not self[fname]]
+
     def _check_required(self, fields_map):
         missing = [label for fname, label in fields_map.items() if not self[fname]]
         if missing:
@@ -388,26 +418,21 @@ class BxiStudentOnboarding(models.Model):
                 'Please fill in the following required field(s): %s'
             ) % ', '.join(missing))
 
+    def _check_not_done(self):
+        if self.state == 'done' or self.student_id:
+            raise ValidationError(_('This onboarding is already completed.'))
+
     def action_next(self):
         self.ensure_one()
-        if self.state == 'basic_info':
-            self._check_required({
-                'full_name': _('Student Name'),
-                'gender': _('Gender'),
-                'birth_date': _('Date of Birth'),
-            })
-            self.state = 'academic_info'
-        elif self.state == 'academic_info':
-            self._check_required({
-                'admission_number': _('Admission Number'),
-                'admission_date': _('Admission Date'),
-                'course_id': _('Class'),
-                'enrollment_status': _('Status'),
-            })
-            self.state = 'documents'
+        self._check_not_done()
+        if self.state in ('basic_info', 'academic_info'):
+            self._check_required(self._step_fields(self.state))
+            self.state = STEP_ORDER[STEP_ORDER.index(self.state) + 1]
 
     def action_back(self):
         self.ensure_one()
+        # The student exists: going back would let it be completed again.
+        self._check_not_done()
         index = STEP_ORDER.index(self.state)
         if index > 0:
             self.state = STEP_ORDER[index - 1]
@@ -453,8 +478,9 @@ class BxiStudentOnboarding(models.Model):
 
     def action_complete_onboarding(self):
         self.ensure_one()
-        if self.student_id:
-            raise ValidationError(_('This onboarding is already completed.'))
+        self._check_not_done()
+        # From any step: what the steps ask for is checked here all at once.
+        self._check_required({fname: label for fname, label, _step in self._missing_fields()})
         email, note = self._student_email()
         student = self.env['op.student'].create(dict(self._get_student_vals(), email=email))
         notes = [note]
@@ -464,8 +490,57 @@ class BxiStudentOnboarding(models.Model):
         notes += [self._link_parent(side, student) for side in PARENT_SIDES]
         self.student_id = student
         self.state = 'done'
+        self.review_note = False
         for text in filter(None, notes):
             self.message_post(body=text)
+
+    def _website_review_reasons(self):
+        """What a person must look at before this website application can
+        become a student: a phone number already in the system under
+        another name (linking it would show the child in that family's
+        app), or an email used by somebody else."""
+        self.ensure_one()
+        reasons = []
+        for side, (label, _gender) in PARENT_SIDES.items():
+            name = self['%s_name' % side]
+            parent = self._existing_parent(side) if name else False
+            if parent and not self._same_name(parent.name.name, name):
+                reasons.append(_(
+                    '%(person)s: the phone number %(phone)s is already %(parent)s\'s in the system, under another '
+                    'name. Check it is the same person before completing (they will be linked).',
+                    person=self._parent_relationship(side).name if side == 'other' else label,
+                    phone=self['%s_phone' % side], parent=parent.name.name))
+        try:
+            self._student_email()
+        except ValidationError as exc:
+            reasons.append(exc.args[0])
+        return reasons
+
+    def _auto_admit(self):
+        """A website application: create the student now, unless something
+        needs the office or the school switched it off. Otherwise it waits
+        on the Upload Documents step, with the reason in review_note.
+        Returns True when admitted."""
+        self.ensure_one()
+        if not (self.company_id or self.env.company).bxi_onboarding_auto_admit:
+            return False
+        reasons = self._website_review_reasons()
+        if not reasons:
+            try:
+                with self.env.cr.savepoint():
+                    self.action_complete_onboarding()
+                self.message_post(body=_('Admitted automatically from the website admission form.'))
+                return True
+            except (UserError, ValidationError) as exc:
+                reasons = [exc.args[0] if exc.args else str(exc)]
+            except Exception as exc:  # the family's form is kept whatever happens
+                _logger.exception('Onboarding %s: automatic admission failed', self.id)
+                reasons = [_('Could not be admitted automatically: %s', exc)]
+            self.env.invalidate_all()
+        note = '\n'.join(reasons)
+        self.write({'state': 'documents', 'review_note': note})
+        self.message_post(body=_('Not admitted automatically, the office must check it: %s', note))
+        return False
 
     def action_view_student(self):
         self.ensure_one()

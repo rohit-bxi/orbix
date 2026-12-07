@@ -138,11 +138,50 @@
                                     <field name="disbursement_date"/>
                                 </group>
                             </group>
+                            <group invisible="not program_id">
+                                <group string="Personal Information">
+                                    <field name="applicant_first_name"/>
+                                    <field name="applicant_last_name"/>
+                                    <field name="applicant_email"/>
+                                    <field name="applicant_phone"/>
+                                    <field name="applicant_birth_date"/>
+                                    <field name="applicant_address"/>
+                                </group>
+                                <group string="Academic Information">
+                                    <field name="acad_school"/>
+                                    <field name="acad_stream"/>
+                                    <field name="acad_class"/>
+                                    <field name="acad_passing_year"/>
+                                    <field name="acad_result"/>
+                                    <field name="acad_result_scale"/>
+                                    <field name="acad_test_score"/>
+                                    <field name="acad_achievements"/>
+                                </group>
+                            </group>
+                            <separator string="Answers"/>
+                            <field name="answer_ids" readonly="1">
+                                <list>
+                                    <field name="section"/>
+                                    <field name="question_id"/>
+                                    <field name="display_value"/>
+                                    <field name="value_text" optional="hide"/>
+                                    <field name="attachment_ids" widget="many2many_tags" optional="show"/>
+                                </list>
+                                <form>
+                                    <group>
+                                        <field name="question_id"/>
+                                        <field name="display_value"/>
+                                        <field name="value_text"/>
+                                        <field name="attachment_ids" widget="many2many_binary"/>
+                                    </group>
+                                </form>
+                            </field>
                             <separator string="Essay / Statement"/>
                             <field name="essay" nolabel="1"/>
                             <separator string="Files from the Family"/>
                             <field name="application_document_ids" readonly="1">
                                 <list>
+                                    <field name="requirement_id"/>
                                     <field name="doc_type"/>
                                     <field name="attachment_id"/>
                                 </list>

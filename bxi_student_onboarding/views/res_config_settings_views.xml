@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.bxi.student.onboarding</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="openeducat_core.res_config_settings_view_form_core"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='openeducat_core']" position="inside">
+                <block title="Student Onboarding" name="bxi_student_onboarding">
+                    <setting id="bxi_onboarding_auto_admit" string="Admit Website Applications Automatically"
+                             help="An admission form sent from the school website creates the student and the parents at once. One that needs a person (a phone number already in the system under another name, an email used by somebody else) waits on the Upload Documents step for the office. Off: every website application waits for the office.">
+                        <field name="bxi_onboarding_auto_admit"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

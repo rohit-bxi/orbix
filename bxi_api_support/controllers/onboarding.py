@@ -101,6 +101,21 @@ def _can_manage_onboarding(user):
     return _is_onboarding_admin(user) or user.has_group(FACULTY_GROUP)
 
 
+def _tell_office(record, admitted):
+    """Inbox entry and push for the office about a website application."""
+    env = request.env
+    group = env.ref(ADMIN_GROUP, raise_if_not_found=False)
+    users = group.sudo().all_user_ids.filtered(lambda u: u.active and not u.share) if group else env['res.users']
+    if admitted:
+        title = 'New admission: %s' % record.full_name
+        body = '%s, %s, admitted from the website form (admission no. %s).' % (
+            record.full_name, record.course_id.name, record.admission_number)
+    else:
+        title = 'Admission to check: %s' % record.full_name
+        body = record.review_note or 'Waiting for the office: complete it after checking the details.'
+    env['bxi.notification'].sudo()._notify(users, title, body, category='admission', record=record)
+
+
 # -- reading what was sent --------------------------------------------------------
 
 
@@ -384,6 +399,8 @@ def _onboarding_row(record):
         'other_phone': record.other_phone or None,
         'submitted_on': date_str(record.create_date),
         'student_id': record.student_id.id or None,
+        # A website application not admitted automatically: why.
+        'review_note': record.review_note or None,
     }
 
 
@@ -394,8 +411,21 @@ def _missing_documents(record):
             and not (key in PREVIOUS_SCHOOL_DOCUMENTS and record.course_id.bxi_previous_docs_optional)]
 
 
+# model field -> the key the API takes it under
+API_KEYS = {'course_id': 'class_id', 'batch_id': 'section_id'}
+
+
+def _missing_fields(record):
+    """What /complete still needs, with the step of the app's form it is on."""
+    if record.state == 'done':
+        return []
+    return [{'key': API_KEYS.get(fname, fname), 'label': label, 'step': step}
+            for fname, label, step in record._missing_fields()]
+
+
 def _onboarding_dict(record):
     show_match = _is_onboarding_admin(request.env.user)
+    missing_fields = _missing_fields(record)
     return dict(
         _onboarding_row(record),
         blood_group=record.blood_group or None,
@@ -412,6 +442,10 @@ def _onboarding_dict(record):
         photo_url='/api/v1/onboarding/%s/photo' % record.id if record.image_1920 else None,
         documents={key: [_file_dict(record, a) for a in record[field]] for key, field in DOCUMENTS.items()},
         missing_documents=_missing_documents(record),
+        # Empty: /complete works now, from whichever step (documents are not
+        # needed for it: missing_documents is for the office to chase).
+        missing_fields=missing_fields,
+        can_complete=record.state != 'done' and not missing_fields,
     )
 
 
@@ -489,6 +523,9 @@ class BxiApiSupportOnboardingController(http.Controller):
                            'only_if_previous_documents_required': key in PREVIOUS_SCHOOL_DOCUMENTS}
                           for key in FORM_DOCUMENTS],
             'files': {'types': list(FILE_TYPES.values()), 'max_mb': MAX_FILE_MB, 'max_per_document': MAX_FILES},
+            # True: a form sent is normally admitted at once ("state": "done"
+            # in the answer of /apply); false: the office checks each one.
+            'auto_admit': env.company.sudo().bxi_onboarding_auto_admit,
         })
 
     @http.route('/api/v1/onboarding/apply', type='http', auth='public', methods=['POST'], csrf=False)
@@ -501,6 +538,10 @@ class BxiApiSupportOnboardingController(http.Controller):
         `documents`. The father, the mother and a person other than them
         (`other_relationship_id`): at least one of the three, each with
         `<side>_name` and `<side>_phone`; occupation and email if known.
+        Admitted at once (the student and parents created, state done)
+        unless the school switched it off or the office must check it: a
+        phone already in the system under another name, an email used by
+        somebody else (state documents, the reason in review_note).
         400 missing_parent / missing_<field> / invalid_<field>; 409
         already_applied for the same child and parent's phone. Answers only
         the application number."""
@@ -555,12 +596,18 @@ class BxiApiSupportOnboardingController(http.Controller):
                     raise already from exc
                 raise
             apply_document_sets(record, sets)
-            return record
+            # The documents first: the student takes them over.
+            return record, record._auto_admit()
 
-        record, error = transaction(submit)
+        result, error = transaction(submit)
         if error:
             return error
-        return api_response({'admission_number': record.admission_number, 'state': record.state}, status=201)
+        record, admitted = result
+        _tell_office(record, admitted)
+        # done: admitted, the student exists; documents: the office checks
+        # it first (basic_info when the school admits none automatically).
+        return api_response({'admission_number': record.admission_number, 'state': record.state,
+                             'admitted': admitted}, status=201)
 
     # -- the office -------------------------------------------------------------------
 
@@ -568,7 +615,8 @@ class BxiApiSupportOnboardingController(http.Controller):
     @require_auth
     def list_onboarding(self, **kwargs):
         """Newest first; the office sees all, a teacher their own. Filters:
-        ?state, ?source (website / office), ?class_id and ?q (student name,
+        ?state, ?source (website / office), ?class_id, ?needs_review=1 (website
+        applications not admitted automatically) and ?q (student name,
         application number, parent name or phone)."""
         user = request.env.user
         if not _can_manage_onboarding(user):
@@ -578,6 +626,8 @@ class BxiApiSupportOnboardingController(http.Controller):
             return error
         domain = [] if _is_onboarding_admin(user) else [('create_uid', '=', user.id)]
         Onboarding = request.env['bxi.student.onboarding'].sudo()
+        if str(kwargs.get('needs_review', '')).lower() in ('1', 'true'):
+            domain += [('review_note', '!=', False), ('state', '!=', 'done')]
         for key in ('state', 'source'):
             if kwargs.get(key):
                 error = check_selection(Onboarding, key, kwargs[key])
@@ -687,36 +737,30 @@ class BxiApiSupportOnboardingController(http.Controller):
     @http.route('/api/v1/onboarding/<int:onboarding_id>/next', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def next_step(self, onboarding_id, **kwargs):
-        record, error = self._authorized(onboarding_id)
-        if error:
-            return error
-        _, error = call_action(record, 'action_next')
-        if error:
-            return error
-        return api_response(_onboarding_dict(record))
+        """basic_info -> academic_info -> documents, once the step's fields
+        are filled (400 invalid_transition names those missing); stays put
+        on documents."""
+        return self._transition(onboarding_id, 'action_next')
 
     @http.route('/api/v1/onboarding/<int:onboarding_id>/back', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def back_step(self, onboarding_id, **kwargs):
-        record, error = self._authorized(onboarding_id)
-        if error:
-            return error
-        _, error = call_action(record, 'action_back')
-        if error:
-            return error
-        return api_response(_onboarding_dict(record))
+        return self._transition(onboarding_id, 'action_back')
 
     @http.route('/api/v1/onboarding/<int:onboarding_id>/complete', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def complete_onboarding(self, onboarding_id, **kwargs):
+        """Creates the student, from any step: 400 invalid_transition lists
+        the fields still empty (missing_fields of the details)."""
+        return self._transition(onboarding_id, 'action_complete_onboarding')
+
+    def _transition(self, onboarding_id, method):
         record, error = self._authorized(onboarding_id)
         if error:
             return error
-        if record.state != 'documents':
-            return api_error(
-                'Onboarding must reach the Documents step before it can be completed.',
-                status=400, code='invalid_transition')
-        _, error = call_action(record, 'action_complete_onboarding')
+        if record.state == 'done':
+            return api_error('This onboarding is already completed.', status=409, code='already_completed')
+        _, error = call_action(record, method)
         if error:
             return error
         return api_response(_onboarding_dict(record))

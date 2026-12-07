@@ -139,6 +139,47 @@ class TestStudentOnboarding(TransactionCase):
         with self.assertRaises(ValidationError):
             onboarding.action_complete_onboarding()
 
+    def test_completed_onboarding_cannot_go_back(self):
+        onboarding = self.env['bxi.student.onboarding'].create(
+            self._basic_info_vals(**self._academic_vals()))
+        onboarding.action_complete_onboarding()
+        for method in ('action_back', 'action_next'):
+            with self.assertRaises(ValidationError):
+                getattr(onboarding, method)()
+        self.assertEqual(onboarding.state, 'done')
+
+    def test_complete_checks_every_step(self):
+        onboarding = self.env['bxi.student.onboarding'].create(
+            self._basic_info_vals(**self._academic_vals()))
+        onboarding.action_next()
+        onboarding.action_next()
+        onboarding.gender = False
+        self.assertEqual([f[0] for f in onboarding._missing_fields()], ['gender'])
+        with self.assertRaises(ValidationError):
+            onboarding.action_complete_onboarding()
+        self.assertFalse(onboarding.student_id)
+
+    def test_auto_admit_keeps_the_application_when_it_fails(self):
+        self.env.company.bxi_onboarding_auto_admit = True
+        onboarding = self.env['bxi.student.onboarding'].create(self._basic_info_vals(source='website'))
+        self.assertFalse(onboarding._auto_admit())  # no class: cannot complete
+        self.assertEqual(onboarding.state, 'documents')
+        self.assertFalse(onboarding.student_id)
+        self.assertIn('Class', onboarding.review_note)
+        onboarding.write(self._academic_vals())
+        onboarding.action_complete_onboarding()
+        self.assertFalse(onboarding.review_note)
+
+    def test_auto_admit_switched_off(self):
+        self.env.company.bxi_onboarding_auto_admit = False
+        onboarding = self.env['bxi.student.onboarding'].create(
+            self._basic_info_vals(source='website', **self._academic_vals()))
+        self.assertFalse(onboarding._auto_admit())
+        self.assertEqual((onboarding.state, onboarding.review_note), ('basic_info', False))
+        self.env.company.bxi_onboarding_auto_admit = True
+        self.assertTrue(onboarding._auto_admit())
+        self.assertEqual(onboarding.state, 'done')
+
     def test_duplicate_admission_number_blocked(self):
         first = self.env['bxi.student.onboarding'].create(
             self._basic_info_vals())
