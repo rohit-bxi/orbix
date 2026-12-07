@@ -41,6 +41,10 @@
                     <widget name="web_ribbon" title="Completed"
                             invisible="not student_id"/>
                     <field name="source" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not review_note or state == 'done'">
+                        <strong>Not admitted automatically.</strong>
+                        <field name="review_note" class="d-block" style="white-space: pre-line;"/>
+                    </div>
                     <div class="alert alert-info" role="status"
                          invisible="source != 'website' or state == 'done'">
                         Sent from the website admission form. Check the details and
@@ -181,6 +185,7 @@
                        filter_domain="['|', '|', ('father_phone', 'ilike', self), ('mother_phone', 'ilike', self), ('other_phone', 'ilike', self)]"/>
                 <filter name="source_website" string="Website" domain="[('source', '=', 'website')]"/>
                 <filter name="open" string="Not Completed" domain="[('state', '!=', 'done')]"/>
+                <filter name="needs_review" string="Needs Review" domain="[('review_note', '!=', False), ('state', '!=', 'done')]"/>
                 <group>
                     <filter name="group_source" string="Source" domain="[]" context="{'group_by': 'source'}"/>
                     <filter name="group_state" string="Step" domain="[]" context="{'group_by': 'state'}"/>

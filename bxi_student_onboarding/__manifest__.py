@@ -2,7 +2,7 @@
 
 {
     'name': 'Student Onboarding',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.6.0',
     'category': 'Education',
     'summary': 'Guided 3-step backend wizard for onboarding new students',
     'description': """
@@ -10,7 +10,8 @@
         ===================
         - Guided 3-step intake: Basic Information, Academic Details, Upload Documents
         - Face capture reuses the existing webcam "CLICK IMAGE" widget
-        - Website admission form: applications arrive here marked "Website"
+        - Website admission form: applications arrive here marked "Website" and,
+          unless something needs the office, are admitted at once (setting)
         - On completion, creates the Student record, links/creates the father,
           mother, other person and guardian, and carries over the uploaded documents
     """,
@@ -31,6 +32,7 @@
         'views/student_onboarding_views.xml',
         'views/student_view.xml',
         'views/course_view.xml',
+        'views/res_config_settings_views.xml',
         'views/student_dashboard_actions.xml',
         'menu/student_onboarding_menu.xml',
     ],

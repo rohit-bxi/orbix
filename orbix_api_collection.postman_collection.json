@@ -8039,7 +8039,7 @@
                 }
               ]
             },
-            "description": "No login. The dropdowns of the website admission form: classes (with previous_documents_required), genders, blood_groups, relationships (for other_relationship_id), countries, states of ?country_id (the school's country without it), documents and file limits."
+            "description": "No login. The dropdowns of the website admission form: classes (with previous_documents_required), genders, blood_groups, relationships (for other_relationship_id), countries, states of ?country_id (the school's country without it), documents and file limits. auto_admit: true when a form sent is normally admitted at once."
           },
           "response": []
         },
@@ -8233,7 +8233,7 @@
                 "apply"
               ]
             },
-            "description": "No login. Send as form-data; files PDF/JPG/PNG (photo JPG/PNG), 5 MB each, up to 3 per document (repeat the key). JSON also works: the same fields, \"image\" (base64) and \"documents\": {\"aadhaar_card\": [{\"filename\",\"data\" (base64)}], ...}. birth_date DD/MM/YYYY or YYYY-MM-DD. Optional: middle_name, email, phone, blood_group, street2, image; marksheet and transfer_certificate for a class with previous_documents_required = false; state_id for a country without states. A person other than father and mother is optional: other_name and other_phone (both needed when any other_ field is sent), other_relationship_id (from form-options relationships; \"Other\" when left out), other_occupation, other_email. Returns 201 {admission_number, state}. Errors: 400 missing_<field> / invalid_<field> / state_not_in_country / invalid_file_type / too_many_files, 413 file_too_large, 409 already_applied, 429 after 5 calls a minute."
+            "description": "No login. Send as form-data; files PDF/JPG/PNG (photo JPG/PNG), 5 MB each, up to 3 per document (repeat the key). JSON also works: the same fields, \"image\" (base64) and \"documents\": {\"aadhaar_card\": [{\"filename\",\"data\" (base64)}], ...}. birth_date DD/MM/YYYY or YYYY-MM-DD. Optional: middle_name, email, phone, blood_group, street2, image; marksheet and transfer_certificate for a class with previous_documents_required = false; state_id for a country without states. A person other than father and mother is optional: other_name and other_phone (both needed when any other_ field is sent), other_relationship_id (from form-options relationships; \"Other\" when left out), other_occupation, other_email. Returns 201 {admission_number, state}. Errors: 400 missing_<field> / invalid_<field> / state_not_in_country / invalid_file_type / too_many_files, 413 file_too_large, 409 already_applied, 429 after 5 calls a minute. Admitted at once: the student and the parents are created and the answer is {\"admission_number\", \"state\": \"done\", \"admitted\": true}. It waits for the office instead (\"state\": \"documents\", \"admitted\": false, the reason in review_note for staff) when a parent's phone is already in the system under another name, or the student's email belongs to somebody else; and always (\"state\": \"basic_info\") when the school switched off \"Admit Website Applications Automatically\" (form-options auto_admit)."
           },
           "response": []
         },
@@ -8275,7 +8275,7 @@
                 }
               ]
             },
-            "description": "Back-office admin sees all; a teacher sees only records they created. Filters: source (website / office), state (basic_info / academic_info / documents / done), class_id, q (student, application number, parent or other person name or phone), limit, offset."
+            "description": "Back-office admin sees all; a teacher sees only records they created. Filters: source (website / office), state (basic_info / academic_info / documents / done), class_id, q (student, application number, parent or other person name or phone), limit, offset. needs_review=1: website applications not admitted automatically (review_note says why)."
           },
           "response": []
         },
@@ -8302,7 +8302,7 @@
                 }
               ]
             },
-            "description": "All details: address, father, mother, other with its relationship (existing_parent = already in the system with that phone, will be linked; office only), documents with a download url each, photo_url and missing_documents."
+            "description": "All details: address, father, mother, other with its relationship (existing_parent = already in the system with that phone, will be linked; office only), documents with a download url each, photo_url and missing_documents. missing_fields: [{key, label, step}] still empty that Complete needs; can_complete."
           },
           "response": []
         },
@@ -8405,7 +8405,7 @@
                 }
               ]
             },
-            "description": "Validates the current step's required fields first."
+            "description": "basic_info -> academic_info -> documents once the step's fields are filled (400 invalid_transition names those missing: Student Name, Gender, Date of Birth; then Admission Number, Admission Date, Class, Status). Not needed before Complete. 409 already_completed on a completed record."
           },
           "response": []
         },
@@ -8441,7 +8441,8 @@
                   "value": "{{onboarding_id}}"
                 }
               ]
-            }
+            },
+            "description": "One step back (stays on basic_info). 409 already_completed on a completed record."
           },
           "response": []
         },
@@ -8478,7 +8479,7 @@
                 }
               ]
             },
-            "description": "Only from the documents step. Creates the student, and the father and mother (or links the parents already in the system with the same phone number)."
+            "description": "From any step: no Next calls needed. Creates the student, and the father, mother and other person (or links the parents already in the system with the same phone number). 400 invalid_transition lists the fields still empty (missing_fields in the details; can_complete = true when none). Documents are not needed for it (missing_documents). 409 already_completed when done."
           },
           "response": []
         },

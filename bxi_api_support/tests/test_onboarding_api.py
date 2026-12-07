@@ -85,12 +85,64 @@ class TestBxiApiSupportOnboarding(ApiSupportHttpCase):
         self.assertEqual(student.first_name, 'Jordan')
         self.assertEqual(student.gr_no, 'OB-ADM-001')
 
-    def test_complete_before_documents_step_rejected(self):
+    def test_complete_with_empty_fields_rejected(self):
         headers = self._faculty_headers()
-        onboarding_id = self.url_open('/api/v1/onboarding', headers=headers, json={}, method='POST').json()['data']['id']
-        resp = self.url_open(f'/api/v1/onboarding/{onboarding_id}/complete', headers=headers, method='POST')
+        created = self.url_open('/api/v1/onboarding', headers=headers, json={}, method='POST').json()['data']
+        self.assertFalse(created['can_complete'])
+        self.assertEqual([f['key'] for f in created['missing_fields']], ['full_name', 'gender', 'birth_date', 'class_id'])
+        self.assertEqual(created['missing_fields'][0]['step'], 'basic_info')
+        resp = self.url_open(f'/api/v1/onboarding/{created["id"]}/complete', headers=headers, method='POST')
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()['error']['code'], 'invalid_transition')
+        self.assertIn('Student Name, Gender, Date of Birth, Class', resp.json()['error']['message'])
+
+    def test_complete_from_basic_info_step(self):
+        """No /next needed: the app can complete straight away once the
+        fields are filled (the reported 'must reach the Documents step')."""
+        headers = self._faculty_headers()
+        created = self.url_open('/api/v1/onboarding', headers=headers, json={
+            'first_name': 'Kabir', 'last_name': 'Straight', 'gender': 'm', 'birth_date': '2015-05-05',
+            'class_id': self.course.id,
+        }, method='POST').json()['data']
+        self.assertEqual(created['state'], 'basic_info')
+        self.assertEqual(created['missing_fields'], [])
+        self.assertTrue(created['can_complete'])
+        resp = self.url_open(f'/api/v1/onboarding/{created["id"]}/complete', headers=headers, method='POST')
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()['data']['state'], 'done')
+        self.assertFalse(resp.json()['data']['can_complete'])
+        self.assertTrue(resp.json()['data']['student_id'])
+
+    def test_complete_rechecks_a_cleared_field(self):
+        headers = self._faculty_headers()
+        onboarding_id = self.url_open('/api/v1/onboarding', headers=headers, json={
+            'full_name': 'Mira Cleared', 'gender': 'f', 'birth_date': '2015-05-05', 'class_id': self.course.id,
+        }, method='POST').json()['data']['id']
+        for _step in range(2):
+            self.assertEqual(self.url_open(f'/api/v1/onboarding/{onboarding_id}/next', headers=headers,
+                                           method='POST').status_code, 200)
+        cleared = self.url_open(f'/api/v1/onboarding/{onboarding_id}/update', headers=headers, json={'gender': ''})
+        self.assertEqual(cleared.json()['data']['state'], 'documents')
+        self.assertEqual([f['key'] for f in cleared.json()['data']['missing_fields']], ['gender'])
+        resp = self.url_open(f'/api/v1/onboarding/{onboarding_id}/complete', headers=headers, method='POST')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Gender', resp.json()['error']['message'])
+        self.assertFalse(self.env['bxi.student.onboarding'].browse(onboarding_id).student_id)
+
+    def test_completed_onboarding_stays_completed(self):
+        headers = self._faculty_headers()
+        onboarding_id = self.url_open('/api/v1/onboarding', headers=headers, json={
+            'full_name': 'Dev Done', 'gender': 'm', 'birth_date': '2015-05-05', 'class_id': self.course.id,
+        }, method='POST').json()['data']['id']
+        self.assertEqual(self.url_open(f'/api/v1/onboarding/{onboarding_id}/complete', headers=headers,
+                                       method='POST').status_code, 200)
+        for step in ('back', 'next', 'complete'):
+            resp = self.url_open(f'/api/v1/onboarding/{onboarding_id}/{step}', headers=headers, method='POST')
+            self.assertEqual(resp.status_code, 409, step)
+            self.assertEqual(resp.json()['error']['code'], 'already_completed')
+        record = self.env['bxi.student.onboarding'].browse(onboarding_id)
+        self.assertEqual(record.state, 'done')
+        self.assertEqual(len(self.env['op.student'].search([('id', '=', record.student_id.id)])), 1)
 
     def test_other_faculty_cannot_view_record_they_did_not_create(self):
         headers = self._faculty_headers()
