@@ -212,8 +212,10 @@ class TestBxiApiSupportHomeworkExam(ApiSupportHttpCase):
         assignment_id = self._create_homework().json()['data']['id']
         url = f'/api/v1/assignments/{assignment_id}/my-submission'
         parent = self._headers('hw_parent', 'ParentPass1!')
-        self.assertEqual(self.url_open(url, headers=parent).json()['error']['code'], 'missing_student_id')
-        # Hidden from the family until published.
+        # Staff must say whose submission.
+        self.assertEqual(self.url_open(url, headers=self._teacher()).json()['error']['code'], 'missing_student_id')
+        # Hidden from the family until published (one child: no student_id needed).
+        self.assertEqual(self.url_open(url, headers=parent).status_code, 404)
         self.assertEqual(self.url_open(f'{url}?student_id={self.student.id}', headers=parent).status_code, 404)
         self.url_open(f'/api/v1/assignments/{assignment_id}/publish', headers=self._teacher(), method='POST')
         before = self.url_open(f'{url}?student_id={self.student.id}', headers=parent)
@@ -224,6 +226,10 @@ class TestBxiApiSupportHomeworkExam(ApiSupportHttpCase):
                       json={'description': 'My answers'})
         after = self.url_open(f'{url}?student_id={self.student.id}', headers=parent).json()['data']['submission']
         self.assertEqual(after['description'], 'My answers')
+        # The student's own login: no student_id.
+        own = self.url_open(url, headers=self._headers('hw_student', 'StudentPass1!'))
+        self.assertEqual((own.status_code, own.json()['data']['submission']['description']), (200, 'My answers'),
+                         own.text)
         # Another family can't look.
         self.assertEqual(self.url_open(f'{url}?student_id={self.student.id}',
                                        headers=self._headers('hw_other_parent', 'OtherPass1!')).status_code, 403)

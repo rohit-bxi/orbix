@@ -1102,7 +1102,7 @@
                 "create-order"
               ]
             },
-            "description": "Requires auth. Returns a Razorpay order to be opened in the app's checkout SDK."
+            "description": "Requires auth. Returns a Razorpay order to be opened in the app's checkout SDK. 503 payment_not_configured when the school has not added its Razorpay keys (no order is made)."
           },
           "response": []
         },
@@ -4391,7 +4391,7 @@
                 }
               ]
             },
-            "description": ".xlsx/.docx/.pdf, multipart `file` or base64 attachments. Use the backend template for the layout.",
+            "description": ".xlsx/.docx/.pdf, multipart `file` or base64 attachments. Use the backend template for the layout. 400 when the file cannot be read (damaged, or another type renamed).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"attachments\": [\n    {\n      \"name\": \"questions.xlsx\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}"
@@ -8957,7 +8957,7 @@
                 "topup-order"
               ]
             },
-            "description": "Family top-up: returns a Razorpay order; the wallet is credited only after Verify Payment / webhook.",
+            "description": "Family top-up: returns a Razorpay order; the wallet is credited only after Verify Payment / webhook. 503 payment_not_configured when the school has not added its Razorpay keys (no order is made).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"student_id\": 1,\n  \"amount\": 500\n}"
@@ -12428,7 +12428,7 @@
                 }
               ]
             },
-            "description": ""
+            "description": "A student login, or a parent with one child on the homework, need not send student_id; staff must."
           },
           "response": []
         },

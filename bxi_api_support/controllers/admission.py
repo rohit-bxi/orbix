@@ -180,7 +180,9 @@ class BxiApiSupportAdmissionController(http.Controller):
         if not _is_admission_staff(request.env.user):
             return api_error('Not authorized to view admissions.', status=403, code='forbidden')
         admission = request.env['op.admission'].sudo().browse(admission_id)
-        if not admission.exists():
+        # RTE applications are left out of the list and the actions too:
+        # they have their own screens (/admissions/rte/<id>).
+        if not admission.exists() or admission.is_rte_applicant:
             return api_error('Admission not found.', status=404, code='not_found')
         return api_response(_admission_dict(admission, detail=True))
 

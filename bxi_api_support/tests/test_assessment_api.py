@@ -261,6 +261,13 @@ class TestBxiApiSupportAssessment(ApiSupportHttpCase):
                          .json()['error']['code'], 'missing_file')
         self.assertEqual(self.url_open(url, headers=self._teacher_headers(), json={
             'attachments': [{'name': 'questions.txt', 'data': data}]}).status_code, 400)
+        # Not really an Excel/Word/PDF file (renamed, damaged): 400, not a server error.
+        junk = base64.b64encode(b'not a real file').decode()
+        for name in ('questions.xlsx', 'questions.docx', 'questions.pdf'):
+            bad = self.url_open(url, headers=self._teacher_headers(), json={'attachments': [{'name': name, 'data': junk}]})
+            self.assertEqual((bad.status_code, bad.json()['error']['code']), (400, 'invalid_transition'), bad.text)
+            if name.endswith('.xlsx'):
+                self.assertIn('could not be read', bad.json()['error']['message'])
 
         resp = self.url_open(url, headers=self._teacher_headers(), json=upload)
         self.assertEqual(resp.status_code, 201, resp.text)

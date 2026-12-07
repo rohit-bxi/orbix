@@ -84,6 +84,10 @@ class BxiOnlineFeePaymentController(http.Controller):
         if not _user_can_access_student(request.env, detail.student_id):
             return api_error('Not authorized for this student.', status=403, code='forbidden')
 
+        if not request.env['bxi.razorpay.client'].sudo().is_configured():
+            # No order is made: nothing for the family to pay with yet.
+            return api_error('Online payment is not set up yet. Please pay at the school office.',
+                             status=503, code='payment_not_configured')
         try:
             order = request.env['bxi.payment.order']._create_for_fee_line(detail, float(amount), request.env.user)
         except UserError as exc:

@@ -25,6 +25,10 @@ class TestBxiApiSupportCanteen(ApiSupportHttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # The order calls are mocked; the keys only have to be there.
+        ICP = cls.env['ir.config_parameter'].sudo()
+        ICP.set_param('bxi_online_fee_payment.razorpay_key_id', 'rzp_test_key')
+        ICP.set_param('bxi_online_fee_payment.razorpay_key_secret', 'test_secret')
         cls.staff_user = mail_new_test_user(
             cls.env, login='canteen_api_staff',
             groups='base.group_user,bxi_school_canteen_management.group_canteen_staff',
