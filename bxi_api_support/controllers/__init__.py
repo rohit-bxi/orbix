@@ -68,3 +68,5 @@ from . import student_badges
 from . import student_projects
 from . import admin_student_documents
 from . import account_privacy
+from . import planner_fields
+from . import planner

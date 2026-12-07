@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_lesson_plan_form_planner" model="ir.ui.view">
+        <field name="name">bxi.lesson.plan.form.planner</field>
+        <field name="model">bxi.lesson.plan</field>
+        <field name="inherit_id" ref="bxi_lesson_plan.view_lesson_plan_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='quarter_id']" position="after">
+                <field name="batch_id" options="{'no_create': True}"/>
+                <field name="chapter_id" options="{'no_create': True}"/>
+                <field name="taught"/>
+                <field name="taught_on" invisible="not taught"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_lesson_plan_list_planner" model="ir.ui.view">
+        <field name="name">bxi.lesson.plan.list.planner</field>
+        <field name="model">bxi.lesson.plan</field>
+        <field name="inherit_id" ref="bxi_lesson_plan.view_lesson_plan_list"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="chapter_id" optional="show"/>
+                <field name="taught" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

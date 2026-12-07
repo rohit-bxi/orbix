@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_bxi_syllabus_chapter_faculty,bxi.syllabus.chapter.faculty,model_bxi_syllabus_chapter,openeducat_core.group_op_faculty,1,0,0,0
+access_bxi_syllabus_chapter_coordinator,bxi.syllabus.chapter.coordinator,model_bxi_syllabus_chapter,bxi_academic_management.group_academic_coordinator,1,1,1,1
+access_bxi_syllabus_chapter_back_office,bxi.syllabus.chapter.back.office,model_bxi_syllabus_chapter,openeducat_core.group_op_back_office_admin,1,1,1,1
+access_bxi_syllabus_progress_faculty,bxi.syllabus.progress.faculty,model_bxi_syllabus_progress,openeducat_core.group_op_faculty,1,1,1,0
+access_bxi_syllabus_progress_coordinator,bxi.syllabus.progress.coordinator,model_bxi_syllabus_progress,bxi_academic_management.group_academic_coordinator,1,1,1,1
+access_bxi_syllabus_progress_back_office,bxi.syllabus.progress.back.office,model_bxi_syllabus_progress,openeducat_core.group_op_back_office_admin,1,1,1,1

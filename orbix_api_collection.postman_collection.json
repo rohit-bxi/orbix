@@ -3810,7 +3810,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Term 1 Math Test\",\n  \"class_id\": 1,\n  \"subject_id\": 1,\n  \"duration\": 60\n}"
+              "raw": "{\n  \"name\": \"Term 1 Math Test\",\n  \"class_id\": 1,\n  \"subject_id\": 1,\n  \"duration\": 60,\n  \"chapter_ids\": []\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/assessments/exams",
@@ -3824,7 +3824,7 @@
                 "exams"
               ]
             },
-            "description": "Teacher (defaults teacher_id to self)."
+            "description": "Teacher (defaults teacher_id to self). chapter_ids: the chapters the test covers (of its class and subject) - Assessment Planning's Linked Chapters; also on update."
           },
           "response": []
         },
@@ -5232,10 +5232,10 @@
                 "exams"
               ]
             },
-            "description": "Add Exam screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD), section_ids or \"sections\" (names as typed, e.g. \"Class 10 A, Class 10 B\"), subject_ids or \"subjects\". Optional exam_type_id (default General). Creates one draft exam session per section. 400 missing_*, invalid_dates, subject_not_in_class (when the class lists subjects), unknown_section / unknown_subject; 409 exam_exists (same name, overlapping dates, a shared section). Returns 201.",
+            "description": "Add Exam screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD), section_ids or \"sections\" (names as typed, e.g. \"Class 10 A, Class 10 B\"), subject_ids or \"subjects\". Optional exam_type_id (default General). Creates one draft exam session per section. 400 missing_*, invalid_dates, subject_not_in_class (when the class lists subjects), unknown_section / unknown_subject; 409 exam_exists (same name, overlapping dates, a shared section). Returns 201. Academic Planner: chapter_ids (Syllabus Covered, chapters of these classes and subjects) and teaching_allowed (false: the sections sitting it lose those days and their chapters move later). Also on update; a locked exam cannot be updated or deleted (409 locked).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Mid-Term Examination\",\n  \"start_date\": \"10/07/2026\",\n  \"end_date\": \"20/07/2026\",\n  \"section_ids\": [\n    1,\n    2\n  ],\n  \"subject_ids\": [\n    1,\n    2\n  ]\n}"
+              "raw": "{\n  \"name\": \"Mid-Term Examination\",\n  \"start_date\": \"10/07/2026\",\n  \"end_date\": \"20/07/2026\",\n  \"section_ids\": [\n    1,\n    2\n  ],\n  \"subject_ids\": [\n    1,\n    2\n  ],\n  \"chapter_ids\": [],\n  \"teaching_allowed\": false\n}"
             }
           },
           "response": []
@@ -5590,10 +5590,10 @@
                 "ptm-meetings"
               ]
             },
-            "description": "Schedule PTM screen. Required: name, date (DD/MM/YYYY or YYYY-MM-DD) and time (\"10:15 AM\", \"10 : 15 : AM\" or \"22:15\") in the school's time zone, venue, and at least one of section_ids / sections (the \"Class 10 A\" chips, names as typed) or class_ids / classes (whole classes). Optional duration_minutes (default 60). start_datetime / end_datetime in UTC still work instead of date + time. Only the chosen sections of a class are invited; a section's class is added for it. Response adds date, time, time_label, duration_minutes, sections, section_ids, classes_detail. 400 missing_*, invalid_time, invalid_date, unknown_section / unknown_class.",
+            "description": "Schedule PTM screen. Required: name, date (DD/MM/YYYY or YYYY-MM-DD) and time (\"10:15 AM\", \"10 : 15 : AM\" or \"22:15\") in the school's time zone, venue, and at least one of section_ids / sections (the \"Class 10 A\" chips, names as typed) or class_ids / classes (whole classes). Optional duration_minutes (default 60). start_datetime / end_datetime in UTC still work instead of date + time. Only the chosen sections of a class are invited; a section's class is added for it. Response adds date, time, time_label, duration_minutes, sections, section_ids, classes_detail. 400 missing_*, invalid_time, invalid_date, unknown_section / unknown_class. Academic Planner: teaching_during blocked | allowed. Also on update; a locked PTM cannot be updated or archived (409 locked).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"First Term PTM\",\n  \"date\": \"25/05/2026\",\n  \"time\": \"10:15 AM\",\n  \"venue\": \"Main Auditorium\",\n  \"sections\": \"Class 10 A, Class 10 B\"\n}"
+              "raw": "{\n  \"name\": \"First Term PTM\",\n  \"date\": \"25/05/2026\",\n  \"time\": \"10:15 AM\",\n  \"venue\": \"Main Auditorium\",\n  \"sections\": \"Class 10 A, Class 10 B\",\n  \"teaching_during\": \"blocked\"\n}"
             }
           },
           "response": []
@@ -5748,7 +5748,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"class\": \"Class 9\",\n  \"duration\": \"5 days\",\n  \"topic\": \"Algebra - Linear Equations\",\n  \"learning_objectives\": \"Solve linear equations in one variable\",\n  \"activities\": \"Board work, pair practice\",\n  \"resources\": \"Textbook chapter 4\",\n  \"assessment_method\": \"Exit quiz\",\n  \"start_date\": \"02/05/2026\",\n  \"end_date\": \"06/05/2026\",\n  \"plan_date\": \"04/05/2026\",\n  \"recall_questions\": [\n    \"What is a linear equation?\"\n  ],\n  \"class_work\": [\n    \"Solving linear equations\"\n  ],\n  \"teaching_aids\": [\n    \"Whiteboard\",\n    \"markers\"\n  ],\n  \"home_work\": [\n    \"Practice problems\"\n  ],\n  \"remarks\": [\n    \"Students showed good understanding\"\n  ]\n}"
+              "raw": "{\n  \"subject\": \"Mathematics\",\n  \"class\": \"Class 9\",\n  \"duration\": \"5 days\",\n  \"topic\": \"Algebra - Linear Equations\",\n  \"learning_objectives\": \"Solve linear equations in one variable\",\n  \"activities\": \"Board work, pair practice\",\n  \"resources\": \"Textbook chapter 4\",\n  \"assessment_method\": \"Exit quiz\",\n  \"start_date\": \"02/05/2026\",\n  \"end_date\": \"06/05/2026\",\n  \"plan_date\": \"04/05/2026\",\n  \"recall_questions\": [\n    \"What is a linear equation?\"\n  ],\n  \"class_work\": [\n    \"Solving linear equations\"\n  ],\n  \"teaching_aids\": [\n    \"Whiteboard\",\n    \"markers\"\n  ],\n  \"home_work\": [\n    \"Practice problems\"\n  ],\n  \"remarks\": [\n    \"Students showed good understanding\"\n  ],\n  \"chapter_id\": null,\n  \"section_id\": null\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/lesson-plans",
@@ -5761,7 +5761,7 @@
                 "lesson-plans"
               ]
             },
-            "description": "Create Lesson Plan screen. Required: subject_id or \"subject\" (as typed), class_id or \"class\", \"duration\" (free text, e.g. \"5 days, 2 weeks\"), \"topic\", \"learning_objectives\" (or \"objective\"), \"activities\", \"resources\", \"assessment_method\", \"start_date\", \"end_date\", \"plan_date\" (Day and Date: DD/MM/YYYY, YYYY-MM-DD or \"Monday, April 6, 2026\"), and at least one item in \"recall_questions\", \"class_work\", \"teaching_aids\", \"home_work\" (lists of strings); \"remarks\" optional. Teacher: a teacher is always themselves; a coordinator sends teacher_id or \"teacher\" as typed (a Dr./Mr./Ms. title is ignored). The quarter is taken from the start date (narrowest academic term) unless quarter_id is sent. 400 missing_<field>, unknown_* / ambiguous_*, invalid_dates, plan_date_outside_dates, subject_not_in_class, no_quarter. Response adds the ids, every text field, duration / duration_days, plan_day and the lists as [{id, text}]."
+            "description": "Create Lesson Plan screen. Required: subject_id or \"subject\" (as typed), class_id or \"class\", \"duration\" (free text, e.g. \"5 days, 2 weeks\"), \"topic\", \"learning_objectives\" (or \"objective\"), \"activities\", \"resources\", \"assessment_method\", \"start_date\", \"end_date\", \"plan_date\" (Day and Date: DD/MM/YYYY, YYYY-MM-DD or \"Monday, April 6, 2026\"), and at least one item in \"recall_questions\", \"class_work\", \"teaching_aids\", \"home_work\" (lists of strings); \"remarks\" optional. Teacher: a teacher is always themselves; a coordinator sends teacher_id or \"teacher\" as typed (a Dr./Mr./Ms. title is ignored). The quarter is taken from the start date (narrowest academic term) unless quarter_id is sent. 400 missing_<field>, unknown_* / ambiguous_*, invalid_dates, plan_date_outside_dates, subject_not_in_class, no_quarter. Response adds the ids, every text field, duration / duration_days, plan_day and the lists as [{id, text}]. Academic Planner: chapter_id (a chapter of this class and subject) and section_id (a section of the class), both optional, null to clear."
           },
           "response": []
         },
@@ -5798,7 +5798,7 @@
                 }
               ]
             },
-            "description": "Edit Lesson Plan screen: any create key; only the keys sent change. A list sent replaces that list (\"+ Add\" and the x); the four starred lists cannot be emptied, remarks can. The plan's teacher or a coordinator. Editing an approved plan sends it back to pending for review. Same errors as create."
+            "description": "Edit Lesson Plan screen: any create key; only the keys sent change. A list sent replaces that list (\"+ Add\" and the x); the four starred lists cannot be emptied, remarks can. The plan's teacher or a coordinator. Editing an approved plan sends it back to pending for review. Same errors as create. Also chapter_id and section_id (Academic Planner)."
           },
           "response": []
         },
@@ -14975,10 +14975,10 @@
                 "holidays"
               ]
             },
-            "description": "Add Holiday screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD; whole days in the school time zone). Optional description. date_from / date_to and UTC date-times still work. Response: id, name, description, start_date, end_date (the school's days, for the Edit screen) plus the stored UTC date_from / date_to. 400 missing_*, invalid_start_date / invalid_end_date, invalid_dates; 409 holiday_exists (same name) or holiday_overlaps (another holiday on those dates - Odoo allows one per day), each with existing_holiday_id. Academic coordinators and managers. Optional notify (default true): students, parents and teachers get a \"School holiday: <name>\" notification (category holiday, Announcements tab); send false for a bulk import. 400 invalid_notify.",
+            "description": "Add Holiday screen. Required: name, start_date and end_date (DD/MM/YYYY or YYYY-MM-DD; whole days in the school time zone). Optional description. date_from / date_to and UTC date-times still work. Response: id, name, description, start_date, end_date (the school's days, for the Edit screen) plus the stored UTC date_from / date_to. 400 missing_*, invalid_start_date / invalid_end_date, invalid_dates; 409 holiday_exists (same name) or holiday_overlaps (another holiday on those dates - Odoo allows one per day), each with existing_holiday_id. Academic coordinators and managers. Optional notify (default true): students, parents and teachers get a \"School holiday: <name>\" notification (category holiday, Announcements tab); send false for a bulk import. 400 invalid_notify. Academic Planner: class_ids (Applicable To; empty = all classes, and only those classes' families are notified), academic_impact paused | none, lesson_adjustment auto | manual. Also on update; a locked holiday cannot be updated or deleted (409 locked).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Independence Day\",\n  \"start_date\": \"15/08/2026\",\n  \"end_date\": \"15/08/2026\",\n  \"description\": \"National Holiday\"\n}"
+              "raw": "{\n  \"name\": \"Independence Day\",\n  \"start_date\": \"15/08/2026\",\n  \"end_date\": \"15/08/2026\",\n  \"description\": \"National Holiday\",\n  \"class_ids\": [],\n  \"academic_impact\": \"paused\",\n  \"lesson_adjustment\": \"auto\"\n}"
             }
           },
           "response": []
@@ -15029,10 +15029,10 @@
                 "update"
               ]
             },
-            "description": "Edit Holiday screen: any create key; only the keys sent change. Same checks as create.",
+            "description": "Edit Holiday screen: any create key; only the keys sent change. Same checks as create. 409 locked when the holiday is locked.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Independence Day\",\n  \"start_date\": \"15/08/2026\",\n  \"end_date\": \"15/08/2026\",\n  \"description\": \"National Holiday\"\n}"
+              "raw": "{\n  \"name\": \"Independence Day\",\n  \"start_date\": \"15/08/2026\",\n  \"end_date\": \"15/08/2026\",\n  \"description\": \"National Holiday\",\n  \"class_ids\": [],\n  \"academic_impact\": \"paused\",\n  \"lesson_adjustment\": \"auto\"\n}"
             }
           },
           "response": []
@@ -18462,10 +18462,10 @@
                 "events"
               ]
             },
-            "description": "Dates are UTC (YYYY-MM-DD HH:MM:SS). A paid event needs fee_product_id. Venue double-booking is refused.",
+            "description": "Dates are UTC (YYYY-MM-DD HH:MM:SS). A paid event needs fee_product_id. Venue double-booking is refused. Academic Planner: lesson_impact none | adjusted (the classes taking part lose the days; chapters move at once) | manual. Also on update; a locked event cannot be updated, cancelled or reopened (409 locked).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Annual Sports Day\",\n  \"date_begin\": \"2026-12-12 03:30:00\",\n  \"date_end\": \"2026-12-12 09:30:00\",\n  \"category\": \"sports_day\",\n  \"target_audience\": \"specific_class\",\n  \"course_ids\": [\n    1\n  ],\n  \"batch_ids\": [],\n  \"coordinator_ids\": [\n    1\n  ],\n  \"venue_id\": null,\n  \"seats_limited\": true,\n  \"seats_max\": 200,\n  \"is_paid\": false,\n  \"fee_product_id\": null,\n  \"requires_permission_slip\": true,\n  \"offers_transport\": false,\n  \"description\": \"<p>Track and field events.</p>\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"academic_year_id\": null,\n  \"academic_term_id\": null\n}"
+              "raw": "{\n  \"name\": \"Annual Sports Day\",\n  \"date_begin\": \"2026-12-12 03:30:00\",\n  \"date_end\": \"2026-12-12 09:30:00\",\n  \"category\": \"sports_day\",\n  \"target_audience\": \"specific_class\",\n  \"course_ids\": [\n    1\n  ],\n  \"batch_ids\": [],\n  \"coordinator_ids\": [\n    1\n  ],\n  \"venue_id\": null,\n  \"seats_limited\": true,\n  \"seats_max\": 200,\n  \"is_paid\": false,\n  \"fee_product_id\": null,\n  \"requires_permission_slip\": true,\n  \"offers_transport\": false,\n  \"description\": \"<p>Track and field events.</p>\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"academic_year_id\": null,\n  \"academic_term_id\": null,\n  \"lesson_impact\": \"none\"\n}"
             }
           },
           "response": []
@@ -25875,6 +25875,671 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Academic Planner (bxi_api_support)",
+      "item": [
+        {
+          "name": "Planner Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/overview?academic_year_id={{academic_year_id}}&status=active",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            },
+            "description": "Every card of the Academic Planner screen in one call: filters (year, terms with status), lesson_plans (weekly load, planned/completed, awaiting review, calendar conflicts), assessments (class tests, upcoming, linked chapters, on track / at risk, alerts), progress (syllabus completion, by subject/section, delayed chapters, alerts), workload (one teacher: periods per weekday, limit, status, conflicts, this week), calendar (counts per kind, locked, next items, auto_adjust_lessons) and classes. A teacher sees their own sections and subjects; a coordinator sees all, or one teacher with ?teacher_id. Filters on every /planner read: academic_year_id (default the current year), term_id or status=active|upcoming|completed, section_id, subject_id, class_id."
+          },
+          "response": []
+        },
+        {
+          "name": "Classes & Subjects",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/classes?academic_year_id={{academic_year_id}}&status=active",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "classes"
+              ],
+              "query": [
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            },
+            "description": "Each section with the subjects taught there (the teacher's timetable, or Subject Mapping), and how many chapters of each are done."
+          },
+          "response": []
+        },
+        {
+          "name": "Curriculum & Lesson Timeline",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/timeline?section_id={{section_id}}&subject_id={{subject_id}}&academic_year_id={{academic_year_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "timeline"
+              ],
+              "query": [
+                {
+                  "key": "section_id",
+                  "value": "{{section_id}}"
+                },
+                {
+                  "key": "subject_id",
+                  "value": "{{subject_id}}"
+                },
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                }
+              ]
+            },
+            "description": "Required: section_id, subject_id. Each chapter: planned and current dates (\"timeline\" like \"01 Apr - 15 Apr\"), status done / in_progress / pending / delayed, days_late, auto_rescheduled + adjust_note (why the calendar moved it), lesson_plans {planned, taught}, action (view / review / edit) and actions (view, edit, mark_done, review). Also lesson_plans {planned, completed} and progress %. 403 when the teacher does not teach that subject to that section."
+          },
+          "response": []
+        },
+        {
+          "name": "Progress & Alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/progress?academic_year_id={{academic_year_id}}&status=active",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "progress"
+              ],
+              "query": [
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            },
+            "description": "syllabus_completion %, chapters {total, done, in_progress, pending, delayed}, by_subject, by_section, delayed_chapters (with days_late and reason) and alerts (\"2 chapters delayed in Mathematics\")."
+          },
+          "response": []
+        },
+        {
+          "name": "Timetable & Workload",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/workload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "workload"
+              ]
+            },
+            "description": "One teacher (own, or ?teacher_id for a coordinator): periods_per_day, by_day (monday..saturday), total, max_weekly_periods, busiest_day, status balanced / heavy / overloaded, conflicts (over_limit, unavailable_day, double_booked, calendar) and this_week (periods lost to holidays, exams, events, PTMs). A coordinator without teacher_id gets a paginated summary of every teacher."
+          },
+          "response": []
+        },
+        {
+          "name": "Assessment Planning",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/assessments?academic_year_id={{academic_year_id}}&status=active",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "assessments"
+              ],
+              "query": [
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            },
+            "description": "class_tests (online tests), upcoming, linked_chapters, on_track, at_risk, without_chapters, alerts, and items: each upcoming class test (scheduled online test session) and exam with its sections, subjects, linked_chapters, readiness (% of linked chapters done in the sections sitting it) and on_track (every linked chapter done, or due to finish by the test date and not delayed)."
+          },
+          "response": []
+        },
+        {
+          "name": "Academic Calendar Integration",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/calendar?kind=holiday&date_from=2026-12-01&date_to=2027-03-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "calendar"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "holiday"
+                },
+                {
+                  "key": "date_from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2027-03-31"
+                }
+              ]
+            },
+            "description": "kind = holiday | exam | event | ptm (all when left out); date_from / date_to (DD/MM/YYYY or YYYY-MM-DD; default the term or year). Holiday cards: applicable_to(_label), academic_impact(_label), lesson_adjustment(_label), status locked/open. Exam cards: syllabus_covered, teaching_allowed, locked. Event cards: lesson_impact(_label), status upcoming/completed/cancelled/locked. PTM cards: teaching_during(_label), status confirmed/completed/cancelled, locked. Also auto_adjust_lessons and can_lock."
+          },
+          "response": []
+        },
+        {
+          "name": "Planner Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "settings"
+              ]
+            },
+            "description": "auto_adjust_lessons (\"Auto Adjust lessons based on holiday\") and can_change."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Planner Settings",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"auto_adjust_lessons\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "settings"
+              ]
+            },
+            "description": "Academic coordinators only. Turning it on re-plans every section at once; returns chapters_moved."
+          },
+          "response": []
+        },
+        {
+          "name": "Reschedule Chapters (Preview)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"section_id\": \"{{section_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"preview\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/reschedule",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "reschedule"
+              ]
+            },
+            "description": "Re-plan chapters from the calendar now, whatever the setting. A teacher: one section and subject they teach (both required). A coordinator: any, or all when nothing is sent. preview: true lists the changes (from / to dates, shift_days, note) without saving."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Chapter Progress",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"section_id\": \"{{section_id}}\",\n  \"state\": \"done\",\n  \"completed_on\": \"07/12/2026\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/chapters/{{chapter_id}}/progress",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "chapters",
+                "{{chapter_id}}",
+                "progress"
+              ]
+            },
+            "description": "state = pending | in_progress | done; completed_on optional (default today, not in the future). The subject's teacher for that section, or a coordinator. A chapter finished late moves the ones after it."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Lesson Plan Taught",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taught\": true,\n  \"taught_on\": \"07/12/2026\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/lesson-plans/{{lesson_plan_id}}/mark-taught",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lesson-plans",
+                "{{lesson_plan_id}}",
+                "mark-taught"
+              ]
+            },
+            "description": "The plan's teacher or a coordinator. taught (default true), taught_on (default today; not in the future). A taught plan with a chapter and a section starts that chapter there (in_progress). A plan sent back for revision cannot be marked."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Lock Calendar Item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/calendar/holiday/{{holiday_id}}/lock",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "calendar",
+                "holiday",
+                "{{holiday_id}}",
+                "lock"
+              ]
+            },
+            "description": "kind = holiday | exam | event | ptm; action lock or unlock. A locked item cannot be edited, cancelled, archived or deleted (409 locked) until unlocked."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Unlock Calendar Item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/planner/calendar/holiday/{{holiday_id}}/unlock",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planner",
+                "calendar",
+                "holiday",
+                "{{holiday_id}}",
+                "unlock"
+              ]
+            },
+            "description": "See Lock."
+          },
+          "response": []
+        },
+        {
+          "name": "List Chapters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters?class_id={{class_id}}&subject_id={{subject_id}}&academic_year_id={{academic_year_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters"
+              ],
+              "query": [
+                {
+                  "key": "class_id",
+                  "value": "{{class_id}}"
+                },
+                {
+                  "key": "subject_id",
+                  "value": "{{subject_id}}"
+                },
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}"
+                }
+              ]
+            },
+            "description": "Teachers and staff. Filters: class_id, subject_id, academic_year_id, curriculum_id, q (name or code), archived=1. Paginated."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Chapter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters/{{chapter_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters",
+                "{{chapter_id}}"
+              ]
+            },
+            "description": "With progress per section and the linked lesson plans."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Create Chapter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Number Systems\",\n  \"code\": \"Ch 1\",\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"academic_year_id\": \"{{academic_year_id}}\",\n  \"curriculum_id\": null,\n  \"planned_start\": \"01/04/2026\",\n  \"planned_end\": \"15/04/2026\",\n  \"planned_periods\": 12,\n  \"sequence\": 10,\n  \"description\": \"Rational and irrational numbers\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters"
+              ]
+            },
+            "description": "Required: name, class_id, subject_id. academic_year_id defaults to the current year; planned dates must fall in it. Every section of the class follows the chapter."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Update Chapter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planned_end\": \"18/04/2026\",\n  \"planned_periods\": 14\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters/{{chapter_id}}/update",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters",
+                "{{chapter_id}}",
+                "update"
+              ]
+            },
+            "description": "Any create key; \"active\": false archives it. New planned dates re-plan every section. A chapter a section has started cannot move to another class."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Delete Chapter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters/{{chapter_id}}/delete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters",
+                "{{chapter_id}}",
+                "delete"
+              ]
+            },
+            "description": "409 chapter_in_use when a section started it or a lesson plan or test links to it: archive it instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Reorder Chapters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chapter_ids\": [\n    3,\n    1,\n    2\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters/reorder",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters",
+                "reorder"
+              ]
+            },
+            "description": "All of one class, subject and year, in their new order."
+          },
+          "response": []
+        },
+        {
+          "name": "Coordinator: Import Chapters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rows\": [\n    {\n      \"code\": \"Ch 1\",\n      \"name\": \"Number Systems\",\n      \"class\": \"Class 9\",\n      \"subject\": \"Mathematics\",\n      \"academic_year\": \"2026-27\",\n      \"planned_start\": \"2026-04-01\",\n      \"planned_end\": \"2026-04-15\",\n      \"planned_periods\": 12\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/academic/chapters/import",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academic",
+                "chapters",
+                "import"
+              ]
+            },
+            "description": "All or none. JSON \"rows\" (class / subject / academic_year / curriculum by name, code or id), or an .xlsx / .csv \"file\" (multipart, or base64 \"file\" + \"filename\" in JSON) with the columns Code, Chapter, Class, Subject, Academic Year, Planned Start, Planned End, Planned Periods, Sequence, Description. 400 invalid_rows lists every bad row."
+          },
+          "response": []
+        },
+        {
+          "name": "Administrator Home",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/home",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "home"
+              ]
+            },
+            "description": "The home tiles: academic_planner, enrolment_admission, finance_fees, teacher_recruitment_training, compliance_accreditation - each with available (built in this system), allowed (this login may open it), route and a headline count. Teacher Recruitment & Training and Compliance & Accreditation are not built yet (available false)."
+          },
+          "response": []
+        }
+      ],
+      "description": "The teacher app's Academic Planner and Academic Calendar Integration screens (bxi_academic_planner), and the administrator home tiles."
     }
   ],
   "auth": {
@@ -26354,6 +27019,18 @@
     },
     {
       "key": "section_id",
+      "value": "1"
+    },
+    {
+      "key": "class_id",
+      "value": "1"
+    },
+    {
+      "key": "chapter_id",
+      "value": "1"
+    },
+    {
+      "key": "holiday_id",
       "value": "1"
     }
   ]

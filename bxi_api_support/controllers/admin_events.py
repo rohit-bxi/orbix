@@ -23,6 +23,7 @@ from .common import (
 )
 from .dashboard import _allowed
 from .event import _event_dict, _registration_dict
+from .planner_fields import event_extra, event_vals, locked_error
 
 GROUPS = PERMISSION_GROUPS['event_coordinator']
 SORTS = {'date_begin': 'date_begin', 'name': 'name', 'category': 'event_category', 'venue': 'venue_id'}
@@ -93,6 +94,7 @@ def _event_row(event, registrations, now):
         classes=[ref(c) for c in event.course_ids],
         sections=[ref(b) for b in event.batch_ids],
         coordinators=[ref(f) for f in event.coordinator_ids],
+        **event_extra(event),
         seats_max=event.seats_max if event.seats_limited else None,
         seats_taken=event.seats_taken,
         registration_counts=dict(counts, total=len(live)),
@@ -145,6 +147,11 @@ def _event_vals(env, payload):
         if seats < 0:
             return None, api_error('seats_max cannot be negative.', status=400, code='invalid_seats_max')
         vals['seats_max'] = seats
+    # Academic Planner: "lesson_impact" (none / adjusted / manual).
+    planner, error = event_vals(payload)
+    if error:
+        return None, error
+    vals.update(planner)
     return vals, None
 
 
@@ -310,6 +317,8 @@ class BxiApiSupportAdminEventsController(http.Controller):
         event, error = self._get_event(event_id)
         if error:
             return error
+        if event.bxi_locked:
+            return locked_error(event)
         vals, error = _event_vals(env, json_body() or {})
         if error:
             return error
@@ -331,6 +340,8 @@ class BxiApiSupportAdminEventsController(http.Controller):
         event, error = self._get_event(event_id)
         if error:
             return error
+        if event.bxi_locked:
+            return locked_error(event)
         if event.kanban_state == 'cancel':
             return api_error('The event is already cancelled.', status=400, code='already_cancelled')
         if event.date_end and event.date_end < fields.Datetime.now():
@@ -370,6 +381,8 @@ class BxiApiSupportAdminEventsController(http.Controller):
         event, error = self._get_event(event_id)
         if error:
             return error
+        if event.bxi_locked:
+            return locked_error(event)
         if event.kanban_state != 'cancel':
             return api_error('The event is not cancelled.', status=400, code='not_cancelled')
         _, error = atomic(lambda: event.write({'kanban_state': 'normal'}))

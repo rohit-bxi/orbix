@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_academic_planner_root"
+              name="Academic Planner"
+              parent="bxi_academic_management.menu_academic_management_root"
+              sequence="15"/>
+
+    <menuitem id="menu_syllabus_chapter"
+              name="Syllabus Chapters"
+              parent="menu_academic_planner_root"
+              action="action_syllabus_chapter"
+              sequence="10"/>
+
+    <menuitem id="menu_syllabus_progress"
+              name="Syllabus Progress"
+              parent="menu_academic_planner_root"
+              action="action_syllabus_progress"
+              sequence="20"/>
+</odoo>

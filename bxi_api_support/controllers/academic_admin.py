@@ -17,6 +17,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_response, requir
 
 from .academic import _chips, _is_coordinator_or_manager, _ptm_dict, _screen_date
 from .common import atomic, date_str, parse_datetime, parse_int, ref, json_body
+from .planner_fields import holiday_extra, holiday_vals, locked_error, ptm_vals
 
 
 def _forbidden():
@@ -151,6 +152,11 @@ def _ptm_vals(env, payload, meeting=None):
             return None, api_error('Add at least one class.', status=400, code='missing_class_ids')
         vals['class_ids'] = [Command.set(final_classes.ids)]
         vals['batch_ids'] = [Command.set(final_sections.ids)]
+    # Academic Planner: "teaching_during" (blocked / allowed).
+    planner, error = ptm_vals(payload)
+    if error:
+        return None, error
+    vals.update(planner)
     return vals, None
 
 
@@ -194,6 +200,7 @@ def _holiday_dict(leave):
         'date_to': date_str(leave.date_to),
         'first_day': date_str(start),
         'last_day': date_str(end),
+        **holiday_extra(leave),
     }
 
 
@@ -264,6 +271,8 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         meeting, error = self._meeting(meeting_id)
         if error:
             return error
+        if meeting.bxi_locked:
+            return locked_error(meeting)
         vals, error = _ptm_vals(env, json_body() or {}, meeting)
         if error:
             return error
@@ -282,6 +291,8 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         meeting, error = self._meeting(meeting_id)
         if error:
             return error
+        if meeting.bxi_locked:
+            return locked_error(meeting)
         meeting.active = action == 'restore'
         return api_response(_ptm_detail(meeting))
 
@@ -313,6 +324,12 @@ class BxiApiSupportAcademicAdminController(http.Controller):
                 vals[field], error = _holiday_bound(env, payload[sent], sent, end=end)
                 if error:
                     return None, error
+        # Academic Planner: "class_ids" (Applicable To, empty = all classes),
+        # "academic_impact" (paused / none), "lesson_adjustment" (auto / manual).
+        planner, error = holiday_vals(env, payload)
+        if error:
+            return None, error
+        vals.update(planner)
         start = vals.get('date_from') or (leave.date_from if leave else None)
         finish = vals.get('date_to') or (leave.date_to if leave else None)
         if start and finish and finish <= start:
@@ -387,6 +404,8 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         leave, error = self._holiday(leave_id)
         if error:
             return error
+        if leave.bxi_locked:
+            return locked_error(leave)
         vals, error = self._holiday_vals(env, json_body() or {}, leave)
         if error:
             return error
@@ -403,6 +422,8 @@ class BxiApiSupportAcademicAdminController(http.Controller):
         leave, error = self._holiday(leave_id)
         if error:
             return error
+        if leave.bxi_locked:
+            return locked_error(leave)
         _, error = atomic(leave.with_context(**HOLIDAY_CONTEXT).unlink)
         if error:
             return error

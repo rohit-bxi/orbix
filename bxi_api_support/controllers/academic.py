@@ -17,6 +17,7 @@ from .common import (
     school_context,
 )
 from .exam import _is_exam_staff
+from .planner_fields import exam_schedule_extra, exam_schedule_vals, locked_error, ptm_extra
 
 COORDINATOR_GROUP = 'bxi_academic_management.group_academic_coordinator'
 MANAGER_GROUP = 'bxi_academic_management.group_academic_manager'
@@ -251,6 +252,7 @@ def _exam_schedule_dict(schedule):
         } for session in sessions],
         'papers_progress': {'set_up': len(papers), 'expected': len(live) * len(schedule.subject_ids)},
         'active': schedule.active,
+        **exam_schedule_extra(schedule),
     }
 
 
@@ -374,6 +376,7 @@ def _ptm_dict(meeting):
         'venue': meeting.venue,
         'classes': meeting.class_ids.mapped('display_name'),
         'section_names': meeting.batch_ids.mapped('display_name'),
+        **ptm_extra(meeting),
     }
 
 
@@ -799,6 +802,11 @@ class BxiApiSupportAcademicController(http.Controller):
                 return None, error
             if exam_type:
                 vals['exam_type_id'] = exam_type.id
+        # Academic Planner: "chapter_ids" (Syllabus Covered), "teaching_allowed".
+        planner, error = exam_schedule_vals(request.env, payload, vals, schedule)
+        if error:
+            return None, error
+        vals.update(planner)
         return vals, None
 
     @http.route('/api/v1/academic/exams', type='http', auth='public', methods=['GET'], csrf=False)
@@ -885,6 +893,8 @@ class BxiApiSupportAcademicController(http.Controller):
         schedule, error = self._exam_schedule(schedule_id)
         if error:
             return error
+        if schedule.bxi_locked:
+            return locked_error(schedule)
         vals, error = self._exam_values(json_body() or {}, schedule)
         if error:
             return error
@@ -905,6 +915,8 @@ class BxiApiSupportAcademicController(http.Controller):
         schedule, error = self._exam_schedule(schedule_id)
         if error:
             return error
+        if schedule.bxi_locked:
+            return locked_error(schedule)
         _result, error = _exam_atomic(schedule.unlink)
         if error:
             return error
