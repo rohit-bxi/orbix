@@ -23,7 +23,7 @@ from .common import (
 )
 from .planner import _is_staff
 from .study_notes import BxiApiSupportStudyNotesController, _note_dict, _teaches, note_pdf_response
-from .teacher_ai import ai_atomic, check_files, run_ai, store_files
+from .teacher_ai import ai_atomic, check_files, check_images, run_ai, store_files
 from .teacher_insights import forbidden, teacher_scope, teaching_pairs
 
 STYLES = tuple(key for key, _label in FORMAT_STYLES)
@@ -848,6 +848,9 @@ class BxiApiSupportTeacherContentController(http.Controller):
             return error
         if len(files) > 1:
             return api_error('Send one file.', status=400, code='too_many_files')
+        error = check_images(files)
+        if error:
+            return error
         for key in ('labels', 'interactions', 'section_ids'):
             if isinstance(payload.get(key), str):
                 try:
@@ -907,6 +910,9 @@ class BxiApiSupportTeacherContentController(http.Controller):
             return error
         if len(files) > 1:
             return api_error('Send one file.', status=400, code='too_many_files')
+        error = check_images(files)
+        if error:
+            return error
         for key in ('labels', 'interactions', 'section_ids'):
             if isinstance(payload.get(key), str):
                 try:

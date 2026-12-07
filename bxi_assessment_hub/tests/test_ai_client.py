@@ -298,3 +298,45 @@ class TestAiClient(TransactionCase):
         with self.assertRaises(BxiAiTimeoutError):
             self.client.grade_answer('Q', 'ref', 'answer', 5, 'medium')
         self.assertEqual(mock_post.call_count, 1)
+
+    # -- the request time limit ---------------------------------------------------
+
+    def _in_request_started(self, seconds_ago):
+        """Pretend the current thread is an HTTP request that started
+        `seconds_ago`, with Odoo's default 120 s real-time limit."""
+        import threading
+        import time
+        thread = threading.current_thread()
+        old = getattr(thread, 'start_time', None)
+        thread.start_time = time.time() - seconds_ago
+        self.addCleanup(setattr, thread, 'start_time', old)
+        config = patch('odoo.addons.bxi_assessment_hub.models.ai_client.odoo_config',
+                       {'limit_time_real': 120, 'limit_time_real_cron': -1})
+        config.start()
+        self.addCleanup(config.stop)
+
+    def test_call_timeouts_without_a_request(self):
+        self.assertEqual(self.client._call_timeouts(), (30, 90))
+
+    def test_call_timeouts_fit_the_request_time_left(self):
+        self._in_request_started(60)
+        read_timeout, hard_deadline = self.client._call_timeouts()
+        # 120 - 60 - 5 s margin = 55 s left: the read wait and the call fit in it.
+        self.assertLessEqual(read_timeout + hard_deadline, 55.1)
+        self.assertGreater(hard_deadline, 30)
+
+    @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
+    def test_no_call_when_the_request_is_almost_out_of_time(self, mock_post):
+        self._in_request_started(110)
+        with self.assertRaises(BxiAiTimeoutError):
+            self.client._request([{'role': 'user', 'content': 'hi'}])
+        mock_post.assert_not_called()
+
+    @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
+    def test_request_uses_the_shorter_read_timeout(self, mock_post):
+        self._in_request_started(90)
+        mock_post.return_value = self._mock_response('hello')
+        text, _choice = self.client._request([{'role': 'user', 'content': 'hi'}])
+        self.assertEqual(text, 'hello')
+        read_timeout = mock_post.call_args.kwargs['timeout'][1]
+        self.assertLessEqual(read_timeout, 25 / 3 + 0.1)

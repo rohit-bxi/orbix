@@ -16,11 +16,21 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
+from odoo.addons.bxi_assessment_hub.models.ai_client import BxiAiTimeoutError
 from odoo.addons.mail.tests.common import mail_new_test_user
 
 from .common import ApiSupportHttpCase
 
-PNG = base64.b64encode(b'\x89PNG\r\n\x1a\n' + b'\x00' * 32).decode()
+
+def _png():
+    """A real 2x2 picture (uploads are checked to be readable)."""
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.new('RGB', (2, 2), 'red').save(buffer, 'PNG')
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
+PNG = _png()
 
 
 def fake_ai(replies):
@@ -263,10 +273,16 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
             'start_time': now - timedelta(days=1, hours=3), 'end_time': now - timedelta(days=1, hours=1),
             'total_marks': 50, 'min_marks': 17, 'responsible_id': [(6, 0, self.faculty.ids)]})
         paper.attendees_line.unlink()
+        # Before any marks, the whole section is listed as not evaluated.
+        detail = self._ok(self._get('/api/v1/teacher/exam-management/exams/%d' % paper.id))
+        self.assertEqual(len(detail['students']), 3)
+        self.assertFalse(any(s['evaluated'] for s in detail['students']))
+        self.assertEqual(detail['evaluation']['pending'], 3)
         self.env['op.exam.attendees'].create([{'exam_id': paper.id, 'student_id': s.id, 'course_id': self.course.id,
                                                'batch_id': self.batch.id, 'marks': m, 'status': 'present'}
                                               for s, m in zip(self.students, (45, 30, 10))])
         paper.state = 'held'
+        self._error(self._get('/api/v1/teacher/exam-management?status=bogus'), 400, 'invalid_status')
         listing = self._ok(self._get('/api/v1/teacher/exam-management'))
         self.assertEqual(listing['overview']['to_evaluate'], 1)
         self.assertEqual(listing['exams'][0]['id'], paper.id)
@@ -355,6 +371,42 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
             'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'Integers',
             'question_counts': {'mcq': 1}}), 502, 'ai_error')
         self.assertFalse(self.env['bxi.exam'].search([('bxi_generator', '=', True)]))
+
+    def test_ai_save_checks_before_asking_the_ai(self):
+        calls = self._ai(['Warm-up: 3 quick questions on integers.'])
+        chat = self._ok(self._post('/api/v1/teacher/ai/conversations', {
+            'class_id': self.course.id, 'subject_id': self.maths.id, 'message': 'Warm-up ideas'}), 201)
+        answer_id = chat['messages'][1]['id']
+        other_course = self.env['op.course'].create({'name': 'Tsc Class 9', 'code': 'TSC-9'})
+        self._error(self._post('/api/v1/teacher/ai/messages/%d/save' % answer_id, {
+            'as': 'note', 'class_id': other_course.id, 'subject_id': self.maths.id}), 403, 'not_your_subject')
+        self._error(self._post('/api/v1/teacher/ai/messages/%d/save' % answer_id, {
+            'as': 'lesson_plan', 'class_id': self.course.id, 'subject_id': self.maths.id,
+            'start_date': '2099-01-05', 'end_date': '2099-01-06'}), 400, 'no_quarter')
+        self.assertEqual(len(calls), 1, 'No AI call is made for a request that is refused.')
+        self.assertFalse(self.env['bxi.ai.library.item'].search([('message_id', '=', answer_id)]))
+
+    def test_ai_timeout_and_damaged_picture(self):
+        self._ai([BxiAiTimeoutError('The AI service took too long to respond. Please try again.')])
+        chat = self._ok(self._post('/api/v1/teacher/ai/conversations', {}), 201)
+        self._error(self._post('/api/v1/teacher/ai/conversations/%d/messages' % chat['id'], {'message': 'Hi'}),
+                    504, 'ai_timeout')
+        self._error(self._post('/api/v1/teacher/assignment-generator', {
+            'class_id': self.course.id, 'subject_id': self.maths.id, 'topic': 'Integers',
+            'question_counts': {'mcq': 1, 'short_answer': 1}}), 504, 'ai_timeout')
+        self.assertFalse(self.env['bxi.exam'].search([('bxi_generator', '=', True)]))
+        # A damaged picture (a chunk running past the end of the file, which
+        # makes Odoo fail while saving it) is refused before anything is saved.
+        cut = base64.b64encode(bytes.fromhex(
+            '89504e470d0a1a0a0000000d4948445200000001000000010806000000'
+            '1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2213ad70000000049454e44ae426082')).decode()
+        self._error(self._post('/api/v1/teacher/ai/conversations/%d/messages' % chat['id'], {
+            'message': 'Look', 'attachments': [{'name': 'cut.png', 'data': cut, 'mimetype': 'image/png'}]}),
+            400, 'invalid_image')
+        self.assertFalse(self.env['bxi.ai.message'].search([('conversation_id', '=', chat['id'])]))
+        self._error(self._post('/api/v1/teacher/visual-content', {
+            'title': 'Cut', 'class_id': self.course.id, 'subject_id': self.maths.id, 'content_type': 'diagram',
+            'attachments': [{'name': 'cut.png', 'data': cut, 'mimetype': 'image/png'}]}), 400, 'invalid_image')
 
     # -- Assignment Generator -----------------------------------------------------------------
 

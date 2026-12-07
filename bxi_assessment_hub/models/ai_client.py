@@ -4,12 +4,14 @@
 import json
 import logging
 import re
+import threading
 import time
 
 import requests
 
 from odoo import _, models
 from odoo.exceptions import UserError
+from odoo.tools import config as odoo_config
 
 _logger = logging.getLogger(__name__)
 
@@ -30,6 +32,12 @@ CHUNK_READ_TIMEOUT_SECONDS = 30
 # otherwise run indefinitely and get the whole worker killed/reloaded by
 # Odoo's watchdog instead of failing cleanly here.
 CALL_HARD_DEADLINE_SECONDS = 90
+# One HTTP request (or cron job) may make several calls, and Odoo reloads
+# the whole server once a request thread passes limit_time_real. Each call
+# is fitted into the time the current thread has left, keeping this margin
+# for the work after it; a call with less than MIN_CALL_SECONDS is not tried.
+LIMIT_MARGIN_SECONDS = 5
+MIN_CALL_SECONDS = 5
 
 
 class BxiAiContentError(UserError):
@@ -93,6 +101,8 @@ class BxiAiClient(models.AbstractModel):
         config = self._get_config()
         if not config['api_key']:
             raise UserError(_('AI is not configured. Add an API key under Settings > Assessments & Exams.'))
+        read_timeout, hard_deadline = self._call_timeouts()
+        started = time.monotonic()
         try:
             response = requests.post(
                 OPENROUTER_CHAT_URL,
@@ -105,17 +115,20 @@ class BxiAiClient(models.AbstractModel):
                     'max_tokens': max_tokens,
                     'messages': messages,
                 },
-                timeout=(CONNECT_TIMEOUT_SECONDS, CHUNK_READ_TIMEOUT_SECONDS),
+                timeout=(CONNECT_TIMEOUT_SECONDS, read_timeout),
                 stream=True,
             )
-            body = self._read_with_hard_deadline(response, CALL_HARD_DEADLINE_SECONDS)
+            left = hard_deadline - (time.monotonic() - started)
+            if left <= 0:
+                raise requests.exceptions.Timeout('No answer within %ds.' % hard_deadline)
+            body = self._read_with_hard_deadline(response, left)
         except requests.exceptions.Timeout:
             # A slow-but-otherwise-working response (free/shared model under
             # load) is exactly the kind of failure a smaller request tends
             # to fix, so let callers retry/shrink instead of aborting for
             # good - unlike a real connection failure, where retrying with
             # a smaller request wouldn't help.
-            _logger.warning('OpenRouter request timed out after %ds.', CALL_HARD_DEADLINE_SECONDS)
+            _logger.warning('OpenRouter request timed out after %ds.', hard_deadline)
             raise BxiAiTimeoutError(_(
                 'The AI service took too long to respond. Please try again.'))
         except requests.RequestException:
@@ -152,6 +165,38 @@ class BxiAiClient(models.AbstractModel):
             _logger.error('OpenRouter response had no usable content: %s', body)
             raise BxiAiContentError(_('The AI service returned an empty response. Please try again.'))
         return text, choice
+
+    @staticmethod
+    def _thread_time_left():
+        """Seconds the current request (or cron job) has before Odoo's
+        real-time limit, less a margin; None when there is no such limit
+        (e.g. a shell, or a worker process, which Odoo limits on its own)."""
+        thread = threading.current_thread()
+        start = getattr(thread, 'start_time', None)
+        if not start:
+            return None
+        limit = odoo_config['limit_time_real']
+        cron_limit = odoo_config['limit_time_real_cron']
+        if getattr(thread, 'type', None) == 'cron' and cron_limit and cron_limit > 0:
+            limit = cron_limit
+        if not limit or limit <= 0:
+            return None
+        return start + limit - time.time() - LIMIT_MARGIN_SECONDS
+
+    def _call_timeouts(self):
+        """(read timeout, hard deadline) in seconds for the next call. The
+        hard deadline counts from the start of the call, and the last read
+        may wait one read timeout past it, so the two together stay within
+        the time the thread has left."""
+        read_timeout, hard_deadline = CHUNK_READ_TIMEOUT_SECONDS, CALL_HARD_DEADLINE_SECONDS
+        left = self._thread_time_left()
+        if left is not None:
+            read_timeout = min(read_timeout, max(left, 0) / 3)
+            hard_deadline = min(hard_deadline, left - read_timeout)
+            if hard_deadline < MIN_CALL_SECONDS:
+                _logger.warning('Not calling the AI service: %.0fs left before the request time limit.', left)
+                raise BxiAiTimeoutError(_('The AI service took too long to respond. Please try again.'))
+        return read_timeout, hard_deadline
 
     @staticmethod
     def _read_with_hard_deadline(response, seconds):
