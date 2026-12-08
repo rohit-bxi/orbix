@@ -2,7 +2,7 @@
 
 {
     'name': 'Student Onboarding',
-    'version': '19.0.1.7.0',
+    'version': '19.0.1.7.1',
     'category': 'Education',
     'summary': 'Guided 3-step backend wizard for onboarding new students',
     'description': """

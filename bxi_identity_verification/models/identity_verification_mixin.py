@@ -5,7 +5,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from .aadhaar import AadhaarInUseError, aadhaar_hash, clean_aadhaar, mask_aadhaar, normalize_aadhaar
+from .aadhaar import AadhaarInUseError, aadhaar_hash, aadhaar_problem, clean_aadhaar, mask_aadhaar, normalize_aadhaar
 
 # The people records an Aadhaar number can sit on. One number belongs to
 # one person: it may appear on several of these records only when they are
@@ -133,9 +133,7 @@ class BxiIdentityVerificationMixin(models.AbstractModel):
                 continue
             digits = normalize_aadhaar(value)
             if not digits:
-                raise ValidationError(_(
-                    'Enter a valid 12-digit Aadhaar number (it cannot start with 0 or 1, '
-                    'and the last digit is a check digit).'))
+                raise ValidationError(aadhaar_problem(value))
             if record._bxi_aadhaar_conflict(digits):
                 raise AadhaarInUseError(_('This Aadhaar number is already registered to another person.'))
 
