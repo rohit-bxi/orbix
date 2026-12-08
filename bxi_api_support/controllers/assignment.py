@@ -165,10 +165,9 @@ def _teacher_block(assignment, student):
     teacher = assignment.faculty_id
     if not teacher:
         return None
-    enrollment = running_enrollment(student) if student else None
-    can_message = bool(
-        enrollment and 'bxi.message.thread' in request.env and request.env['bxi.subject.mapping'].sudo().search_count(
-            [('teacher_id', '=', teacher.id), ('class_id', '=', enrollment.course_id.id)], limit=1))
+    # The messaging module's own rule: the one POST /messages/threads checks.
+    can_message = bool(student and 'bxi.message.thread' in request.env
+                       and request.env['bxi.message.thread']._bxi_teacher_teaches(teacher, student))
     return {
         'id': teacher.id, 'name': teacher.name,
         'title': '%s Teacher' % assignment.subject_id.name if assignment.subject_id else 'Teacher',

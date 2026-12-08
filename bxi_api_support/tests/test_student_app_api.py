@@ -501,3 +501,31 @@ class TestStudentAppApi(ApiSupportHttpCase):
         self.assertEqual([a['id'] for a in self._data(self._get('/api/v1/announcements?category=academic'))[
             'announcements']], important.ids)
         self._error(self._get('/api/v1/announcements?priority=top'), 400, 'invalid_priority')
+
+    def test_message_a_timetable_or_homework_teacher(self):
+        """Not in Subject Mapping, but teaching the section (a timetable
+        period) or having set the student homework: the student may write
+        to them, and Task Details offers Send Message."""
+        Faculty = self.env['op.faculty']
+        timetable = Faculty.create({'first_name': 'Period', 'last_name': 'Teacher', 'gender': 'male',
+                                    'birth_date': '1980-01-01'})
+        start = fields.Datetime.now() - timedelta(days=7)
+        self.env['op.session'].create({
+            'start_datetime': start, 'end_datetime': start + timedelta(minutes=45), 'course_id': self.course.id,
+            'batch_id': self.sec_a.id, 'subject_id': self.art.id, 'faculty_id': timetable.id, 'state': 'done'})
+        started = self._post('/api/v1/messages/threads', {'teacher_id': timetable.id})
+        self.assertEqual(started.status_code, 200, started.text)
+        # Another section's student does not get that teacher.
+        self._error(self._post('/api/v1/messages/threads', {'teacher_id': timetable.id}, 'sa_other', 'OtherPass1!'),
+                    403, 'forbidden')
+        homework_teacher = Faculty.create({'first_name': 'Homework', 'last_name': 'Teacher', 'gender': 'female',
+                                           'birth_date': '1980-01-01'})
+        homework = self._homework('SA Poster', fields.Datetime.now() + timedelta(days=3), subject=self.art)
+        homework.faculty_id = homework_teacher
+        contact = self._data(self._get('/api/v1/assignments/%s' % homework.id))['teacher_contact']
+        self.assertEqual(contact['send_message']['body'], {'teacher_id': homework_teacher.id})
+        self.assertEqual(self._post('/api/v1/messages/threads', {'teacher_id': homework_teacher.id}).status_code, 200)
+        # A teacher with neither a period nor homework for the student: 403.
+        stranger = Faculty.create({'first_name': 'Far', 'last_name': 'Away', 'gender': 'male', 'birth_date': '1980-01-01'})
+        self._error(self._post('/api/v1/messages/threads', {'teacher_id': stranger.id}), 403, 'forbidden')
+        self._error(self._post('/api/v1/messages/threads', {'teacher_id': 99999999}), 404, 'not_found')

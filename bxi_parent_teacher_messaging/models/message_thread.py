@@ -52,6 +52,27 @@ class BxiMessageThread(models.Model):
             'student_id': student.id, 'parent_id': parent.id or False, 'teacher_id': teacher.id,
         })
 
+    @api.model
+    def _bxi_teacher_teaches(self, teacher, student):
+        """True when `teacher` teaches `student` now: Subject Mapping for the
+        student's current class, a timetable period of their section, or
+        homework set for them. Mapping alone missed most real teachers: a
+        school often maps a class to one teacher while the timetable has
+        several."""
+        enrollment = student.course_detail_ids.filtered(lambda line: line.state == 'running')[:1]
+        if not enrollment or not teacher:
+            return False
+        env = self.env(su=True)
+        if env['bxi.subject.mapping'].search_count(
+                [('teacher_id', '=', teacher.id), ('class_id', '=', enrollment.course_id.id)], limit=1):
+            return True
+        if enrollment.batch_id and 'op.session' in env and env['op.session'].search_count(
+                [('faculty_id', '=', teacher.id), ('batch_id', '=', enrollment.batch_id.id)], limit=1):
+            return True
+        return bool('op.assignment' in env and env['op.assignment'].search_count([
+            ('faculty_id', '=', teacher.id), ('allocation_ids', 'in', student.id),
+            ('state', 'in', ('publish', 'finish'))], limit=1))
+
     def _unread_count_for(self, user):
         return self.env['bxi.message'].sudo().search_count([
             ('thread_id', '=', self.id),
