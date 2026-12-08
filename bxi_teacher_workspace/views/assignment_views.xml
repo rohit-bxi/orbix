@@ -78,6 +78,8 @@
                 <field name="bxi_session_id" options="{'no_create': True}"/>
                 <field name="bxi_taught_on"/>
                 <field name="bxi_visible_to_students"/>
+                <field name="bxi_download_format"/>
+                <field name="bxi_in_library"/>
             </field>
             <field name="read_minutes" position="after">
                 <field name="bxi_source" readonly="1"/>

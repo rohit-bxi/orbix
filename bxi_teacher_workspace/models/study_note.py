@@ -14,11 +14,19 @@ from markupsafe import escape
 from odoo import api, fields, models
 
 FORMAT_STYLES = [
+    ('simple', 'Simple Explanation'),
+    ('exam_ready', 'Exam-Oriented Notes'),
+    ('bullet', 'Bullet Summary'),
+    ('concept_examples', 'Concept + Examples'),
     ('detailed', 'Detailed'),
     ('concise', 'Concise'),
-    ('bullet', 'Bullet Points'),
     ('qa', 'Question & Answer'),
-    ('exam_ready', 'Exam Ready'),
+]
+# What students get: the Notes Generator's "Download Format".
+DOWNLOAD_FORMATS = [
+    ('pdf', 'PDF (Printable)'),
+    ('online', 'View Online Only'),
+    ('both', 'PDF + Online View'),
 ]
 
 
@@ -40,6 +48,22 @@ class BxiStudyNote(models.Model):
     bxi_visible_to_students = fields.Boolean('Visible to Students', default=True, tracking=True)
     bxi_reference_ids = fields.Many2many('ir.attachment', 'bxi_study_note_reference_rel', 'note_id', 'attachment_id',
                                          string='Reference Material')
+    bxi_download_format = fields.Selection(
+        DOWNLOAD_FORMATS, string='Download Format', default='both', required=True,
+        help='PDF (Printable): students get the PDF only. View Online Only: they read it in the app, no PDF. '
+             'PDF + Online View: both.')
+    bxi_in_library = fields.Boolean(
+        'In Notes Library', default=True, copy=False, index=True,
+        help='Off for notes the AI has just written and the teacher has not saved or published yet: the '
+             'Notes Generator\'s Cancel throws such a draft away.')
+
+    def _bxi_student_can_pdf(self):
+        self.ensure_one()
+        return self.bxi_download_format in ('pdf', 'both')
+
+    def _bxi_student_can_read_online(self):
+        self.ensure_one()
+        return self.bxi_download_format in ('online', 'both')
 
     @api.model
     def _bxi_student_domain(self, enrollment):

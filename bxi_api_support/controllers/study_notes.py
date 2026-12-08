@@ -11,7 +11,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, a
 
 from .academic import _is_coordinator_or_manager
 from .common import (
-    STUDENT_STAFF_GROUPS, date_str, get_app_student, json_body, parse_pagination, ref, resolve_record, resolve_records, running_enrollment,
+    STUDENT_STAFF_GROUPS, date_str, get_app_student, is_true, json_body, parse_pagination, ref, resolve_record, resolve_records, running_enrollment,
     school_context,
 )
 from .notice import _notice_dict, _visible_domain as visible_notices_domain
@@ -91,6 +91,26 @@ def _comment_dict(comment):
         'liked': user in comment.like_user_ids,
         'replies': [_comment_dict(r) for r in comment.reply_ids.filtered(lambda r: not r.hidden).sorted('id')],
     }
+
+
+def family_note_access(note, data=None):
+    """What a student or parent may do with the note, from its Download
+    Format: PDF (Printable) has no online text, View Online Only no PDF.
+    With `data` (the note's dict), drops what is not offered."""
+    can_pdf = note._bxi_student_can_pdf() if 'bxi_download_format' in note._fields else True
+    online = note._bxi_student_can_read_online() if 'bxi_download_format' in note._fields else True
+    access = {'download_format': note.bxi_download_format if 'bxi_download_format' in note._fields else 'both',
+              'can_download_pdf': can_pdf, 'can_read_online': online}
+    if data is not None:
+        data.update(access)
+        if not online:
+            data['content'] = None
+    return access
+
+
+def pdf_not_offered():
+    return api_error('The teacher shares these notes to read in the app only, not as a PDF.', status=403,
+                     code='pdf_not_offered')
 
 
 def _can_edit(env, note):
@@ -201,8 +221,9 @@ class BxiApiSupportStudyNotesController(http.Controller):
         """Student (or a parent's child): the Notes screen - `subjects` (the
         chips, with counts), `announcement` (the latest pinned notice),
         `today` (published today) and `recent` (the rest, paginated);
-        ?subject_id, ?q, ?bookmarked=1. Teacher: their own notes
-        (coordinators: all), ?state=draft|published."""
+        ?subject_id, ?q, ?bookmarked=1. Teacher: their Notes
+        Library (coordinators: all), ?state=draft|published, ?unsaved=1
+        (AI notes not yet saved or published)."""
         env = request.env
         limit, offset, error = parse_pagination(kwargs)
         if error:
@@ -254,6 +275,10 @@ class BxiApiSupportStudyNotesController(http.Controller):
         domain = list(filters)
         if not _is_coordinator_or_manager(env.user):
             domain.append(('faculty_id', '=', context['faculty'].id))
+        # The Notes Library: notes the AI has just written stay out until saved
+        # or published (?unsaved=1 lists those instead).
+        if 'bxi_in_library' in Note._fields:
+            domain.append(('bxi_in_library', '=', not is_true(kwargs.get('unsaved'))))
         if state:
             domain.append(('state', '=', state))
         total = Note.search_count(domain)
@@ -271,6 +296,8 @@ class BxiApiSupportStudyNotesController(http.Controller):
         family_only = not (context['faculty'] or _is_coordinator_or_manager(env.user) or _is_office(env.user))
         data = _note_dict(
             note, detail=True, related_domain=student_notes_domain(env, context['students']) if family_only else None)
+        if family_only:
+            family_note_access(note, data)
         if _can_edit(env, note):
             from .teacher_content import note_extra
             data.update(note_extra(note))
@@ -279,10 +306,15 @@ class BxiApiSupportStudyNotesController(http.Controller):
     @http.route('/api/v1/notes/<int:note_id>/pdf', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def note_pdf(self, note_id, **kwargs):
-        """The Note Details screen's "Download PDF"."""
+        """The Note Details screen's "Download PDF" (403 pdf_not_offered
+        for a student or parent when the note is View Online Only)."""
         note, error = self._note(note_id)
         if error:
             return error
+        env, context = request.env, school_context(request.env)
+        family_only = not (context['faculty'] or _is_coordinator_or_manager(env.user) or _is_office(env.user))
+        if family_only and not family_note_access(note)['can_download_pdf']:
+            return pdf_not_offered()
         return note_pdf_response(note)
 
     @http.route('/api/v1/notes/<int:note_id>/attachments/<int:attachment_id>', type='http', auth='public',
@@ -415,7 +447,8 @@ class BxiApiSupportStudyNotesController(http.Controller):
         """Any create key; "attachments" is the whole list (ids to keep plus
         new files); "publish": true / false publishes or unpublishes. Auto
         Notes keys too: "format_style", "visible_to_students",
-        "syllabus_chapter_id", "session_id" (the lecture), "taught_on". A
+        "syllabus_chapter_id", "session_id" / "lecture_id" (the lecture),
+        "taught_on", "download_format" (pdf | online | both). A
         change to the text clears an AI note's approval."""
         from .teacher_content import _check_note_links, note_extra, note_settings_vals
         note, error = self._note(note_id, for_edit=True)
@@ -426,7 +459,8 @@ class BxiApiSupportStudyNotesController(http.Controller):
         if error:
             return error
         extra, error = note_settings_vals(request.env, {k: v for k, v in payload.items() if k in (
-            'format_style', 'visible_to_students', 'syllabus_chapter_id', 'session_id', 'taught_on')})
+            'format_style', 'visible_to_students', 'syllabus_chapter_id', 'session_id', 'lecture_id', 'taught_on',
+            'download_format')})
         if error:
             return error
         vals.update(extra)

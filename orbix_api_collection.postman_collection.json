@@ -28788,6 +28788,42 @@
               "response": []
             },
             {
+              "name": "Notes Generator Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/notes/options?section_id={{section_id}}&subject_id={{subject_id}}&date=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "notes",
+                    "options"
+                  ],
+                  "query": [
+                    {
+                      "key": "section_id",
+                      "value": "{{section_id}}"
+                    },
+                    {
+                      "key": "subject_id",
+                      "value": "{{subject_id}}"
+                    },
+                    {
+                      "key": "date",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "The Notes Generator dropdowns: Class (your sections) with subjects; for ?section_id, ?subject_id, ?date: periods that day (Time), Attached to lectures (\"Today's Lecture\" first, then the 14 days before, named by lesson plan topic), chapters, the 4 notes styles, download formats, defaults and the instructions hint."
+              },
+              "response": []
+            },
+            {
               "name": "Generate Notes (AI)",
               "request": {
                 "method": "POST",
@@ -28810,10 +28846,10 @@
                     "generate"
                   ]
                 },
-                "description": "{\"class_id\", \"subject_id\", \"topic\" (or \"syllabus_chapter_id\"), \"format_style\"? (detailed | concise | bullet | qa | exam_ready), \"instructions\"?, \"section_ids\"?, \"session_id\"? (the lecture), \"taught_on\"?, \"visible_to_students\"? (default true), \"title\"?, \"attachments\"? (reference files)}: the AI writes the notes as a draft to preview, edit (/notes/<id>/update), regenerate, approve and publish. 502 ai_error when the AI fails.",
+                "description": "The Notes Generator: {\"section_id\" (Class dropdown, e.g. 10A; or \"class_id\" + \"section_ids\"), \"subject_id\", \"instructions\" (Teacher Highlights), \"topic\"? / \"syllabus_chapter_id\"? (one of these three is needed), \"format_style\"? (simple | exam_ready | bullet | concept_examples; default simple; detailed | concise | qa still work), \"date_taught\"? + \"time\"? (the matching period becomes the lecture) or \"session_id\" / \"lecture_id\", \"visible_to_students\"?, \"download_format\"? (pdf | online | both), \"title\"?, \"attachments\"?}. The AI writes an unsaved draft (in_library false); preview_text is the Notes Preview box. 502 ai_error when the AI fails.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"topic\": \"Integers\",\n  \"syllabus_chapter_id\": \"{{chapter_id}}\",\n  \"format_style\": \"exam_ready\",\n  \"instructions\": \"Include two solved examples.\",\n  \"section_ids\": [\n    \"{{section_id}}\"\n  ],\n  \"visible_to_students\": true,\n  \"attachments\": [\n    {\n      \"name\": \"chapter.pdf\",\n      \"data\": \"<base64>\",\n      \"mimetype\": \"application/pdf\"\n    }\n  ]\n}"
+                  "raw": "{\n  \"section_id\": \"{{section_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"date_taught\": \"01/01/2025\",\n  \"time\": \"10:00 am - 11:00 am\",\n  \"instructions\": \"Explain atomic structure, Rutherford model, and solved numerical problems.\",\n  \"format_style\": \"simple\",\n  \"visible_to_students\": true,\n  \"download_format\": \"both\"\n}"
                 }
               },
               "response": []
@@ -28893,6 +28929,82 @@
               "response": []
             },
             {
+              "name": "Save to Notes Library",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/notes/:note_id/save",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "notes",
+                    ":note_id",
+                    "save"
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Save to Notes Library: keeps the note as a draft (not shown to students) with the screen settings: {\"visible_to_students\"?, \"session_id\"? / \"lecture_id\"?, \"taught_on\"?, \"download_format\"?, \"format_style\"?}.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{session_id}}\",\n  \"download_format\": \"pdf\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cancel (Discard Unsaved Notes)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/notes/:note_id/discard",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "notes",
+                    ":note_id",
+                    "discard"
+                  ],
+                  "variable": [
+                    {
+                      "key": "note_id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Cancel: deletes notes the AI just wrote that were never saved or published. 409 already_saved for a saved note (use /notes/<id>/delete).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
               "name": "Publish Notes",
               "request": {
                 "method": "POST",
@@ -28921,10 +29033,10 @@
                     }
                   ]
                 },
-                "description": "{\"visible_to_students\"?, \"session_id\"?, \"taught_on\"?}: approve and publish. Students of the class (or its sections) are told when the note is visible to them.",
+                "description": "Publish Notes: {\"visible_to_students\"?, \"session_id\"? / \"lecture_id\"? (Attached to), \"taught_on\"?, \"download_format\"? (pdf | online | both)}: approve, keep in the Notes Library and publish; students are told when it is visible to them.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"visible_to_students\": true,\n  \"session_id\": \"{{session_id}}\",\n  \"taught_on\": \"2026-12-07\"\n}"
+                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{session_id}}\",\n  \"download_format\": \"both\"\n}"
                 }
               },
               "response": []
@@ -28999,7 +29111,7 @@
                     }
                   ]
                 },
-                "description": "Your periods to attach notes to: ?class_id, ?subject_id, ?section_id, ?date_from / ?date_to (default the last 14 days to today)."
+                "description": "Your periods to attach notes to: ?class_id, ?subject_id, ?section_id, ?date_from / ?date_to (default the last 14 days to today). Each lecture has a label (\"Today's Lecture\", \"Lecture - <lesson plan topic>\") and topic."
               },
               "response": []
             },

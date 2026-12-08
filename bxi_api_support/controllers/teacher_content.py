@@ -6,6 +6,8 @@ the office's set-up), the Auto Notes Generator, and Interactive Visual
 Content for teachers and students."""
 import io
 import json
+import re
+from datetime import timedelta
 
 from odoo import _, fields, http
 from odoo.http import request
@@ -13,10 +15,10 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, parse_request, require_auth,
 )
-from odoo.addons.bxi_teacher_workspace.models.study_note import FORMAT_STYLES
+from odoo.addons.bxi_teacher_workspace.models.study_note import DOWNLOAD_FORMATS, FORMAT_STYLES
 from odoo.addons.bxi_teacher_workspace.models.visual_content import CONTENT_TYPES
 
-from .academic import _is_coordinator_or_manager
+from .academic import _is_coordinator_or_manager, _screen_date
 from .common import (
     atomic, date_str, get_app_student, is_true, json_body, parse_datetime, parse_pagination, ref, resolve_record,
     resolve_records, running_enrollment, school_context,
@@ -27,6 +29,15 @@ from .teacher_ai import ai_atomic, check_files, check_images, run_ai, store_file
 from .teacher_insights import forbidden, teacher_scope, teaching_pairs
 
 STYLES = tuple(key for key, _label in FORMAT_STYLES)
+# The Notes Generator's four radio buttons (the other styles stay accepted).
+SCREEN_STYLES = ('simple', 'exam_ready', 'bullet', 'concept_examples')
+STYLE_ALIASES = {'simple_explanation': 'simple', 'exam_oriented': 'exam_ready', 'bullet_summary': 'bullet',
+                 'concept_and_examples': 'concept_examples'}
+FORMATS = tuple(key for key, _label in DOWNLOAD_FORMATS)
+FORMAT_ALIASES = {'pdf_online': 'both', 'pdf_and_online': 'both', 'view_online': 'online'}
+INSTRUCTIONS_HINT = ('Describe what was covered in today\'s class (key concepts, examples, experiments, doubts)')
+INSTRUCTIONS_EXAMPLE = 'Explain atomic structure, Rutherford model, and solved numerical problems.'
+PUBLISH_KEYS = ('visible_to_students', 'session_id', 'lecture_id', 'taught_on', 'download_format')
 TYPES = tuple(key for key, _label in CONTENT_TYPES)
 MODES = ('view_only', 'interactive')
 MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -235,6 +246,7 @@ def note_extra(note):
         'syllabus_chapter': ref(note.bxi_chapter_id),
         'lecture': {
             'id': note.bxi_session_id.id,
+            'label': lecture_label(note.bxi_session_id),
             'subject': ref(note.bxi_session_id.subject_id),
             'section': ref(note.bxi_session_id.batch_id),
             'start_datetime': date_str(note.bxi_session_id.start_datetime),
@@ -244,18 +256,66 @@ def note_extra(note):
         'approved_by': ref(note.bxi_approved_by),
         'approved_on': date_str(note.bxi_approved_on),
         'visible_to_students': note.bxi_visible_to_students,
+        'download_format': note.bxi_download_format,
+        'download_format_label': dict(DOWNLOAD_FORMATS)[note.bxi_download_format],
+        'in_library': note.bxi_in_library,
+        'preview_text': note_preview_text(note),
         'references': [{'id': a.id, 'name': a.name, 'mimetype': a.mimetype} for a in note.bxi_reference_ids],
     }
+
+
+def _lesson_topic(env, session):
+    """The topic of the lesson plan for this period's day, class and subject."""
+    if not session or 'bxi.lesson.plan' not in env:
+        return None
+    plan = env['bxi.lesson.plan'].sudo().search([
+        ('teacher_id', '=', session.faculty_id.id), ('subject_id', '=', session.subject_id.id),
+        ('plan_date', '=', session.session_date), '|', ('batch_id', '=', session.batch_id.id),
+        '&', ('batch_id', '=', False), ('class_id', '=', session.course_id.id)], limit=1)
+    return plan.topic or None
+
+
+def lecture_label(session, today=None):
+    """How the "Attached to" list names a period: Today's Lecture, else the
+    lesson planned for it ("Lecture - Atomic Models"), else its date and
+    time."""
+    if not session:
+        return None
+    env = session.env
+    today = today or fields.Date.context_today(session)
+    if session.session_date == today:
+        return _("Today's Lecture")
+    topic = _lesson_topic(env, session)
+    if topic:
+        return _('Lecture - %s', topic)
+    start = fields.Datetime.context_timestamp(session, session.start_datetime) if session.start_datetime else None
+    return _('Lecture - %s', start.strftime('%d %b, %I:%M %p') if start else session.session_date)
+
+
+def note_preview_text(note):
+    """The Notes Preview box: "Topic: ..." and the key points as dashes."""
+    lines = ['Topic: %s' % (note.bxi_topic or note.name)]
+    lines += ['- %s' % point.strip() for point in (note.key_points or '').splitlines() if point.strip()]
+    return '\n'.join(lines)
 
 
 def note_settings_vals(env, payload, note=None):
     """(vals, error) for the Auto Notes keys of a note."""
     vals = {}
+    if 'lecture_id' in payload and 'session_id' not in payload:
+        payload = dict(payload, session_id=payload['lecture_id'])
     if 'format_style' in payload:
+        payload = dict(payload, format_style=STYLE_ALIASES.get(payload['format_style'], payload['format_style']))
         if payload['format_style'] not in STYLES:
             return None, api_error('format_style must be one of %s.' % ', '.join(STYLES), status=400,
                                    code='invalid_format_style')
         vals['bxi_format_style'] = payload['format_style']
+    if 'download_format' in payload:
+        value = FORMAT_ALIASES.get(payload['download_format'], payload['download_format'])
+        if value not in FORMATS:
+            return None, api_error('download_format must be one of %s.' % ', '.join(FORMATS), status=400,
+                                   code='invalid_download_format')
+        vals['bxi_download_format'] = value
     if 'visible_to_students' in payload:
         if not isinstance(payload['visible_to_students'], bool):
             return None, api_error('visible_to_students must be true or false.', status=400,
@@ -303,10 +363,35 @@ def _check_note_links(note):
     if chapter and (chapter.class_id, chapter.subject_id) != (note.course_id, note.subject_id):
         return api_error('The syllabus chapter must be from the note\'s class and subject.', status=400,
                          code='chapter_mismatch')
-    if session and (session.course_id != note.course_id or session.subject_id != note.subject_id):
-        return api_error('The lecture must be a period of the note\'s class and subject.', status=400,
+    if session and (session.course_id != note.course_id or session.subject_id != note.subject_id
+                    or (note.batch_ids and session.batch_id not in note.batch_ids)):
+        return api_error('The lecture must be a period of the note\'s class, section and subject.', status=400,
                          code='session_mismatch')
     return None
+
+
+def _match_period(env, teacher, course, subject, sections, day, time_text=None):
+    """The teacher's period of this class and subject on `day` (and at
+    `time_text`'s start, e.g. "10:00 am - 11:00 am", when there are
+    several): the lecture the notes are for, or an empty record."""
+    if not teacher:
+        return env['op.session']
+    domain = [('faculty_id', '=', teacher.id), ('course_id', '=', course.id), ('subject_id', '=', subject.id),
+              ('session_date', '=', day), ('state', '!=', 'cancel')]
+    if sections:
+        domain.append(('batch_id', 'in', sections.ids))
+    sessions = env['op.session'].sudo().search(domain, order='start_datetime')
+    if len(sessions) > 1 and time_text:
+        found = re.search(r'(\d{1,2})[:.](\d{2})\s*([ap]\.?m)?', str(time_text).lower())
+        if found:
+            hour, minute = int(found.group(1)), int(found.group(2))
+            if found.group(3) and found.group(3).startswith('p') and hour < 12:
+                hour += 12
+            elif found.group(3) and found.group(3).startswith('a') and hour == 12:
+                hour = 0
+            sessions = sessions.filtered(lambda s: (lambda t: (t.hour, t.minute) == (hour, minute))(
+                fields.Datetime.context_timestamp(s, s.start_datetime)))
+    return sessions if len(sessions) == 1 else env['op.session']
 
 
 def _note_spec(note, reference_files=None):
@@ -599,13 +684,24 @@ class BxiApiSupportTeacherContentController(http.Controller):
     @http.route('/api/v1/teacher/notes/generate', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def generate_notes(self, **kwargs):
-        """{"class_id", "subject_id", "topic" (or "syllabus_chapter_id"),
-        "format_style"? (detailed | concise | bullet | qa | exam_ready),
-        "instructions"?, "section_ids"?, "session_id"? (the lecture),
-        "taught_on"?, "visible_to_students"? (default true), "title"?,
-        "attachments"? (reference files)}: the AI writes the notes as a
-        draft to preview, edit (/notes/<id>/update), regenerate, approve
-        and publish. 502 ai_error when the AI fails."""
+        """The Notes Generator: {"section_id" (the Class dropdown, e.g.
+        10A; or "class_id" with "section_ids"), "subject_id",
+        "instructions" (Teacher Highlights), "topic"? / "syllabus_chapter_id"?
+        (at least one of these three), "format_style"? (simple |
+        exam_ready | bullet | concept_examples - the four radio buttons,
+        default simple; detailed | concise | qa still work),
+        "date_taught"? (DD/MM/YYYY or YYYY-MM-DD) and "time"? ("10:00 am -
+        11:00 am") - the period they match becomes the lecture - or
+        "session_id" / "lecture_id", "taught_on"?, "visible_to_students"?
+        (default true), "download_format"? (pdf | online | both, default
+        both), "title"?, "attachments"? (reference files)}.
+
+        The AI writes the notes as an unsaved draft (in_library false):
+        preview_text is the Notes Preview box. Then regenerate, edit
+        (/notes/<id>/update), approve, and Save to Notes Library
+        (/teacher/notes/<id>/save) or Publish (/notes/<id>/publish);
+        Cancel (/teacher/notes/<id>/discard) throws it away. 502 ai_error
+        when the AI fails."""
         env = request.env
         payload, files, error = parse_request(10 * 1024 * 1024)
         if error:
@@ -613,6 +709,13 @@ class BxiApiSupportTeacherContentController(http.Controller):
         error = check_files(files)
         if error:
             return error
+        if payload.get('section_id') and not payload.get('section_ids'):
+            payload['section_ids'] = [payload['section_id']]
+            if not payload.get('class_id'):
+                section, error = resolve_record(env, 'op.batch', payload['section_id'], 'section_id')
+                if error:
+                    return error
+                payload['class_id'] = section.course_id.id
         if isinstance(payload.get('section_ids'), str):
             try:
                 payload['section_ids'] = json.loads(payload['section_ids'])
@@ -628,8 +731,9 @@ class BxiApiSupportTeacherContentController(http.Controller):
         for key in ('class_id', 'subject_id'):
             if not payload.get(key):
                 return api_error('%s is required.' % key, status=400, code='missing_%s' % key)
-        if not payload.get('topic') and not payload.get('syllabus_chapter_id'):
-            return api_error('topic is required.', status=400, code='missing_topic')
+        if not any(str(payload.get(key) or '').strip() for key in ('topic', 'syllabus_chapter_id', 'instructions')):
+            return api_error('Describe what was covered in the class (instructions), or give a topic.', status=400,
+                             code='missing_topic')
         course, error = resolve_record(env, 'op.course', payload['class_id'], 'class_id')
         if error:
             return error
@@ -643,11 +747,24 @@ class BxiApiSupportTeacherContentController(http.Controller):
             return error
         if sections.filtered(lambda b: b.course_id != course):
             return api_error('Every section must belong to the class.', status=400, code='section_not_in_class')
+        if payload.get('date_taught') and not (payload.get('session_id') or payload.get('lecture_id')):
+            day, error = _screen_date(payload, 'date_taught')
+            if error:
+                return error
+            period = _match_period(env, context['faculty'], course, subject, sections, day, payload.get('time'))
+            if period:
+                payload['session_id'] = period.id
+            elif not payload.get('taught_on'):
+                payload['taught_on'] = fields.Datetime.to_string(
+                    env['bxi.academic.planner'].sudo()._utc_bounds(day, day)[0])
         vals, error = note_settings_vals(env, payload)
         if error:
             return error
-        vals.setdefault('bxi_format_style', 'detailed')
+        vals.setdefault('bxi_format_style', 'simple')
+        if not vals.get('bxi_topic') and vals.get('bxi_session_id'):
+            vals['bxi_topic'] = _lesson_topic(env, env['op.session'].sudo().browse(vals['bxi_session_id'])) or False
         vals.update({
+            'bxi_in_library': False,
             'name': str(payload.get('title') or payload.get('topic') or '').strip()[:200] or _('Notes'),
             'course_id': course.id, 'subject_id': subject.id, 'batch_ids': [(6, 0, sections.ids)],
             'faculty_id': context['faculty'].id or False, 'bxi_source': 'ai', 'state': 'draft',
@@ -724,17 +841,19 @@ class BxiApiSupportTeacherContentController(http.Controller):
     @http.route('/api/v1/notes/<int:note_id>/publish', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def publish_notes(self, note_id, **kwargs):
-        """{"visible_to_students"?, "session_id"?, "taught_on"?}: approve
-        and publish. Students of the class (or its sections) are told when
-        the note is visible to them."""
+        """Publish Notes: {"visible_to_students"?, "session_id"? /
+        "lecture_id"? (Attached to), "taught_on"?, "download_format"? (pdf
+        | online | both)}: approve, keep in the Notes Library and publish.
+        Students of the class (or its sections) are told when the note is
+        visible to them."""
         note, error = self._own_note(note_id)
         if error:
             return error
         payload = json_body() or {}
-        vals, error = note_settings_vals(request.env, {k: v for k, v in payload.items()
-                                                       if k in ('visible_to_students', 'session_id', 'taught_on')})
+        vals, error = note_settings_vals(request.env, {k: v for k, v in payload.items() if k in PUBLISH_KEYS})
         if error:
             return error
+        vals['bxi_in_library'] = True
 
         def run():
             if vals:
@@ -758,6 +877,134 @@ class BxiApiSupportTeacherContentController(http.Controller):
         if error:
             return error
         return api_response(_full_note(note))
+
+    @http.route('/api/v1/teacher/notes/<int:note_id>/save', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def save_notes(self, note_id, **kwargs):
+        """Save to Notes Library: keeps the note (still a draft, not shown to
+        students) with the screen's settings - {"visible_to_students"?,
+        "session_id"? / "lecture_id"?, "taught_on"?, "download_format"?,
+        "format_style"?}. Saving does not approve it."""
+        note, error = self._own_note(note_id)
+        if error:
+            return error
+        payload = json_body() or {}
+        vals, error = note_settings_vals(request.env, {k: v for k, v in payload.items()
+                                                       if k in PUBLISH_KEYS + ('format_style',)})
+        if error:
+            return error
+        vals['bxi_in_library'] = True
+
+        def run():
+            note.write(vals)
+            error = _check_note_links(note)
+            if error:
+                raise _LinkError(error)
+            return True
+
+        try:
+            _done, error = atomic(run)
+        except _LinkError as exc:
+            return exc.response
+        if error:
+            return error
+        return api_response(_full_note(note))
+
+    @http.route('/api/v1/teacher/notes/<int:note_id>/discard', type='http', auth='public', methods=['POST'],
+                csrf=False)
+    @require_auth
+    def discard_notes(self, note_id, **kwargs):
+        """Cancel: throws away notes the AI has just written that were never
+        saved or published. A saved note is deleted with /notes/<id>/delete
+        instead (409 already_saved here)."""
+        note, error = self._own_note(note_id)
+        if error:
+            return error
+        if note.bxi_in_library or note.state == 'published':
+            return api_error('These notes are saved in the Notes Library: delete them there instead.', status=409,
+                             code='already_saved')
+        references = note.bxi_reference_ids
+        note.unlink()
+        references.filtered(lambda a: a.res_model == 'bxi.study.note' and a.res_id == note_id).unlink()
+        return api_response({'id': note_id, 'discarded': True})
+
+    @http.route('/api/v1/teacher/notes/options', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def notes_options(self, **kwargs):
+        """The Notes Generator's dropdowns: Class (your sections, e.g. 10A)
+        with the subjects you teach there; for ?section_id, ?subject_id and
+        ?date (default today): the periods that day (the Time dropdown and
+        the lecture the date and time pick), and Attached to - that day's
+        periods first ("Today's Lecture"), then the 14 days before, each
+        named by its lesson plan topic; the syllabus chapters; the four
+        notes styles; the download formats; defaults and the instructions
+        hint."""
+        env = request.env
+        teacher, _staff, error = teacher_scope(env, kwargs)
+        if error:
+            return error
+        pairs = teaching_pairs(env, teacher)
+        sections = {}
+        for batch, subject in pairs:
+            entry = sections.setdefault(batch.id, {'id': batch.id, 'name': '%s%s' % (
+                batch.course_id.name or '', (' ' + batch.name) if batch.name else ''),
+                'section': ref(batch), 'class': ref(batch.course_id), 'subjects': []})
+            entry['subjects'].append(ref(subject))
+        data = {
+            'classes': list(sections.values()),
+            'styles': [{'key': key, 'label': dict(FORMAT_STYLES)[key]} for key in SCREEN_STYLES],
+            'download_formats': [{'key': key, 'label': label} for key, label in DOWNLOAD_FORMATS],
+            'defaults': {'format_style': 'simple', 'visible_to_students': True, 'download_format': 'both',
+                         'attached_to': None, 'period': None},
+            'instructions_hint': INSTRUCTIONS_HINT,
+            'instructions_example': INSTRUCTIONS_EXAMPLE,
+            'periods': [],
+            'lectures': [],
+            'chapters': [],
+        }
+        if not (kwargs.get('section_id') and kwargs.get('subject_id')):
+            return api_response(data)
+        section, error = resolve_record(env, 'op.batch', kwargs['section_id'], 'section_id')
+        if error:
+            return error
+        subject, error = resolve_record(env, 'op.subject', kwargs['subject_id'], 'subject_id')
+        if error:
+            return error
+        if (section, subject) not in pairs:
+            return forbidden()
+        day = fields.Date.context_today(env.user)
+        if kwargs.get('date'):
+            day, error = _screen_date(kwargs, 'date')
+            if error:
+                return error
+        Session = env['op.session'].sudo()
+        base = [('faculty_id', '=', teacher.id), ('batch_id', '=', section.id), ('subject_id', '=', subject.id),
+                ('state', '!=', 'cancel')]
+        todays = Session.search(base + [('session_date', '=', day)], order='start_datetime')
+        earlier = Session.search(base + [('session_date', '<', day), ('session_date', '>=', day - timedelta(days=14))],
+                                 order='start_datetime desc')
+
+        def period(session):
+            start = fields.Datetime.context_timestamp(session, session.start_datetime)
+            end = fields.Datetime.context_timestamp(session, session.end_datetime)
+            return {'id': session.id, 'date': date_str(session.session_date),
+                    'label': '%s - %s' % (start.strftime('%I:%M %p').lstrip('0').lower(),
+                                          end.strftime('%I:%M %p').lstrip('0').lower()),
+                    'start_datetime': date_str(session.start_datetime), 'end_datetime': date_str(session.end_datetime)}
+
+        data['periods'] = [period(s) for s in todays]
+        data['lectures'] = [dict(period(s), label=lecture_label(s, today=day), time=period(s)['label'],
+                                 topic=_lesson_topic(env, s)) for s in todays | earlier]
+        if todays:
+            data['defaults'].update(attached_to=todays[0].id, period=todays[0].id)
+        Chapter = env['bxi.syllabus.chapter'].sudo()
+        year = Chapter._default_academic_year()
+        data['chapters'] = [{'id': c.id, 'name': c.name, 'code': c.code or None} for c in Chapter.search(
+            [('class_id', '=', section.course_id.id), ('subject_id', '=', subject.id)]
+            + ([('academic_year_id', '=', year.id)] if year else []), order='sequence, id')]
+        data.update(section=ref(section), subject=ref(subject), date=date_str(day))
+        return api_response(data)
 
     @http.route('/api/v1/notes/<int:note_id>/download', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -799,7 +1046,8 @@ class BxiApiSupportTeacherContentController(http.Controller):
                 domain.append((field, '=', record.id))
         sessions = env['op.session'].sudo().search(domain, order='start_datetime desc', limit=100)
         return api_response({'lectures': [{
-            'id': s.id, 'date': date_str(s.session_date), 'start_datetime': date_str(s.start_datetime),
+            'id': s.id, 'label': lecture_label(s), 'topic': _lesson_topic(env, s),
+            'date': date_str(s.session_date), 'start_datetime': date_str(s.start_datetime),
             'end_datetime': date_str(s.end_datetime), 'subject': ref(s.subject_id), 'class': ref(s.course_id),
             'section': ref(s.batch_id), 'period': s.timing_id.display_name if s.timing_id else None,
         } for s in sessions]})
