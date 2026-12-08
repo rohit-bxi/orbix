@@ -19,6 +19,8 @@
                     <field name="bxi_learning_objectives" placeholder="One objective per line"/>
                     <label for="bxi_requirements"/>
                     <field name="bxi_requirements" placeholder="One requirement per line"/>
+                    <label for="bxi_instructions"/>
+                    <field name="bxi_instructions" placeholder="How to hand it in"/>
                 </page>
             </xpath>
         </field>

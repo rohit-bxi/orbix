@@ -2,8 +2,12 @@
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 
-from collections import defaultdict
-from datetime import timedelta
+import calendar as month_calendar
+import re
+from collections import Counter, defaultdict
+from datetime import date, datetime, time, timedelta
+
+import pytz
 
 from odoo import fields
 from odoo import http
@@ -62,6 +66,85 @@ def _subject_attendance(env, rows):
             'total': len(subject_rows),
             'percentage': round(100.0 * present / len(subject_rows), 1),
         })
+    return result
+
+
+MONTH_RE = re.compile(r'^(\d{4})-(\d{2})$')
+ATTENDED = ('present', 'late', 'partial')
+WEEKDAYS = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
+
+
+def _parse_month(month):
+    """(first day, last day) of "YYYY-MM", or None."""
+    match = MONTH_RE.match(month or '')
+    if not match or not 1970 <= int(match.group(1)) <= 2100 or not 1 <= int(match.group(2)) <= 12:
+        return None
+    year, number = int(match.group(1)), int(match.group(2))
+    return date(year, number, 1), date(year, number, month_calendar.monthrange(year, number)[1])
+
+
+def _school_week(env):
+    """(time zone, weekdays the school is open: 0 = Monday) from the
+    company's working hours; Monday to Friday without them."""
+    company = env.company.sudo()
+    calendar = company.resource_calendar_id
+    tz = pytz.timezone(calendar.tz or company.partner_id.tz or 'UTC')
+    open_days = {int(line.dayofweek) for line in calendar.attendance_ids if not line.display_type} if calendar \
+        else set()
+    return tz, open_days or {0, 1, 2, 3, 4}
+
+
+def _day_summary(days, rows):
+    """Days rather than periods: "Present Days 23 out of 25", "Absent Days
+    2 - Medical Leave", "Late Arrivals 3". A day with any period attended
+    counts as present; late_days are those with a late period."""
+    statuses = Counter(day['status'] for day in days)
+    late_days = {row['date'] for row in rows if row['status'] == 'late'}
+    missed = {day['date'] for day in days if day['status'] in ('absent', 'excused')}
+    reasons = Counter(row['remark'] for row in rows if row['date'] in missed and row['remark'])
+    return {
+        'school_days': len(days),
+        'present_days': sum(statuses[status] for status in ATTENDED),
+        'absent_days': statuses['absent'],
+        'excused_days': statuses['excused'],
+        'late_days': len(late_days),
+        # The note given most often for the days missed ("Medical Leave").
+        'absent_reason': reasons.most_common(1)[0][0] if reasons else None,
+    }
+
+
+def _month_days(env, first, last, days):
+    """Every day of the month for the calendar: its attendance status, else
+    holiday (a school closure), weekend, upcoming (after today) or
+    no_record."""
+    tz, open_days = _school_week(env)
+    marked = {day['date']: day for day in days}
+    start = tz.localize(datetime.combine(first, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+    end = tz.localize(datetime.combine(last, time.max)).astimezone(pytz.utc).replace(tzinfo=None)
+    closures = []
+    for leave in _holidays(env, start, end):
+        local_from = pytz.utc.localize(leave.date_from).astimezone(tz).date()
+        local_to = pytz.utc.localize(leave.date_to).astimezone(tz).date()
+        closures.append((local_from, local_to, leave.name))
+    today = pytz.utc.localize(fields.Datetime.now()).astimezone(tz).date()
+    result = []
+    day = first
+    while day <= last:
+        holiday = next((name for start_day, end_day, name in closures if start_day <= day <= end_day), None)
+        if day in marked:
+            status = marked[day]['status']
+        elif holiday:
+            status = 'holiday'
+        elif day.weekday() not in open_days:
+            status = 'weekend'
+        elif day > today:
+            status = 'upcoming'
+        else:
+            status = 'no_record'
+        result.append({'date': fields.Date.to_string(day), 'weekday': WEEKDAYS[day.weekday()], 'status': status,
+                       'periods': marked[day]['periods'] if day in marked else 0, 'holiday': holiday,
+                       'is_today': day == today})
+        day += timedelta(days=1)
     return result
 
 
@@ -147,10 +230,14 @@ class BxiParentDataApiController(http.Controller):
 
     @http.route('/api/v1/parent/attendance', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def attendance(self, student_id=None, date_from=None, date_to=None, subject_id=None, **kwargs):
+    def attendance(self, student_id=None, date_from=None, date_to=None, subject_id=None, month=None, **kwargs):
         """A student's attendance (default: the last 30 days): per subject,
         per day and period by period. ?subject_id=<id> narrows everything,
-        the counts and percentages too, to that one subject."""
+        the counts and percentages too, to that one subject. ?month=YYYY-MM
+        (the Attendance screen's month view): that month, compared with
+        the month before, and `calendar` - every day of it with its status
+        (present, late, partial, absent, excused, holiday, weekend,
+        upcoming, no_record). `day_summary` counts days, not periods."""
         student, error = _get_authorized_student(student_id)
         if error:
             return error
@@ -166,8 +253,16 @@ class BxiParentDataApiController(http.Controller):
             if not subject:
                 return api_error('Subject not found.', status=404, code='subject_not_found')
 
-        date_to_val = dates[1] or fields.Date.today()
-        date_from_val = dates[0] or date_to_val - timedelta(days=30)
+        month_range = None
+        if month:
+            month_range = _parse_month(month)
+            if not month_range:
+                return api_error('month must be YYYY-MM.', status=400, code='invalid_month')
+        if month_range:
+            date_from_val, date_to_val = month_range
+        else:
+            date_to_val = dates[1] or fields.Date.today()
+            date_from_val = dates[0] or date_to_val - timedelta(days=30)
 
         def rows_between(start, end):
             rows = student._get_attendance_rows(start, end)
@@ -175,10 +270,15 @@ class BxiParentDataApiController(http.Controller):
 
         rows = rows_between(date_from_val, date_to_val)
         summary = student._summarize_attendance_rows(rows)
-        # The period just before, as long as this one: "+2% from last month".
-        span = date_to_val - date_from_val
-        previous = student._summarize_attendance_rows(rows_between(
-            date_from_val - span - timedelta(days=1), date_from_val - timedelta(days=1)))
+        if month_range:
+            # The month before: "+2% from last month".
+            previous_last = date_from_val - timedelta(days=1)
+            previous_range = (previous_last.replace(day=1), previous_last)
+        else:
+            # The period just before, as long as this one.
+            span = date_to_val - date_from_val
+            previous_range = (date_from_val - span - timedelta(days=1), date_from_val - timedelta(days=1))
+        previous = student._summarize_attendance_rows(rows_between(*previous_range))
 
         return api_response({
             'date_from': fields.Date.to_string(date_from_val),
@@ -190,6 +290,9 @@ class BxiParentDataApiController(http.Controller):
                 'change': round(summary['percentage'] - previous['percentage'], 1) if previous['total'] else None,
             },
             'subjects': _subject_attendance(request.env, rows),
+            'day_summary': _day_summary(summary['days'], rows),
+            'month': month if month_range else None,
+            'calendar': _month_days(request.env, date_from_val, date_to_val, summary['days']) if month_range else None,
             'summary': {
                 'total': summary['total'],
                 'present': summary['present'],

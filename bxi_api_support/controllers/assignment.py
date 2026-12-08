@@ -4,7 +4,9 @@
 """Homework (openeducat_assignment): families read and students submit;
 teachers create, publish, close and review."""
 import base64
+import json
 from datetime import timedelta
+from urllib.parse import urlparse
 
 from odoo import fields, http
 from odoo.http import request
@@ -29,7 +31,14 @@ SUBMITTABLE_STATES = (False, 'draft', 'change')
 CREATE_FIELDS = ('name', 'description', 'marks')
 # Optional Task Details on create: body key -> field.
 DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'difficulty': 'bxi_difficulty',
-                 'learning_objectives': 'bxi_learning_objectives', 'requirements': 'bxi_requirements'}
+                 'learning_objectives': 'bxi_learning_objectives', 'requirements': 'bxi_requirements',
+                 'instructions': 'bxi_instructions'}
+# Task Details' "Attachments & Resources": links (a video, an online tool)
+# are ir.attachment of type url next to the files.
+MAX_LINKS = 10
+MAX_LABEL = 120
+VIDEO_HOSTS = ('youtube.com', 'youtu.be', 'vimeo.com')
+EXCERPT_LENGTH = 300
 
 
 def _blank(value):
@@ -51,8 +60,124 @@ def _attachments(record):
     ])
 
 
+def _attachment_kind(attachment):
+    """pdf, image, video, audio, document or link: the icon of the card."""
+    if attachment.type == 'url':
+        host = (urlparse(attachment.url or '').hostname or '').lower()
+        return 'video' if any(host == h or host.endswith('.' + h) for h in VIDEO_HOSTS) else 'link'
+    mimetype = attachment.mimetype or ''
+    if mimetype == 'application/pdf':
+        return 'pdf'
+    for prefix in ('image', 'video', 'audio'):
+        if mimetype.startswith(prefix + '/'):
+            return prefix
+    return 'document'
+
+
 def _attachment_list(record):
-    return [{'id': a.id, 'name': a.name, 'mimetype': a.mimetype, 'size': a.file_size} for a in _attachments(record)]
+    """Files and links. `url`: the download route of a file (with the
+    login header), the address itself for a link. `description`: the
+    label under the name ("Worksheet", "Explanation")."""
+    return [{
+        'id': a.id, 'name': a.name, 'kind': _attachment_kind(a), 'is_link': a.type == 'url',
+        'mimetype': a.mimetype if a.type != 'url' else None, 'size': a.file_size if a.type != 'url' else None,
+        'description': a.description or None,
+        'url': a.url if a.type == 'url' else '/api/v1/assignments/attachments/%s' % a.id,
+    } for a in _attachments(record)]
+
+
+def _parse_links(value):
+    """([{name, url, description}], error) from `links`: a list (a JSON
+    string in multipart) of {"url", "name"?, "description"?}."""
+    if value in (None, '', []):
+        return [], None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    if not isinstance(value, list):
+        return None, api_error('links must be a list of {"url", "name", "description"}.', status=400,
+                               code='invalid_links')
+    if len(value) > MAX_LINKS:
+        return None, api_error('At most %s links.' % MAX_LINKS, status=400, code='invalid_links')
+    links = []
+    for entry in value:
+        url = entry.get('url') if isinstance(entry, dict) else None
+        parsed = urlparse(url.strip()) if isinstance(url, str) else None
+        if not parsed or parsed.scheme not in ('http', 'https') or not parsed.hostname or len(url) > 2000:
+            return None, api_error('Each link needs a url starting with http:// or https://.', status=400,
+                                   code='invalid_links')
+        name, description = entry.get('name'), entry.get('description')
+        for key, text in (('name', name), ('description', description)):
+            if text is not None and (not isinstance(text, str) or len(text) > MAX_LABEL):
+                return None, api_error('A link\'s %s must be text of at most %s characters.' % (key, MAX_LABEL),
+                                       status=400, code='invalid_links')
+        links.append({'url': url.strip(), 'name': (name or '').strip() or parsed.hostname,
+                      'description': (description or '').strip() or False})
+    return links, None
+
+
+def _store_links(record, links):
+    request.env['ir.attachment'].sudo().create([{
+        'name': link['name'], 'type': 'url', 'url': link['url'], 'description': link['description'],
+        'res_model': record._name, 'res_id': record.id,
+    } for link in links])
+
+
+def _parse_descriptions(value, assignment):
+    """({attachment id: label}, error) from `attachment_descriptions`:
+    {"<id>": "Worksheet"} for files and links already on the homework."""
+    if value in (None, '', {}):
+        return {}, None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    if not isinstance(value, dict):
+        return None, api_error('attachment_descriptions must be {"<attachment id>": "label"}.', status=400,
+                               code='invalid_attachment_descriptions')
+    own = set(_attachments(assignment).ids)
+    labels = {}
+    for key, text in value.items():
+        try:
+            attachment_id = int(key)
+        except (TypeError, ValueError):
+            attachment_id = None
+        if attachment_id not in own:
+            return None, api_error('Attachment %s is not on this homework.' % key, status=400,
+                                   code='invalid_attachment_descriptions')
+        if text is not None and (not isinstance(text, str) or len(text) > MAX_LABEL):
+            return None, api_error('A label must be text of at most %s characters.' % MAX_LABEL, status=400,
+                                   code='invalid_attachment_descriptions')
+        labels[attachment_id] = (text or '').strip() or False
+    return labels, None
+
+
+def _excerpt(text):
+    text = ' '.join((text or '').split())
+    return text if len(text) <= EXCERPT_LENGTH else text[:EXCERPT_LENGTH - 1].rstrip() + '\u2026'
+
+
+def _teacher_block(assignment, student):
+    """Task Details' Teacher card and what its two buttons call."""
+    teacher = assignment.faculty_id
+    if not teacher:
+        return None
+    enrollment = running_enrollment(student) if student else None
+    can_message = bool(
+        enrollment and 'bxi.message.thread' in request.env and request.env['bxi.subject.mapping'].sudo().search_count(
+            [('teacher_id', '=', teacher.id), ('class_id', '=', enrollment.course_id.id)], limit=1))
+    return {
+        'id': teacher.id, 'name': teacher.name,
+        'title': '%s Teacher' % assignment.subject_id.name if assignment.subject_id else 'Teacher',
+        # Ask Question: a doubt about this homework, answered by this teacher.
+        'ask_question': {'method': 'POST', 'url': '/api/v1/doubts', 'body': {'assignment_id': assignment.id}},
+        # Send Message: a conversation with the teacher (teaches the class).
+        'send_message': {'method': 'POST', 'url': '/api/v1/messages/threads', 'body': {'teacher_id': teacher.id}}
+        if can_message else None,
+    }
 
 
 def _store_files(record, files):
@@ -109,6 +234,7 @@ def _assignment_dict(assignment, submission=None, detail=False):
                                     if line.strip()],
             'requirements': [line.strip() for line in (assignment.bxi_requirements or '').splitlines()
                              if line.strip()],
+            'instructions': assignment.bxi_instructions or None,
         })
     return data
 
@@ -189,6 +315,9 @@ class BxiApiSupportAssignmentController(http.Controller):
                 return error
             tasks = _student_tasks(student, kind_domain)
             counts = _task_counts(tasks)
+            # The "All Subjects" dropdown: the subjects of the student's tasks.
+            subjects = sorted({a.subject_id for a, _sub, _status in tasks if a.subject_id},
+                              key=lambda subject: ((subject.name or '').lower(), subject.id))
             if subject_id:
                 value, error = parse_int(subject_id, 'subject_id')
                 if error:
@@ -212,9 +341,10 @@ class BxiApiSupportAssignmentController(http.Controller):
             return api_response({
                 # An empty submission keeps `my_submission: null` in the row, as before.
                 'assignments': [dict(_assignment_dict(
-                    a, submission=sub or request.env['op.assignment.sub.line']), task_status=task_status)
-                                for a, sub, task_status in page],
+                    a, submission=sub or request.env['op.assignment.sub.line']), task_status=task_status,
+                    excerpt=_excerpt(a.description)) for a, sub, task_status in page],
                 'counts': counts,
+                'subjects': [ref(subject) for subject in subjects],
             }, meta={'total': len(tasks), 'limit': limit, 'offset': offset})
 
         if _is_manager(request.env.user):
@@ -250,6 +380,7 @@ class BxiApiSupportAssignmentController(http.Controller):
             data['related_tasks'] = [{'id': a.id, 'name': a.name, 'task_status': task_status,
                                       'submission_date': date_str(a.submission_date)}
                                      for a, _sub, task_status in related[:5]]
+        data['teacher_contact'] = _teacher_block(assignment, student)
         return api_response(data)
 
     @http.route('/api/v1/assignments/<int:assignment_id>/my-submission', type='http', auth='public', methods=['GET'], csrf=False)
@@ -319,6 +450,8 @@ class BxiApiSupportAssignmentController(http.Controller):
                 allowed = allowed and record.student_id in allowed
             if not allowed:
                 return api_error('Not authorized for this file.', status=403, code='forbidden')
+        if attachment.type == 'url':
+            return api_error('This resource is a link: open its url.', status=400, code='is_link')
         return api_file_response(attachment.raw or b'', attachment.name, attachment.mimetype or 'application/octet-stream')
 
     # -- teacher ------------------------------------------------------------
@@ -375,6 +508,9 @@ class BxiApiSupportAssignmentController(http.Controller):
                 vals[field] = value
         if vals.get('bxi_difficulty') and vals['bxi_difficulty'] not in ('easy', 'medium', 'hard'):
             return api_error('difficulty must be easy, medium or hard.', status=400, code='invalid_difficulty')
+        links, error = _parse_links(payload.get('links'))
+        if error:
+            return error
         vals.update({
             'course_id': batch.course_id.id,
             'batch_id': batch.id,
@@ -389,6 +525,7 @@ class BxiApiSupportAssignmentController(http.Controller):
         if error:
             return error
         _store_files(assignment, files)
+        _store_links(assignment, links)
         return api_response(_assignment_dict(assignment, detail=True), status=201)
 
     @http.route('/api/v1/assignments/<int:assignment_id>/<any("publish", "finish", "cancel", "reset-to-draft"):action>',
@@ -421,8 +558,9 @@ class BxiApiSupportAssignmentController(http.Controller):
         """Edit homework that is a draft or published: any create field
         (name, description, marks, subject_id, assignment_type_id,
         issued_date, submission_date, the Task Details) plus `student_ids`,
-        new files (multipart, or base64 `attachments`) and
-        `remove_attachment_ids`. Its section cannot change. A published
+        new files (multipart, or base64 `attachments`), new `links`
+        [{"url", "name", "description"}], `attachment_descriptions`
+        {"<id>": "Worksheet"} and `remove_attachment_ids` (files or links). Its section cannot change. A published
         homework never drops a student who has handed in, and moving its
         due date tells the families; students added to it get the "new
         homework" notice."""
@@ -488,6 +626,12 @@ class BxiApiSupportAssignmentController(http.Controller):
                     (handed_in - students).mapped('name')), status=400, code='has_submissions')
             added = students - assignment.allocation_ids
             vals['allocation_ids'] = [(6, 0, students.ids)]
+        links, error = _parse_links(payload.get('links'))
+        if error:
+            return error
+        labels, error = _parse_descriptions(payload.get('attachment_descriptions'), assignment)
+        if error:
+            return error
         remove_ids = []
         if payload.get('remove_attachment_ids'):
             remove_ids, error = parse_ids(payload['remove_attachment_ids'], 'remove_attachment_ids')
@@ -498,8 +642,11 @@ class BxiApiSupportAssignmentController(http.Controller):
         def apply():
             if vals:
                 assignment.write(vals)
+            for attachment in _attachments(assignment).filtered(lambda a: a.id in labels):
+                attachment.description = labels[attachment.id]
             _attachments(assignment).filtered(lambda a: a.id in remove_ids).unlink()
             _store_files(assignment, files)
+            _store_links(assignment, links)
 
         _, error = atomic(apply)
         if error:

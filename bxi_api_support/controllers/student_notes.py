@@ -111,11 +111,16 @@ class BxiApiSupportStudentNotesController(http.Controller):
         (normal / high), teacher_id, date_from and date_to (published), q
         (title, summary, chapter), bookmarked=1, unread=1. limit / offset
         page the notes (all of them when left out); the counts stay those of
-        all that match."""
+        all that match. ?view=recent (the Notes screen's "Recent Notes" and
+        "Load More"): one `notes` list, newest first across subjects, and
+        `subjects` without their notes (the subject chips)."""
         env = request.env
         student, error = get_app_student(env, student_id)
         if error:
             return error
+        view = kwargs.get('view') or 'subjects'
+        if view not in ('subjects', 'recent'):
+            return api_error('view must be subjects or recent.', status=400, code='invalid_view')
         limit, offset, error = parse_pagination(kwargs)
         if error:
             return error
@@ -144,6 +149,18 @@ class BxiApiSupportStudentNotesController(http.Controller):
 
         def unread(notes):
             return len([note for note in notes if note.id not in reads])
+
+        if view == 'recent':
+            recent = found.sorted(lambda n: (n.publish_date or n.create_date, n.id), reverse=True)
+            page = recent[offset:offset + limit] if paged else recent[offset:]
+            return api_response({
+                'student': _student_header(student),
+                'total_notes': len(found),
+                'unread': unread(found),
+                'subjects': [{'id': s.id, 'name': s.name, 'code': s.code or None, 'note_count': len(notes),
+                              'unread': unread(notes)} for s, notes in by_subject.items()],
+                'notes': [_row(note, reads) for note in page],
+            }, meta={'total': len(found), 'limit': limit if paged else None, 'offset': offset})
 
         return api_response({
             'student': _student_header(student),

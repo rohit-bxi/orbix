@@ -45,6 +45,7 @@ def _doubt_dict(doubt):
         'id': doubt.id,
         'student': ref(doubt.student_id),
         'subject': ref(doubt.subject_id),
+        'assignment': ref(doubt.assignment_id),
         'question': doubt.question,
         'attachments': _attachment_list(doubt.attachment_ids),
         'teacher': ref(doubt.teacher_id),
@@ -148,8 +149,11 @@ class BxiApiSupportStudentSocialController(http.Controller):
     @require_auth
     def ask(self, **kwargs):
         """The student's own question: {"question", "subject_id"?,
-        "attachments"? [base64 | {data, filename}]}. It goes to the subject
-        teacher of the class (Subject Mapping), else the class teacher."""
+        "assignment_id"?, "attachments"? [base64 | {data, filename}]}. It
+        goes to the subject teacher of the class (Subject Mapping), else the
+        class teacher. Asked about one of the student's homework (Task
+        Details' "Ask Question", `assignment_id`): to that homework's
+        teacher, in its subject."""
         env = request.env
         own = env['op.student'].sudo().search([('user_id', '=', env.user.id)], limit=1)
         if not own:
@@ -161,6 +165,13 @@ class BxiApiSupportStudentSocialController(http.Controller):
         subject, error = resolve_record(env, 'op.subject', payload.get('subject_id'), 'subject_id')
         if error:
             return error
+        assignment, error = resolve_record(env, 'op.assignment', payload.get('assignment_id'), 'assignment_id')
+        if error:
+            return error
+        if assignment and (own not in assignment.allocation_ids or assignment.state not in ('publish', 'finish')):
+            return api_error('Homework not found.', status=404, code='assignment_not_found')
+        if assignment:
+            subject = subject or assignment.subject_id
         files = None
         if payload.get('attachments'):
             files, error = _document_entries(payload['attachments'], 'attachments', 'attachments', 5 * 1024 * 1024)
@@ -168,11 +179,12 @@ class BxiApiSupportStudentSocialController(http.Controller):
                 return error
         enrollment = running_enrollment(own)
         Doubt = env['bxi.student.doubt'].sudo()
-        teacher = Doubt._bxi_teacher_for(enrollment, subject)
+        teacher = (assignment.faculty_id if assignment else None) or Doubt._bxi_teacher_for(enrollment, subject)
 
         def create():
             doubt = Doubt.create({
                 'student_id': own.id, 'subject_id': subject.id or False, 'question': question,
+                'assignment_id': assignment.id if assignment else False,
                 'course_id': enrollment.course_id.id or False, 'batch_id': enrollment.batch_id.id or False,
                 'teacher_id': teacher.id or False})
             if files:

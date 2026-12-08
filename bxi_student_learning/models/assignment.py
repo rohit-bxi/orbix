@@ -40,3 +40,5 @@ class OpAssignment(models.Model):
     bxi_difficulty = fields.Selection(DIFFICULTIES, string='Difficulty')
     bxi_learning_objectives = fields.Text('Learning Objectives', help='One objective per line.')
     bxi_requirements = fields.Text('Requirements', help='One requirement per line, e.g. "Submit in PDF format".')
+    bxi_instructions = fields.Text(
+        'Instructions', help='How to hand it in, shown under the description: "Submit your solutions as a PDF...".')

@@ -38,6 +38,18 @@ def _visible_domain(env):
     return Domain.AND([Domain('state', '=', 'published'), audience_domain(env, AUDIENCES_BY_ROLE)])
 
 
+def _author(announcement):
+    """Who sent it, as the Notes screen's announcement card shows it
+    ("Principal Office"): the sender's job title or department, else
+    their name."""
+    user = announcement.author_id.sudo()
+    if not user:
+        return None
+    employee = user.employee_id if 'employee_id' in user._fields else None
+    return {'id': user.id, 'name': user.name,
+            'title': (employee and (employee.job_title or employee.department_id.name)) or user.name}
+
+
 def _announcement_dict(announcement):
     return {
         'id': announcement.id,
@@ -51,6 +63,7 @@ def _announcement_dict(announcement):
         'schedule_date': announcement.schedule_date and announcement.schedule_date.isoformat(),
         'published_date': announcement.published_date and announcement.published_date.isoformat(),
         'recipient_count': announcement.recipient_count,
+        'author': _author(announcement),
     }
 
 
@@ -58,12 +71,23 @@ class BxiApiSupportAnnouncementController(http.Controller):
 
     @http.route('/api/v1/announcements', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def list_announcements(self, **kwargs):
+    def list_announcements(self, priority=None, category=None, **kwargs):
+        """Newest first. ?priority=high,urgent (comma list: the Notes
+        screen's "Important Announcements") and ?category=academic,..."""
         limit, offset, error = parse_pagination(kwargs)
         if error:
             return error
         domain = _visible_domain(request.env)
         Announcement = request.env['bxi.announcement'].sudo()
+        for key, value in (('priority', priority), ('category', category)):
+            if not value:
+                continue
+            values = [v.strip() for v in value.split(',') if v.strip()]
+            for item in values:
+                error = check_selection(Announcement, key, item)
+                if error:
+                    return error
+            domain = Domain.AND([domain, Domain(key, 'in', values)])
         total = Announcement.search_count(domain)
         announcements = Announcement.search(domain, limit=limit, offset=offset, order='create_date desc')
         return api_response(
