@@ -26719,7 +26719,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/teacher/my-classes?q=",
+                  "raw": "{{base_url}}/api/v1/teacher/my-classes?q=&section_status=",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -26733,10 +26733,14 @@
                     {
                       "key": "q",
                       "value": ""
+                    },
+                    {
+                      "key": "section_status",
+                      "value": ""
                     }
                   ]
                 },
-                "description": "One card per section and subject taught: students, attendance %, average score and grade, syllabus done %, and the badge - active (a period is on now), starts_soon (within the hour), upcoming (later today), done_today or no_class_today. ?q filters by class, section or subject name."
+                "description": "One card per section and subject taught: students, attendance %, average (percent, letter grade, average_score out of 10), syllabus %, room, start/end date, section_status (active | upcoming | completed: the Active / Upcoming badge) and the period badge (status). ?q matches class, section, subject or a homework title (matching_assignments); ?section_status filters."
               },
               "response": []
             },
@@ -26770,7 +26774,7 @@
                     }
                   ]
                 },
-                "description": "The class detail for a section (?subject_id; needed when the teacher takes more than one subject there): the card's figures, today's periods, and the recent homework and projects with \"submitted 24/28\" and Pending Review / Completed / Open."
+                "description": "The class detail for a section (?subject_id; needed when the teacher takes more than one subject there): the card's figures, today's periods, and the recent homework and projects with \"submitted 24/28\" and Pending Review / Completed / Open. Recent assignments carry chapter (e.g. \"Chapter 4 - Exercise 4.2\"); all_assignments is the View All call (GET /api/v1/assignments?batch_id&subject_id)."
               },
               "response": []
             },
@@ -26780,7 +26784,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/teacher/my-classes/:section_id/students?subject_id={{subject_id}}&sort=roll&offset=0&limit=50",
+                  "raw": "{{base_url}}/api/v1/teacher/my-classes/:section_id/students?subject_id={{subject_id}}&filter=all&sort=roll&offset=0&limit=50",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -26796,6 +26800,10 @@
                     {
                       "key": "subject_id",
                       "value": "{{subject_id}}"
+                    },
+                    {
+                      "key": "filter",
+                      "value": "all"
                     },
                     {
                       "key": "sort",
@@ -26817,7 +26825,7 @@
                     }
                   ]
                 },
-                "description": "The section's students with roll number, attendance % and average score and grade (in ?subject_id when given); ?q (name, roll number, GR no.), ?sort=roll|name|attendance|average, paging."
+                "description": "The section's students with roll number, email, attendance %, average (percent, grade, average_score out of 10) and profile_path; ?q (name, roll, GR no., email), ?filter=all | low_attendance (<75%) | needs_attention (average <50%) | top_performers (>=85%), ?sort=roll|name|attendance|average, paging."
               },
               "response": []
             },
@@ -26839,6 +26847,48 @@
                   ]
                 },
                 "description": "The Assessment & Evaluation screen's tile counts."
+              },
+              "response": []
+            },
+            {
+              "name": "Section Homework (View All)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/assignments?batch_id={{section_id}}&subject_id={{subject_id}}&q=&offset=0&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "assignments"
+                  ],
+                  "query": [
+                    {
+                      "key": "batch_id",
+                      "value": "{{section_id}}"
+                    },
+                    {
+                      "key": "subject_id",
+                      "value": "{{subject_id}}"
+                    },
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Teacher view of /assignments: the teacher's own homework, narrowed to a section (batch_id or section_id), subject and title (?q)."
               },
               "response": []
             }
@@ -27338,6 +27388,28 @@
           "name": "AI Assistant",
           "item": [
             {
+              "name": "AI Assistant Home",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/ai/home",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "ai",
+                    "home"
+                  ]
+                },
+                "description": "The \"How can I help you today?\" screen: greeting, the four cards (Create Lesson Plans, Assignment Ideas, Teaching Strategies, Generate Questions) with the chat kind each starts, and the latest chats."
+              },
+              "response": []
+            },
+            {
               "name": "AI Chats",
               "request": {
                 "method": "GET",
@@ -27400,7 +27472,7 @@
                     "conversations"
                   ]
                 },
-                "description": "New chat: {\"title\"?, \"kind\"? (assistant | lesson_plan | assignment | notes), \"project_id\"?, \"class_id\"?, \"subject_id\"?, \"message\"?, \"attachments\"?} - JSON with base64 attachments or multipart. With a message (or files) the AI answers at once.",
+                "description": "New chat: {\"title\"?, \"kind\"? (assistant | lesson_plan | assignment | notes | strategies | questions), \"project_id\"?, \"class_id\"?, \"subject_id\"?, \"message\"?, \"attachments\"?} - JSON with base64 attachments or multipart. With a message (or files) the AI answers at once.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"title\": \"Integers lesson ideas\",\n  \"kind\": \"assistant\",\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"message\": \"Give me three warm-up activities for integers.\"\n}"
@@ -27974,10 +28046,10 @@
                     "assignment-generator"
                   ]
                 },
-                "description": "The form: {\"class_id\", \"subject_id\", \"topic\" (or \"chapter_id\"), \"question_counts\": {\"mcq\", \"short_answer\", \"long_answer\", \"true_false\", \"case_based\"}, \"assignment_type\"? (homework | worksheet | practice_test | project), \"difficulty\"? (easy | medium | hard | mixed), \"total_marks\"?, \"duration\"? (minutes), \"due_date\"? (UTC), \"instructions\"?, \"section_ids\"?, \"title\"?, \"attachments\"? (reference files)} - JSON or multipart (send question_counts and section_ids as JSON text then). Returns the draft with its summary card and questions. 502 ai_error when the AI fails; nothing is kept then.",
+                "description": "The form: {\"class_id\", \"subject_id\", \"topic\" (or \"chapter_id\"), \"question_counts\": {\"mcq\", \"short_answer\", \"long_answer\", \"true_false\", \"case_based\"} and / or \"question_types\" (the ticked boxes: a ticked type without a count gets its default - True/False 5; an unticked one is left out), \"learning_objectives\"?, \"assignment_type\"? (homework | worksheet | practice_test | project), \"difficulty\"? (easy | medium | hard | mixed, any case), \"total_marks\"?, \"duration\"? (minutes), \"due_date\"? (UTC), \"instructions\"?, \"section_ids\"?, \"title\"?, \"attachments\"? (reference files)} - JSON or multipart (send question_counts, question_types and section_ids as JSON text then). Returns the draft with its summary card and questions. 502 ai_error when the AI fails; nothing is kept then.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"topic\": \"Integers\",\n  \"chapter_id\": \"{{chapter_id}}\",\n  \"question_counts\": {\n    \"mcq\": 5,\n    \"short_answer\": 3,\n    \"long_answer\": 1,\n    \"true_false\": 2,\n    \"case_based\": 1\n  },\n  \"assignment_type\": \"homework\",\n  \"difficulty\": \"mixed\",\n  \"total_marks\": 30,\n  \"duration\": 45,\n  \"due_date\": \"2026-12-12 12:30:00\",\n  \"instructions\": \"Use real-life examples.\",\n  \"section_ids\": [\n    \"{{section_id}}\"\n  ]\n}"
+                  "raw": "{\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"topic\": \"Integers\",\n  \"chapter_id\": \"{{chapter_id}}\",\n  \"question_counts\": {\n    \"mcq\": 5,\n    \"short_answer\": 3,\n    \"long_answer\": 2\n  },\n  \"assignment_type\": \"homework\",\n  \"difficulty\": \"easy\",\n  \"total_marks\": 100,\n  \"duration\": 60,\n  \"due_date\": \"2026-12-12 12:30:00\",\n  \"instructions\": \"Use real-life examples.\",\n  \"section_ids\": [\n    \"{{section_id}}\"\n  ],\n  \"learning_objectives\": \"Solve quadratic equations by factorising\",\n  \"question_types\": [\n    \"mcq\",\n    \"short_answer\",\n    \"long_answer\",\n    \"true_false\"\n  ]\n}"
                 }
               },
               "response": []
@@ -28078,7 +28150,7 @@
                     }
                   ]
                 },
-                "description": "New questions from the same form (or {\"question_counts\"} to change the mix). Replaces every question.",
+                "description": "New questions from the same form (or {\"question_counts\"} / {\"question_types\"} to change the mix). Replaces every question; a draft made from a template saved straight from the form starts here (needs_generation true).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"question_counts\": {\n    \"mcq\": 6,\n    \"short_answer\": 2\n  }\n}"
@@ -28408,6 +28480,68 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"as\": \"homework\",\n  \"section_ids\": [\n    \"{{section_id}}\"\n  ],\n  \"due_date\": \"2026-12-12 12:30:00\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Generator Form Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/assignment-generator/options?class_id=&subject_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "assignment-generator",
+                    "options"
+                  ],
+                  "query": [
+                    {
+                      "key": "class_id",
+                      "value": ""
+                    },
+                    {
+                      "key": "subject_id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "The generator form's dropdowns: the classes you teach with their subjects, sections and this year's chapters; assignment types, difficulties, question types (with the count a ticked type gets without a count box) and the defaults."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Form as Template (no AI)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/assignment-templates",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "assignment-templates"
+                  ]
+                },
+                "description": "Save as Template straight from the form, before generating: the generator body without attachments (\"name\"? names the template). No AI call: the template keeps the settings only (needs_generation true). Use it, then POST .../<id>/regenerate writes the questions.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"class_id\": \"{{class_id}}\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"name\": \"Quadratic practice (template)\",\n  \"title\": \"Quadratic Equations Practice\",\n  \"topic\": \"Algebra - Quadratic Equations\",\n  \"learning_objectives\": \"Solve by factorising\",\n  \"difficulty\": \"easy\",\n  \"total_marks\": 100,\n  \"duration\": 60,\n  \"question_types\": [\n    \"mcq\",\n    \"short_answer\",\n    \"true_false\"\n  ],\n  \"question_counts\": {\n    \"mcq\": 5,\n    \"short_answer\": 3\n  },\n  \"instructions\": \"Show your working.\"\n}"
                 }
               },
               "response": []

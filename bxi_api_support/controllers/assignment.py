@@ -165,10 +165,9 @@ def _teacher_block(assignment, student):
     teacher = assignment.faculty_id
     if not teacher:
         return None
-    enrollment = running_enrollment(student) if student else None
-    can_message = bool(
-        enrollment and 'bxi.message.thread' in request.env and request.env['bxi.subject.mapping'].sudo().search_count(
-            [('teacher_id', '=', teacher.id), ('class_id', '=', enrollment.course_id.id)], limit=1))
+    # The messaging module's own rule: the one POST /messages/threads checks.
+    can_message = bool(student and 'bxi.message.thread' in request.env
+                       and request.env['bxi.message.thread']._bxi_teacher_teaches(teacher, student))
     return {
         'id': teacher.id, 'name': teacher.name,
         'title': '%s Teacher' % assignment.subject_id.name if assignment.subject_id else 'Teacher',
@@ -298,7 +297,8 @@ class BxiApiSupportAssignmentController(http.Controller):
         `task_status`, `counts` for the Tasks header, and filters subject_id,
         due=today|week and status=overdue|due_today|upcoming|completed
         (state=pending still works). Teacher view (no student): the
-        teacher's own assignments (managers: all), ?state=draft|publish|....
+        teacher's own assignments (managers: all), ?state=draft|publish|...,
+        ?batch_id (or section_id), ?subject_id, ?q (title).
         Both: ?kind=project|homework (projects are homework whose type is
         marked Project)."""
         limit, offset, error = parse_pagination(kwargs)
@@ -356,6 +356,20 @@ class BxiApiSupportAssignmentController(http.Controller):
         domain += kind_domain
         if state:
             domain.append(('state', '=', state))
+        # My Classes "View All": one section (and subject).
+        for key, field in (('batch_id', 'batch_id'), ('section_id', 'batch_id')):
+            if kwargs.get(key):
+                value, error = parse_int(kwargs[key], key)
+                if error:
+                    return error
+                domain.append((field, '=', value))
+        if subject_id:
+            value, error = parse_int(subject_id, 'subject_id')
+            if error:
+                return error
+            domain.append(('subject_id', '=', value))
+        if (kwargs.get('q') or '').strip():
+            domain.append(('name', 'ilike', kwargs['q'].strip()))
         total = Assignment.search_count(domain)
         assignments = Assignment.search(domain, limit=limit, offset=offset)
         return api_response(

@@ -31,8 +31,20 @@ from .common import (
 from .planner import _is_staff
 from .study_notes import _not_teaching, _teaches
 
-KINDS = ('assistant', 'lesson_plan', 'assignment', 'notes')
+KINDS = ('assistant', 'lesson_plan', 'assignment', 'notes', 'strategies', 'questions')
 SAVE_AS = ('lesson_plan', 'assignment', 'note')
+# The assistant's home cards: each opens a chat of its kind (screen ai_chat)
+# or, for Assignment Ideas, the generator form.
+AI_CARDS = (
+    {'key': 'lesson_plans', 'title': 'Create Lesson Plans', 'kind': 'lesson_plan', 'screen': 'ai_chat',
+     'description': 'Generate comprehensive lesson plans with activities and assessments'},
+    {'key': 'assignment_ideas', 'title': 'Assignment Ideas', 'kind': 'assignment', 'screen': 'assignment_generator',
+     'description': 'Get creative and engaging assignment ideas for any topic'},
+    {'key': 'teaching_strategies', 'title': 'Teaching Strategies', 'kind': 'strategies', 'screen': 'ai_chat',
+     'description': 'Discover effective strategies for diverse learning needs'},
+    {'key': 'generate_questions', 'title': 'Generate Questions', 'kind': 'questions', 'screen': 'ai_chat',
+     'description': 'Create assessment questions with answer keys instantly'},
+)
 MAX_FILES = 5
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_MESSAGE = 8000
@@ -222,6 +234,31 @@ class BxiApiSupportTeacherAiController(http.Controller):
                              code='forbidden')
         return None
 
+    # -- the assistant's home ------------------------------------------------------
+
+    @http.route('/api/v1/teacher/ai/home', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def home(self, **kwargs):
+        """The "How can I help you today?" screen: the greeting, the four
+        cards, and your latest chats. A card opens a chat of its kind
+        (POST /teacher/ai/conversations with "kind"), except Assignment
+        Ideas, which can also open the generator form (screen
+        assignment_generator; its dropdowns: GET
+        /teacher/assignment-generator/options)."""
+        error = self._guard()
+        if error:
+            return error
+        recent = request.env['bxi.ai.conversation'].sudo().search(
+            [('user_id', '=', request.env.user.id), ('archived', '=', False)], limit=5)
+        return api_response({
+            'title': 'How can I help you today?',
+            'subtitle': ("I'm your teaching assistant. Ask me anything about lesson planning, assignments, "
+                         'teaching strategies, or educational content.'),
+            'cards': [dict(card, start_chat={'method': 'POST', 'path': '/api/v1/teacher/ai/conversations',
+                                             'body': {'kind': card['kind']}}) for card in AI_CARDS],
+            'recent_chats': [_conversation_dict(c) for c in recent],
+        })
+
     # -- chats ------------------------------------------------------------------
 
     @http.route('/api/v1/teacher/ai/conversations', type='http', auth='public', methods=['GET'], csrf=False)
@@ -258,7 +295,7 @@ class BxiApiSupportTeacherAiController(http.Controller):
     @require_auth
     def new_conversation(self, **kwargs):
         """New chat: {"title"?, "kind"? (assistant | lesson_plan |
-        assignment | notes), "project_id"?, "class_id"?, "subject_id"?,
+        assignment | notes | strategies | questions), "project_id"?, "class_id"?, "subject_id"?,
         "message"?, "attachments"?} - JSON with base64 attachments or
         multipart. With a message (or files) the AI answers at once."""
         error = self._guard()

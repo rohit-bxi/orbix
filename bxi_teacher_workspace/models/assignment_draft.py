@@ -31,6 +31,8 @@ class BxiExam(models.Model):
     bxi_chapter_id = fields.Many2one('bxi.syllabus.chapter', string='Chapter', ondelete='set null')
     bxi_due_date = fields.Datetime('Due')
     bxi_instructions = fields.Text('Instructions')
+    bxi_learning_objectives = fields.Text('Learning Objectives',
+                                          help='What students should learn: the AI writes questions that test it.')
     bxi_target_marks = fields.Float('Marks Wanted', help='The total the questions\' marks are split to add up to.')
     bxi_question_counts = fields.Json('Questions Asked For', copy=True)
     bxi_reference_ids = fields.Many2many('ir.attachment', 'bxi_exam_reference_rel', 'exam_id', 'attachment_id',

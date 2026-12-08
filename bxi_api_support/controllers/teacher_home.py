@@ -19,6 +19,12 @@ from .teacher_insights import (
 )
 
 RECENT_ASSIGNMENTS = 5
+# Students list filters ("All Students" dropdown).
+LOW_ATTENDANCE_PCT = 75.0
+NEEDS_ATTENTION_PCT = 50.0
+TOP_PERFORMER_PCT = 85.0
+STUDENT_FILTERS = ('all', 'low_attendance', 'needs_attention', 'top_performers')
+SECTION_STATUS_LABELS = {'active': 'Active', 'upcoming': 'Upcoming', 'completed': 'Completed'}
 ATTENDANCE_DAYS = 30
 SOON_MINUTES = 60
 
@@ -84,6 +90,33 @@ def _pending_evaluations(env, teacher):
         ('session_id.teacher_id', '=', teacher.id), ('status', '=', 'submitted')])
     exams = env['op.exam'].sudo().search_count([('responsible_id', 'in', teacher.ids), ('state', '=', 'held')])
     return {'total': homework + tests + exams, 'homework': homework, 'online_tests': tests, 'exams_to_mark': exams}
+
+
+def _score_10(percent):
+    """An average percentage as a score out of 10 (the card's "Avg Grade 8.2")."""
+    return round(percent / 10.0, 1) if percent is not None else None
+
+
+def _section_status(batch, today):
+    """active, upcoming (the section has not started: "Starts Soon") or
+    completed, from the section's start and end dates."""
+    if batch.start_date and batch.start_date > today:
+        return 'upcoming'
+    if batch.end_date and batch.end_date < today:
+        return 'completed'
+    return 'active'
+
+
+def _usual_room(env, batch, subject):
+    """The room the section is most often taught this subject in (its
+    timetable periods), else the section's most used room."""
+    Session = env['op.session'].sudo()
+    for domain in ([('batch_id', '=', batch.id), ('subject_id', '=', subject.id)], [('batch_id', '=', batch.id)]):
+        rows = Session._read_group(domain + [('classroom_id', '!=', False)], ['classroom_id'], ['__count'],
+                                   order='__count desc', limit=1)
+        if rows:
+            return rows[0][0]
+    return env['op.classroom']
 
 
 def _card_status(sessions, now):
@@ -210,6 +243,7 @@ class BxiApiSupportTeacherHomeController(http.Controller):
         average = mean([averages[s.id] for s in students if s.id in averages])
         sessions = todays_sessions.filtered(lambda s: s.batch_id == batch and s.subject_id == subject)
         status, session = _card_status(sessions, now)
+        section_status = _section_status(batch, today)
         progress = env['bxi.syllabus.progress'].sudo().search([('batch_id', '=', batch.id),
                                                                ('subject_id', '=', subject.id)])
         return {
@@ -222,8 +256,15 @@ class BxiApiSupportTeacherHomeController(http.Controller):
             'attendance_pct': rate,
             'average_pct': average,
             'average_grade': grade_of(env, average),
+            'average_score': _score_10(average),
             'syllabus_pct': pct(len(progress.filtered(lambda r: r.state == 'done')), len(progress)),
             'status': status,
+            # The Active / Upcoming badge: the section's own dates.
+            'section_status': section_status,
+            'section_status_label': SECTION_STATUS_LABELS[section_status],
+            'start_date': date_str(batch.start_date),
+            'end_date': date_str(batch.end_date),
+            'room': ref(_usual_room(env, batch, subject)),
             'next_period': {
                 'id': session.id,
                 'start_datetime': date_str(session.start_datetime),
@@ -236,10 +277,13 @@ class BxiApiSupportTeacherHomeController(http.Controller):
     @require_auth
     def my_classes(self, **kwargs):
         """One card per section and subject taught: students, attendance %,
-        average score and grade, syllabus done %, and the badge - active
-        (a period is on now), starts_soon (within the hour), upcoming
-        (later today), done_today or no_class_today. ?q filters by class,
-        section or subject name."""
+        average score (percent, letter grade and out of 10), syllabus done
+        %, room, the section's dates and section_status (active, upcoming -
+        not started yet - or completed), and the period badge - active (a
+        period is on now), starts_soon (within the hour), upcoming (later
+        today), done_today or no_class_today. ?q matches the class,
+        section, subject or a homework title (matching_assignments);
+        ?section_status=active|upcoming|completed."""
         env = request.env
         teacher, _staff, error = teacher_scope(env, kwargs)
         if error:
@@ -248,11 +292,27 @@ class BxiApiSupportTeacherHomeController(http.Controller):
         now = fields.Datetime.now()
         todays = env['op.session'].sudo().search([('faculty_id', '=', teacher.id), ('session_date', '=', today)])
         pairs = teaching_pairs(env, teacher)
+        section_status = kwargs.get('section_status')
+        if section_status and section_status not in SECTION_STATUS_LABELS:
+            return api_error('section_status must be active, upcoming or completed.', status=400,
+                             code='invalid_section_status')
+        if section_status:
+            pairs = [(b, s) for b, s in pairs if _section_status(b, today) == section_status]
         q = (kwargs.get('q') or '').strip().lower()
+        found = {}
         if q:
-            pairs = [(b, s) for b, s in pairs if q in ' '.join(
+            homework = env['op.assignment'].sudo().search([
+                ('name', 'ilike', q), ('batch_id', 'in', [b.id for b, _s in pairs]),
+                ('subject_id', 'in', [s.id for _b, s in pairs]), ('state', 'in', ('publish', 'finish'))],
+                order='submission_date desc, id desc')
+            for assignment in homework:
+                found.setdefault((assignment.batch_id.id, assignment.subject_id.id), []).append(
+                    {'id': assignment.id, 'name': assignment.name, 'due': date_str(assignment.submission_date)})
+            pairs = [(b, s) for b, s in pairs if (b.id, s.id) in found or q in ' '.join(
                 filter(None, [b.course_id.name, b.name, s.name])).lower()]
         cards = [self._class_card(env, teacher, b, s, today, now, todays) for b, s in pairs]
+        for card, (batch, subject) in zip(cards, pairs):
+            card['matching_assignments'] = found.get((batch.id, subject.id), [])[:5]
         order = {'active': 0, 'starts_soon': 1, 'upcoming': 2, 'done_today': 3, 'no_class_today': 4}
         cards.sort(key=lambda c: (order[c['status']], c['class']['name'] or '', c['section']['name'] or ''))
         return api_response({
@@ -319,6 +379,7 @@ class BxiApiSupportTeacherHomeController(http.Controller):
             recent.append({
                 'id': assignment.id,
                 'name': assignment.name,
+                'chapter': assignment.bxi_chapter or None,
                 'subject': ref(assignment.subject_id),
                 'is_project': assignment.bxi_is_project,
                 'due': date_str(assignment.submission_date),
@@ -342,6 +403,9 @@ class BxiApiSupportTeacherHomeController(http.Controller):
                 'end_datetime': date_str(s.end_datetime), 'room': ref(s.classroom_id),
                 'status': _period_status(s, now)} for s in todays.sorted('start_datetime')],
             'recent_assignments': recent,
+            # "View All": every homework of the section and subject.
+            'all_assignments': {'method': 'GET', 'path': '/api/v1/assignments',
+                                'query': dict({'batch_id': batch.id}, **({'subject_id': subject.id} if subject else {}))},
             'recent_tests': [{
                 'id': t.id, 'name': t.exam_id.name, 'date': date_str(t.exam_date), 'state': t.state,
                 'submitted': len(t.submission_ids.filtered(
@@ -354,9 +418,12 @@ class BxiApiSupportTeacherHomeController(http.Controller):
                 methods=['GET'], csrf=False)
     @require_auth
     def class_students(self, section_id, **kwargs):
-        """The section's students with roll number, attendance % and
-        average score and grade (in ?subject_id when given); ?q (name, roll
-        number, GR no.), ?sort=roll|name|attendance|average, paging."""
+        """The section's students with roll number, email, attendance % and
+        average score (percent, grade, out of 10) in ?subject_id when
+        given; ?q (name, roll number, GR no., email), ?filter=all |
+        low_attendance (under 75%) | needs_attention (average under 50%) |
+        top_performers (85% and over), ?sort=roll|name|attendance|average,
+        paging. View Profile: GET /api/v1/students/<id>/profile."""
         env = request.env
         _teacher, batch, subject, error = self._pair(env, kwargs, section_id)
         if error:
@@ -366,9 +433,14 @@ class BxiApiSupportTeacherHomeController(http.Controller):
             return error
         students = section_students(env, batch)
         enrollments = running_enrollments(env, students)
+        flt = kwargs.get('filter') or 'all'
+        if flt not in STUDENT_FILTERS:
+            return api_error('filter must be one of %s.' % ', '.join(STUDENT_FILTERS), status=400,
+                             code='invalid_filter')
         q = (kwargs.get('q') or '').strip().lower()
         if q:
             students = students.filtered(lambda s: q in (s.name or '').lower() or q in (s.gr_no or '').lower()
+                                         or q in (s.email or '').lower()
                                          or q == str(enrollments.get(s.id) and enrollments[s.id].roll_number or ''))
         counts = attendance_counts(env, batch, subject or None)
         averages = student_averages(score_rows(env, batch, subject or None, students=section_students(env, batch)))
@@ -382,12 +454,21 @@ class BxiApiSupportTeacherHomeController(http.Controller):
                 'student': ref(student),
                 'roll_number': enrollments.get(student.id) and enrollments[student.id].roll_number or None,
                 'gr_no': student.gr_no or None,
+                'email': student.email or None,
                 'has_photo': bool(student.image_128),
                 'attendance_pct': attendance_rate(counter),
                 'periods_marked': sum(counter.values()),
                 'average_pct': average,
+                'average_score': _score_10(average),
                 'grade': grade_of(env, average, scale),
+                'profile_path': '/api/v1/students/%d/profile' % student.id,
             })
+        if flt == 'low_attendance':
+            rows = [r for r in rows if r['attendance_pct'] is not None and r['attendance_pct'] < LOW_ATTENDANCE_PCT]
+        elif flt == 'needs_attention':
+            rows = [r for r in rows if r['average_pct'] is not None and r['average_pct'] < NEEDS_ATTENTION_PCT]
+        elif flt == 'top_performers':
+            rows = [r for r in rows if r['average_pct'] is not None and r['average_pct'] >= TOP_PERFORMER_PCT]
         sort = kwargs.get('sort') or 'roll'
         keys = {
             'roll': lambda r: (r['roll_number'] is None, str(r['roll_number'] or '').zfill(6), r['student']['name']),
@@ -399,6 +480,7 @@ class BxiApiSupportTeacherHomeController(http.Controller):
             return api_error('sort must be roll, name, attendance or average.', status=400, code='invalid_sort')
         rows.sort(key=keys[sort])
         return api_response({'section': ref(batch), 'class': ref(batch.course_id), 'subject': ref(subject),
+                             'filter': flt, 'filters': list(STUDENT_FILTERS),
                              'students': rows[offset:offset + limit]},
                             meta={'total': len(rows), 'limit': limit, 'offset': offset})
 

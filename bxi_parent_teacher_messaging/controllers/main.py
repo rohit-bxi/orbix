@@ -30,17 +30,12 @@ def _own_student(env):
 
 def _teacher_teaches_student(env, teacher, student):
     """A thread may only be opened with a teacher who actually teaches the
-    student's current class (per bxi.subject.mapping), not any op.faculty
-    id a caller happens to pass - being that student's parent is not by
-    itself grounds to message an arbitrary teacher.
+    student (Subject Mapping, the section's timetable or homework set for
+    the student - see bxi.message.thread._bxi_teacher_teaches), not any
+    op.faculty id a caller happens to pass - being that student's parent is
+    not by itself grounds to message an arbitrary teacher.
     """
-    enrollment = student.course_detail_ids.filtered(lambda line: line.state == 'running')[:1]
-    if not enrollment:
-        return False
-    return bool(env['bxi.subject.mapping'].sudo().search_count([
-        ('teacher_id', '=', teacher.id),
-        ('class_id', '=', enrollment.course_id.id),
-    ]))
+    return env['bxi.message.thread']._bxi_teacher_teaches(teacher, student)
 
 
 def _resolve_thread(env, thread_id, write=False):

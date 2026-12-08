@@ -259,6 +259,13 @@ class BxiTeacherAi(models.AbstractModel):
             lines.append('You help write and improve assignments and questions.')
         elif conversation.kind == 'notes':
             lines.append('You help write study notes for students.')
+        elif conversation.kind == 'strategies':
+            lines.append('You suggest teaching strategies that work for diverse learners: how to explain the idea, '
+                         'activities, differentiation for slower and faster learners, checks for understanding, '
+                         'and common misconceptions to watch for.')
+        elif conversation.kind == 'questions':
+            lines.append('You write assessment questions for the class, each with its marks and an answer key '
+                         '(the correct option, or the points a full answer must make).')
         if conversation.class_id or conversation.subject_id:
             lines.append('Context: %s' % self._context_line({
                 'class_name': conversation.class_id.name, 'subject_name': conversation.subject_id.name}))
@@ -290,6 +297,8 @@ class BxiTeacherAi(models.AbstractModel):
             self._context_line(spec),
             'Write exactly %d %s.' % (count, TYPE_HINTS[qtype]),
         ]
+        if spec.get('learning_objectives'):
+            prompt.append('The questions must test these learning objectives: %s' % spec['learning_objectives'])
         if spec.get('instructions'):
             prompt.append('Teacher\'s instructions: %s' % spec['instructions'])
         if spec.get('reference_text'):
@@ -308,6 +317,8 @@ class BxiTeacherAi(models.AbstractModel):
             'Write exactly: %s.' % '; '.join('%d %s' % (counts[t], TYPE_HINTS[t]) for t in QUESTION_TYPES
                                              if counts.get(t)),
         ]
+        if spec.get('learning_objectives'):
+            prompt.append('The questions must test these learning objectives: %s' % spec['learning_objectives'])
         if spec.get('instructions'):
             prompt.append('Teacher\'s instructions: %s' % spec['instructions'])
         if spec.get('reference_text'):

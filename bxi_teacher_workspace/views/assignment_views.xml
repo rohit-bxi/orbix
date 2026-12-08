@@ -26,6 +26,7 @@
                             <field name="bxi_published_on" readonly="1"/>
                         </group>
                     </group>
+                    <field name="bxi_learning_objectives" placeholder="What should students learn from this assignment?"/>
                     <field name="bxi_instructions" placeholder="Instructions for students"/>
                     <field name="bxi_reference_summary" readonly="1"/>
                     <field name="bxi_reference_ids" widget="many2many_binary"/>
