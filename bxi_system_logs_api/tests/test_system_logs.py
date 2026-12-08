@@ -69,6 +69,12 @@ class TestBxiSystemLogsApi(HttpCase):
             '/api/v1/admin/system-logs?limit=99999', headers=self._headers('logs_admin', 'AdminPass1!'))
         self.assertEqual(resp.status_code, 200)
 
+    def test_negative_limit_and_offset_are_clamped(self):
+        headers = self._headers('logs_admin', 'AdminPass1!')
+        for query in ('limit=-1', 'offset=-1', 'limit=0&offset=-5'):
+            resp = self.url_open('/api/v1/admin/system-logs?%s' % query, headers=headers)
+            self.assertEqual(resp.status_code, 200, query)
+
     def test_invalid_token_is_rejected(self):
         resp = self.url_open(
             '/api/v1/admin/system-logs', headers={'Authorization': 'Bearer not-a-real-token'})
