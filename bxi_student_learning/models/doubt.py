@@ -21,6 +21,8 @@ class BxiStudentDoubt(models.Model):
     course_id = fields.Many2one('op.course', string='Class', index=True)
     batch_id = fields.Many2one('op.batch', string='Section', index=True)
     question = fields.Text(required=True)
+    # Asked from Task Details ("Ask Question"): it goes to that homework's teacher.
+    assignment_id = fields.Many2one('op.assignment', string='Homework', index=True, ondelete='set null')
     attachment_ids = fields.Many2many(
         'ir.attachment', 'bxi_student_doubt_attachment_rel', 'doubt_id', 'attachment_id', string='Attachments')
     teacher_id = fields.Many2one('op.faculty', string='Teacher', index=True, tracking=True,

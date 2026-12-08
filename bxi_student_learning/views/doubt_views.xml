@@ -30,6 +30,7 @@
                         <group>
                             <field name="student_id" readonly="1"/>
                             <field name="subject_id"/>
+                            <field name="assignment_id" readonly="1" invisible="not assignment_id"/>
                             <field name="course_id" readonly="1"/>
                             <field name="batch_id" readonly="1"/>
                         </group>

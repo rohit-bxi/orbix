@@ -388,3 +388,116 @@ class TestStudentAppApi(ApiSupportHttpCase):
         self.assertTrue(self._data(self._post(url + '/delete', {}))['deleted'])
         self.assertFalse(self.env['bxi.community.post'].browse(post['id']).exists())
         self._error(self._post('/api/v1/community/replies/999999/delete', {}), 404, 'not_found')
+
+    # -- 2026-12-08: Task Details resources, Ask Question, Send Message, Notes, announcements -----
+
+    def test_task_details_resources_and_contact(self):
+        homework = self._homework('SA Quadratic Set', fields.Datetime.now() + timedelta(days=4))
+        url = '/api/v1/assignments/%s' % homework.id
+        teacher = ('sa_teacher', 'TeacherPass1!')
+        updated = self._post(url + '/update', {
+            'instructions': 'Submit your solutions as a PDF.',
+            'attachments': [{'name': 'Problem Set.pdf', 'data': PDF, 'mimetype': 'application/pdf'}],
+            'links': [{'url': 'https://www.youtube.com/watch?v=abc', 'name': 'Tutorial Video',
+                       'description': '15:30 Explanation'},
+                      {'url': 'https://www.desmos.com/scientific', 'description': 'Tool'}],
+        }, *teacher)
+        resources = {a['name']: a for a in self._data(updated)['attachments']}
+        self.assertEqual({name: a['kind'] for name, a in resources.items()},
+                         {'Problem Set.pdf': 'pdf', 'Tutorial Video': 'video', 'www.desmos.com': 'link'})
+        video, pdf = resources['Tutorial Video'], resources['Problem Set.pdf']
+        self.assertEqual((video['is_link'], video['url'], video['description'], video['size']),
+                         (True, 'https://www.youtube.com/watch?v=abc', '15:30 Explanation', None))
+        self.assertEqual(pdf['url'], '/api/v1/assignments/attachments/%s' % pdf['id'])
+        # A label under a file; a removed link.
+        body = self._data(self._post(url + '/update', {
+            'attachment_descriptions': {str(pdf['id']): 'Worksheet'},
+            'remove_attachment_ids': [resources['www.desmos.com']['id']]}, *teacher))
+        self.assertEqual({a['name']: a['description'] for a in body['attachments']},
+                         {'Problem Set.pdf': 'Worksheet', 'Tutorial Video': '15:30 Explanation'})
+        for values in ({'links': [{'url': 'ftp://files.example.com/x'}]}, {'links': 'nope'},
+                       {'links': [{'url': 'https://x.example.com', 'name': 'x' * 200}]}):
+            self._error(self._post(url + '/update', values, *teacher), 400, 'invalid_links')
+        self._error(self._post(url + '/update', {'attachment_descriptions': {'999999': 'x'}}, *teacher), 400,
+                    'invalid_attachment_descriptions')
+
+        detail = self._data(self._get(url))
+        self.assertEqual(detail['instructions'], 'Submit your solutions as a PDF.')
+        self.assertEqual(self._get(pdf['url']).status_code, 200)
+        self._error(self._get('/api/v1/assignments/attachments/%s' % video['id']), 400, 'is_link')
+        contact = detail['teacher_contact']
+        self.assertEqual((contact['id'], contact['title']), (self.teacher.id, 'SA Mathematics Teacher'))
+        self.assertEqual(contact['ask_question']['body'], {'assignment_id': homework.id})
+        self.assertEqual(contact['send_message']['body'], {'teacher_id': self.teacher.id})
+        # The Tasks list: a description excerpt and the subject dropdown.
+        tasks = self._data(self._get('/api/v1/assignments'))
+        self.assertEqual(tasks['assignments'][0]['excerpt'], 'Do it')
+        self.assertEqual(tasks['subjects'], [{'id': self.maths.id, 'name': 'SA Mathematics'}])
+
+    def test_ask_question_about_a_homework(self):
+        art = self._homework('SA Colour Wheel', fields.Datetime.now() + timedelta(days=2), subject=self.art)
+        asked = self._post('/api/v1/doubts', {'question': 'Which colours are primary?', 'assignment_id': art.id})
+        self.assertEqual(asked.status_code, 201, asked.text)
+        doubt = asked.json()['data']
+        # Art has no Subject Mapping: the homework's own teacher answers it.
+        self.assertEqual((doubt['teacher']['id'], doubt['subject']['id'], doubt['assignment']['id']),
+                         (self.teacher.id, self.art.id, art.id))
+        self._error(self._post('/api/v1/doubts', {'question': 'x', 'assignment_id': art.id}, 'sa_other',
+                               'OtherPass1!'), 404, 'assignment_not_found')
+        self._error(self._post('/api/v1/doubts', {'question': 'x', 'assignment_id': 99999999}), 400,
+                    'invalid_assignment_id')
+
+    def test_student_messages_a_teacher(self):
+        started = self._data(self._post('/api/v1/messages/threads', {'teacher_id': self.teacher.id}))
+        self.assertEqual(started['kind'], 'student')
+        again = self._data(self._post('/api/v1/messages/threads', {'teacher_id': self.teacher.id}))
+        self.assertEqual(again['thread_id'], started['thread_id'])
+        url = '/api/v1/messages/threads/%s/messages' % started['thread_id']
+        self.assertEqual(self._post(url, {'body': 'Can you explain question 3?'}).status_code, 200)
+        teacher = ('sa_teacher', 'TeacherPass1!')
+        threads = self._data(self._get('/api/v1/messages/threads', *teacher))['threads']
+        self.assertEqual([(t['kind'], t['read_only']) for t in threads], [('student', False)])
+        self.assertEqual(self._post(url, {'body': 'Use the formula.'}, *teacher).status_code, 200)
+        # The parent reads it, cannot write in it.
+        parent = ('sa_parent', 'ParentPass1!')
+        family = self._data(self._get('/api/v1/messages/threads', *parent))['threads']
+        self.assertEqual([(t['id'], t['read_only']) for t in family], [(started['thread_id'], True)])
+        messages = self._data(self._get(url, *parent))['messages']
+        self.assertEqual([m['body'] for m in messages], ['Can you explain question 3?', 'Use the formula.'])
+        self._error(self._post(url, {'body': 'Hello'}, *parent), 403, 'read_only')
+        self._error(self._get(url, 'sa_other', 'OtherPass1!'), 403, 'forbidden')
+        # Only a teacher of the class.
+        stranger = self._create_faculty(mail_new_test_user(self.env, login='sa_stranger', password='StrangerPass1!',
+                                                           groups='base.group_user'), first_name='No', last_name='Class')
+        self._error(self._post('/api/v1/messages/threads', {'teacher_id': stranger.id}), 403, 'forbidden')
+        self._error(self._post('/api/v1/messages/threads', {}), 400, 'missing_fields')
+
+    def test_recent_notes_and_important_announcements(self):
+        Note = self.env['bxi.study.note']
+        now = fields.Datetime.now()
+        older = Note.create({'name': 'SA Cell Division', 'subject_id': self.art.id, 'course_id': self.course.id,
+                             'faculty_id': self.teacher.id, 'state': 'published',
+                             'publish_date': now - timedelta(days=1)})
+        newer = Note.create({'name': 'SA Quadratics Note', 'subject_id': self.maths.id, 'course_id': self.course.id,
+                             'faculty_id': self.teacher.id, 'state': 'published', 'publish_date': now})
+        data = self._data(self._get('/api/v1/student/notes?view=recent&limit=1'))
+        self.assertEqual([n['id'] for n in data['notes']], newer.ids)
+        self.assertEqual({s['name']: s['note_count'] for s in data['subjects']},
+                         {'SA Art': 1, 'SA Mathematics': 1})
+        self.assertNotIn('notes', data['subjects'][0])
+        more = self._data(self._get('/api/v1/student/notes?view=recent&limit=1&offset=1'))
+        self.assertEqual([n['id'] for n in more['notes']], older.ids)
+        self._error(self._get('/api/v1/student/notes?view=cards'), 400, 'invalid_view')
+
+        Announcement = self.env['bxi.announcement']
+        important = Announcement.create({'title': 'Exam Schedule Update', 'body': 'Rescheduled', 'priority': 'high',
+                                         'category': 'academic', 'target_audience': 'all_students'})
+        everyday = Announcement.create({'title': 'Library hours', 'body': 'Open late', 'priority': 'normal',
+                                        'target_audience': 'all_students'})
+        (important | everyday).action_publish()
+        found = self._data(self._get('/api/v1/announcements?priority=high,urgent'))['announcements']
+        self.assertEqual([a['id'] for a in found], important.ids)
+        self.assertEqual(found[0]['author']['id'], important.author_id.id)
+        self.assertEqual([a['id'] for a in self._data(self._get('/api/v1/announcements?category=academic'))[
+            'announcements']], important.ids)
+        self._error(self._get('/api/v1/announcements?priority=top'), 400, 'invalid_priority')

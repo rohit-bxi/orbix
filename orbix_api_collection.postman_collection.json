@@ -1273,6 +1273,36 @@
           "response": []
         },
         {
+          "name": "Attendance Month (calendar)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/parent/attendance?student_id={{student_id}}&month=2026-06",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "parent",
+                "attendance"
+              ],
+              "query": [
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}"
+                },
+                {
+                  "key": "month",
+                  "value": "2026-06"
+                }
+              ]
+            },
+            "description": "The Attendance screen. ?month=YYYY-MM: that month compared with the month before (previous_period.change: \"+2% from last month\"); `calendar` = every day of the month: status present / late / partial / absent / excused / holiday (school closure, `holiday` = its name) / weekend (the school's working days come from the company working hours) / upcoming / no_record, plus weekday, periods, is_today. `day_summary` counts days, not periods: school_days, present_days (any period attended), absent_days, excused_days, late_days, absent_reason (the note given most often for the days missed, e.g. \"Medical Leave\"). summary keeps the period counts and attendance_percentage; subjects = Subject-wise Attendance (teacher, present/total, percentage). A student's own login may leave student_id out. 400 invalid_month."
+          }
+        },
+        {
           "name": "Timetable",
           "request": {
             "method": "GET",
@@ -1395,7 +1425,7 @@
                 "threads"
               ]
             },
-            "description": "Requires auth. Threads where the caller is the parent or the teacher participant."
+            "description": "Requires auth. Threads where the caller is the parent or the teacher participant. Each thread: kind (parent / student), read_only (a parent reading their child's own conversation), teacher_id."
           },
           "response": []
         },
@@ -1428,6 +1458,40 @@
             "description": "Requires auth. Caller must be the linked parent of the student."
           },
           "response": []
+        },
+        {
+          "name": "Start Thread (student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teacher_id\": \"{{teacher_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/messages/threads",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "threads"
+              ]
+            },
+            "description": "Task Details' \"Send Message\": a student login sends only teacher_id and gets their own conversation (kind student) with a teacher who teaches their class (403 forbidden otherwise). Their parents see it in List Threads with read_only true: they can read it, not write (403 read_only)."
+          }
         },
         {
           "name": "List Messages in Thread",
@@ -7621,9 +7685,38 @@
                 "announcements"
               ]
             },
-            "description": "Any authenticated user sees published only; announcement manager sees all."
+            "description": "Any authenticated user sees published only; announcement manager sees all. Filters: ?priority=high,urgent, ?category=academic. Each row has author {id, name, title}."
           },
           "response": []
+        },
+        {
+          "name": "Important Announcements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/announcements?priority=high,urgent&limit=3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "announcements"
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "high,urgent"
+                },
+                {
+                  "key": "limit",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "The Notes screen's \"Important Announcements\": ?priority (comma list: low, normal, high, urgent) and ?category (event, staff, holiday, academic, general, emergency). Each announcement has author {id, name, title}: title is the sender's job title or department (\"Principal Office\"), else their name; published_date for \"2 hours ago\". 400 invalid_priority / invalid_category."
+          }
         },
         {
           "name": "Get Announcement",
@@ -12341,7 +12434,7 @@
                 }
               ]
             },
-            "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project."
+            "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row also has `excerpt` (the description, at most 300 characters, for the task card); `subjects` = the \"All Subjects\" dropdown (the subjects of the student's tasks). Filters: subject_id, status=overdue|due_today|upcoming|completed, due=today|week; counts for the header."
           },
           "response": []
         },
@@ -12400,7 +12493,7 @@
                 }
               ]
             },
-            "description": ""
+            "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks."
           },
           "response": []
         },
@@ -12499,7 +12592,7 @@
                 }
               ]
             },
-            "description": ""
+            "description": " A link resource answers 400 is_link: open its url."
           },
           "response": []
         },
@@ -12524,7 +12617,7 @@
                 "assignments"
               ]
             },
-            "description": "Draft, allocated to the whole section (or student_ids). Publish to notify families. Optional Task Details: chapter, difficulty (easy|medium|hard), learning_objectives and requirements (text, one per line, or a list). Use the Project assignment type for a project (masters/assignment-types bxi_is_project).",
+            "description": "Draft, allocated to the whole section (or student_ids). Publish to notify families. Optional Task Details: chapter, difficulty (easy|medium|hard), learning_objectives and requirements (text, one per line, or a list). Use the Project assignment type for a project (masters/assignment-types bxi_is_project). Also optional: instructions, and links [{url, name, description}] (resources).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Fractions worksheet\",\n  \"description\": \"Page 12, Q1-10\",\n  \"batch_id\": 1,\n  \"subject_id\": 1,\n  \"assignment_type_id\": 1,\n  \"marks\": 10,\n  \"submission_date\": \"2026-11-05 18:00:00\"\n}"
@@ -12845,10 +12938,15 @@
                 "update"
               ]
             },
-            "description": "Draft or published homework (400 not_editable otherwise). Send only what changes: name, description, marks, subject_id, assignment_type_id, issued_date, submission_date (UTC), the Task Details (chapter, difficulty, learning_objectives, requirements), student_ids (all must be in the section; 400 has_submissions if you drop someone who handed in), new files (multipart or base64 \"attachments\") and remove_attachment_ids. The section cannot change (400 invalid_batch_id). When published: students added get \"New homework\", the others get \"Due date changed\" if the due date moved.",
+            "description": "Draft or published homework (400 not_editable otherwise). Send only what changes: name, description, marks, subject_id, assignment_type_id, issued_date, submission_date (UTC), the Task Details (chapter, difficulty, learning_objectives, requirements), student_ids (all must be in the section; 400 has_submissions if you drop someone who handed in), new files (multipart or base64 \"attachments\") and remove_attachment_ids. The section cannot change (400 invalid_batch_id). When published: students added get \"New homework\", the others get \"Due date changed\" if the due date moved. New: instructions (text); links [{url (http/https), name?, description?}] - at most 10, added as resources (a YouTube/Vimeo address shows as a video); attachment_descriptions {\"<attachment id>\": \"label\"} for files and links already on it; remove_attachment_ids removes files or links. 400 invalid_links / invalid_attachment_descriptions.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Fractions worksheet (v2)\",\n  \"submission_date\": \"2026-12-12 10:00:00\",\n  \"marks\": 20,\n  \"learning_objectives\": [\n    \"Add fractions\",\n    \"Compare fractions\"\n  ]\n}"
+              "raw": "{\n  \"name\": \"Fractions worksheet (v2)\",\n  \"submission_date\": \"2026-12-12 10:00:00\",\n  \"marks\": 20,\n  \"learning_objectives\": [\n    \"Add fractions\",\n    \"Compare fractions\"\n  ],\n  \"instructions\": \"Submit your solutions as a PDF with clear handwriting.\",\n  \"links\": [\n    {\n      \"url\": \"https://www.youtube.com/watch?v=example\",\n      \"name\": \"Tutorial Video\",\n      \"description\": \"15:30 Explanation\"\n    },\n    {\n      \"url\": \"https://www.desmos.com/scientific\",\n      \"name\": \"Online Calculator\",\n      \"description\": \"Tool\"\n    }\n  ],\n  \"attachment_descriptions\": {\n    \"{{attachment_id}}\": \"Worksheet\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -21079,10 +21177,10 @@
                     "doubts"
                   ]
                 },
-                "description": "Student login only: {\"question\", \"subject_id\"?, \"attachments\"?}. Routed to the subject teacher of the class (Subject Mapping), else the class teacher, who is notified. No external AI.",
+                "description": "Student login only: {\"question\", \"subject_id\"?, \"attachments\"?}. Routed to the subject teacher of the class (Subject Mapping), else the class teacher, who is notified. No external AI. Task Details' \"Ask Question\": send assignment_id (one of the student's homework) - the doubt goes to that homework's teacher, in its subject (subject_id may be left out). 404 assignment_not_found for homework not the student's.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"question\": \"How to solve quadratic equations?\",\n  \"subject_id\": \"{{subject_id}}\"\n}"
+                  "raw": "{\n  \"question\": \"How to solve quadratic equations?\",\n  \"subject_id\": \"{{subject_id}}\",\n  \"assignment_id\": \"{{assignment_id}}\"\n}"
                 }
               },
               "response": []
@@ -22196,6 +22294,40 @@
                 "description": "The student's notes, subject by subject and newest first. Every subject is listed, also without notes (not when the notes are filtered). Each note: title, chapter, teacher, publish_date, attachment_count, bookmarked, read, read_on, details_url. Counts: total_notes, unread, and note_count / unread per subject. limit / offset page the notes; the counts stay those of all that match. student_id may be left out by a student or a parent with one child."
               },
               "response": []
+            },
+            {
+              "name": "Student Notes - Recent",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/notes?view=recent&limit=10&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "notes"
+                  ],
+                  "query": [
+                    {
+                      "key": "view",
+                      "value": "recent"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                },
+                "description": "The Notes screen's \"Recent Notes\" and \"Load More Notes\": one `notes` list, newest first across subjects (page with limit/offset), and `subjects` without their notes (the subject chips: note_count, unread). \"Today's Notes\": add date_from and date_to = today. The same filters as by subject (subject_id, priority, q, ...). 400 invalid_view."
+              }
             },
             {
               "name": "Student Note Details (file links)",

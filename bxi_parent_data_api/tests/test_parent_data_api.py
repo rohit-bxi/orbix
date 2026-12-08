@@ -430,3 +430,51 @@ class TestBxiParentDataApi(HttpCase):
         too_long = self.url_open(f'/api/v1/parent/timetable/export?student_id={self.student.id}'
                                  '&date_from=2026-01-01&date_to=2026-12-31', headers=headers)
         self.assertEqual(too_long.json()['error']['code'], 'range_too_long')
+
+    def test_attendance_month_calendar(self):
+        """?month: the Attendance screen's calendar, day counts and the
+        change from the month before."""
+        calendar = self.env.company.resource_calendar_id
+        calendar.tz = 'Asia/Kolkata'
+        open_days = {int(line.dayofweek) for line in calendar.attendance_ids if not line.display_type}
+
+        def mark(day, status, remark=False):
+            stamp = fields.Datetime.to_datetime('%s 08:00:00' % day)
+            self.env['hr.attendance'].create({'employee_id': self.student.employee_id.id, 'status': status,
+                                              'remark': remark, 'check_in': stamp, 'check_out': stamp})
+
+        mark('2026-02-10', 'present')
+        mark('2026-02-11', 'absent')
+        mark('2026-03-02', 'present')
+        mark('2026-03-03', 'late')
+        mark('2026-03-04', 'absent', 'Medical Leave')
+        mark('2026-03-05', 'absent', 'Medical Leave')
+        mark('2026-03-06', 'excused')
+        # Holi, a school closure: 10 March in the school's time zone.
+        self.env['resource.calendar.leaves'].create({
+            'name': 'Holi', 'date_from': '2026-03-09 18:30:00', 'date_to': '2026-03-10 18:29:59',
+            'resource_id': False, 'calendar_id': calendar.id})
+        headers = self._headers('dash_parent', 'ParentPass1!')
+        data = self.url_open(f'/api/v1/parent/attendance?student_id={self.student.id}&month=2026-03',
+                             headers=headers).json()['data']
+        self.assertEqual((data['month'], data['date_from'], data['date_to']), ('2026-03', '2026-03-01', '2026-03-31'))
+        self.assertEqual(data['day_summary'], {'school_days': 5, 'present_days': 2, 'absent_days': 2,
+                                               'excused_days': 1, 'late_days': 1, 'absent_reason': 'Medical Leave'})
+        # Periods: 1 present of 5 = 20%; February 1 of 2 = 50%.
+        self.assertEqual(data['summary']['attendance_percentage'], 20.0)
+        self.assertEqual(data['previous_period'], {'attendance_percentage': 50.0, 'change': -30.0})
+        days = {day['date']: day for day in data['calendar']}
+        self.assertEqual(len(days), 31)
+        self.assertEqual([days['2026-03-0%s' % n]['status'] for n in range(2, 7)],
+                         ['present', 'late', 'absent', 'absent', 'excused'])
+        self.assertEqual((days['2026-03-10']['status'], days['2026-03-10']['holiday']), ('holiday', 'Holi'))
+        self.assertEqual(days['2026-03-02']['weekday'], 'Mon')
+        for date_text, day in days.items():
+            if day['status'] in ('present', 'late', 'absent', 'excused', 'holiday'):
+                continue
+            weekday = fields.Date.to_date(date_text).weekday()
+            self.assertEqual(day['status'], 'no_record' if weekday in open_days else 'weekend', date_text)
+        for bad in ('2026-13', '26-03', 'march'):
+            resp = self.url_open(f'/api/v1/parent/attendance?student_id={self.student.id}&month={bad}',
+                                 headers=headers)
+            self.assertEqual((resp.status_code, resp.json()['error']['code']), (400, 'invalid_month'))

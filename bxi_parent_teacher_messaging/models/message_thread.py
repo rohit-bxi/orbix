@@ -6,18 +6,20 @@ from odoo import api, fields, models
 
 
 class BxiMessageThread(models.Model):
-    """Always scoped to exactly one parent, one teacher and one student -
-    there is no group chat here, matching the single "Parent-Teacher
-    Communication" feature the Figma design specifies. Re-requesting a
-    thread for the same (student, parent, teacher) triple reuses the
-    existing one rather than creating a duplicate.
+    """Always scoped to exactly one teacher and one student, and either one
+    parent (a parent's conversation about the child) or no parent (the
+    student's own conversation, "Send Message" on Task Details - the
+    student's parents may read it). There is no group chat. Re-requesting
+    a thread for the same people reuses the existing one rather than
+    creating a duplicate.
     """
     _name = 'bxi.message.thread'
     _description = 'Parent-Teacher Message Thread'
     _order = 'last_message_at desc'
 
     student_id = fields.Many2one('op.student', required=True, index=True)
-    parent_id = fields.Many2one('op.parent', required=True, index=True)
+    # Empty: the student's own conversation with the teacher.
+    parent_id = fields.Many2one('op.parent', index=True)
     teacher_id = fields.Many2one('op.faculty', required=True, index=True)
     subject = fields.Char()
     message_ids = fields.One2many('bxi.message', 'thread_id')
@@ -27,6 +29,10 @@ class BxiMessageThread(models.Model):
     _thread_unique = models.Constraint(
         'unique(student_id, parent_id, teacher_id)',
         'A thread for this student/parent/teacher combination already exists.')
+    # NULL parents are never equal for the constraint above.
+    _student_thread_unique = models.UniqueIndex(
+        '(student_id, teacher_id) WHERE parent_id IS NULL',
+        'This student already has a conversation with this teacher.')
 
     @api.depends('message_ids.create_date')
     def _compute_message_stats(self):
@@ -36,13 +42,14 @@ class BxiMessageThread(models.Model):
 
     @api.model
     def _get_or_create(self, student, parent, teacher):
+        """`parent` empty: the student's own conversation."""
         thread = self.sudo().search([
-            ('student_id', '=', student.id), ('parent_id', '=', parent.id), ('teacher_id', '=', teacher.id),
+            ('student_id', '=', student.id), ('parent_id', '=', parent.id or False), ('teacher_id', '=', teacher.id),
         ], limit=1)
         if thread:
             return thread
         return self.sudo().create({
-            'student_id': student.id, 'parent_id': parent.id, 'teacher_id': teacher.id,
+            'student_id': student.id, 'parent_id': parent.id or False, 'teacher_id': teacher.id,
         })
 
     def _unread_count_for(self, user):
