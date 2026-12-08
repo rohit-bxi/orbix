@@ -143,6 +143,11 @@ class BxiAiClient(models.AbstractModel):
 
         if response.status_code >= 400:
             _logger.error('OpenRouter API error %s: %s', response.status_code, body)
+            if response.status_code == 429:
+                # Rate or daily quota limit: the provider's text is a billing
+                # upsell for the admin, not something to show a teacher.
+                raise UserError(_('The AI service has reached its usage limit for now. Please try again later, '
+                                  'or ask the school office to raise the AI plan limit.'))
             detail = self._extract_error_message(payload)
             if detail:
                 raise UserError(
@@ -270,8 +275,36 @@ class BxiAiClient(models.AbstractModel):
             _logger.warning('AI response was truncated; salvaged a partial object from it instead of failing.')
             return salvaged_object
 
+        draft = BxiAiClient._last_json_draft(text)
+        if draft is not None:
+            _logger.warning('AI response was not JSON; took the last complete draft written in it.')
+            return draft
+
         _logger.error('Could not parse JSON from AI response: %s', text)
         raise BxiAiContentError(_('The AI service returned a response that could not be understood.'))
+
+    @staticmethod
+    def _last_json_draft(text):
+        """The last complete JSON object (2+ keys) or non-empty array
+        written anywhere in `text`, or None. A model that thinks aloud may
+        write its drafts unfenced between its thoughts and run out of room
+        before a clean final answer; its latest complete draft is its best.
+        Values nested inside a decoded one are not considered on their own."""
+        decoder = json.JSONDecoder()
+        found, position = None, 0
+        while True:
+            starts = [i for i in (text.find('{', position), text.find('[', position)) if i != -1]
+            if not starts:
+                return found
+            start = min(starts)
+            try:
+                value, end = decoder.raw_decode(text, start)
+            except ValueError:
+                position = start + 1
+                continue
+            if (isinstance(value, dict) and len(value) >= 2) or (isinstance(value, list) and value):
+                found = value
+            position = end
 
     @staticmethod
     def _salvage_json_array(text):
