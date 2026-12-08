@@ -13,7 +13,7 @@ from odoo.tools import mute_logger
 # Raising a translated UserError from deep inside a directly-invoked wizard method (no web
 # request/lang in context) makes odoo.tools.translate log a full stack-trace WARNING for every
 # expected error below; mute it so the log only shows genuine failures.
-@mute_logger('odoo.tools.translate')
+# (Muted in setUp: mute_logger on the class turns it into a function, so no test runs.)
 class TestExamQuestionImportWizard(TransactionCase):
 
     @classmethod
@@ -31,6 +31,10 @@ class TestExamQuestionImportWizard(TransactionCase):
             'subject_id': cls.subject.id,
             'teacher_id': cls.teacher.id,
         })
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mute_logger('odoo.tools.translate'))
 
     def _wizard_for(self, content, file_name):
         return self.env['bxi.exam.question.import.wizard'].create({
