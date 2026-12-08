@@ -12,7 +12,8 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, api_response, require_auth
 
-from .common import date_str, ref, resolve_record, running_enrollments, teacher_permission
+from .academic import _screen_date
+from .common import date_str, ref, resolve_record, running_enrollments, section_label, teacher_permission
 from .teacher_insights import (
     LOW_PERFORMER, MISSED_TOPIC, STRONG_TOPIC, TOP_PERFORMER, attendance_counts, attendance_rate, date_range,
     forbidden, grade_of, homework_stats, mean, overall_attendance, pct, score_rows, section_filters,
@@ -25,6 +26,99 @@ ATTENDANCE_BANDS = (('90_plus', 'Attendance 90% or more', 90.0, 101.0),
                     ('below_75', 'Attendance below 75%', 0.0, 75.0))
 TREND_MONTHS = 6
 EXAM_STATUSES = ('upcoming', 'ongoing', 'to_evaluate', 'evaluated', 'cancelled')
+EXAM_STATUS_LABELS = {'upcoming': 'Upcoming', 'ongoing': 'Ongoing', 'to_evaluate': 'Pending Evaluation',
+                      'evaluated': 'Completed', 'cancelled': 'Cancelled'}
+TREND_STEP = 2.0
+TREND_LABELS = {'improving': 'Improving', 'declining': 'Declining', 'stable': 'Stable'}
+
+
+def _trend(latest, earlier):
+    """improving / declining / stable between two averages (None without
+    both)."""
+    if latest is None or earlier is None:
+        return None
+    change = latest - earlier
+    return 'improving' if change > TREND_STEP else 'declining' if change < -TREND_STEP else 'stable'
+
+
+def _trend_dict(latest, earlier):
+    key = _trend(latest, earlier)
+    return {'key': key, 'label': TREND_LABELS.get(key),
+            'change_pct': round(latest - earlier, 1) if key else None}
+
+
+def _assessment_trend(rows):
+    """Tests and exams in date order: the latest one's class average
+    against the average of the ones before it."""
+    by_piece = defaultdict(list)
+    dates = {}
+    for row in rows:
+        key = (row['res_model'], row['res_id'])
+        by_piece[key].append(row['pct'])
+        dates[key] = row['date']
+    ordered = sorted(by_piece, key=lambda k: (dates[k], k))
+    if len(ordered) < 2:
+        return _trend_dict(None, None)
+    return _trend_dict(mean(by_piece[ordered[-1]]), mean([mean(by_piece[k]) for k in ordered[:-1]]))
+
+
+def _best_and_worst(rows):
+    """The highest and the lowest single result: score out of the total."""
+    def card(row):
+        return {'score': row['score'], 'out_of': row['out_of'], 'pct': row['pct'], 'title': row['title'],
+                'kind': row['kind']} if row else None
+    ordered = sorted(rows, key=lambda r: r['pct'])
+    return card(ordered[-1] if ordered else None), card(ordered[0] if ordered else None)
+
+
+def _attendance_months(env, section, subject, date_from, date_to):
+    """({'YYYY-MM': Counter(status)}, {student_id: {'YYYY-MM': Counter}})."""
+    domain = [('session_id.batch_id', '=', section.id), ('status', '!=', False), ('student_id', '!=', False),
+              ('session_id.session_date', '>=', date_from), ('session_id.session_date', '<=', date_to)]
+    if subject:
+        domain.append(('session_id.subject_id', '=', subject.id))
+    months = defaultdict(Counter)
+    per_student = defaultdict(lambda: defaultdict(Counter))
+    for attendance in env['hr.attendance'].sudo().search(domain):
+        month = attendance.session_id.session_date.strftime('%Y-%m')
+        months[month][attendance.status] += 1
+        per_student[attendance.student_id.id][month][attendance.status] += 1
+    return months, per_student
+
+
+def _monthly_trend(months):
+    keys = sorted(months)
+    if len(keys) < 2:
+        return _trend_dict(None, None)
+    return _trend_dict(attendance_rate(months[keys[-1]]), attendance_rate(months[keys[-2]]))
+
+
+def _syllabus(env, section, subject):
+    """Planned / completed / pending chapters and the delayed ones."""
+    progress = env['bxi.syllabus.progress'].sudo().search(
+        [('batch_id', '=', section.id)] + ([('subject_id', '=', subject.id)] if subject else []),
+        order='sequence, id')
+    done = progress.filtered(lambda r: r.state == 'done')
+    delayed = progress.filtered(lambda r: r.status == 'delayed')
+    names = ', '.join(delayed.chapter_id.mapped('name'))
+    return {
+        'planned': len(progress),
+        'completed': len(done),
+        'in_progress': len(progress.filtered(lambda r: r.state == 'in_progress')),
+        'pending': len(progress) - len(done),
+        'pct': pct(len(done), len(progress)),
+        'delayed': [{'id': r.chapter_id.id, 'name': r.chapter_id.name, 'code': r.chapter_id.code or None,
+                     'end_date': date_str(r.end_date), 'subject': ref(r.subject_id)} for r in delayed],
+        'alert': 'Delayed Topics Alert: %s' % names if delayed else None,
+    }
+
+
+def _syllabus_label(chapters):
+    """"Chapter 1-3" when the chapters run in order, else their names."""
+    numbers = sorted(c.sequence for c in chapters if c.sequence)
+    if chapters and len(numbers) == len(chapters) and numbers == list(range(numbers[0], numbers[-1] + 1)):
+        return 'Chapter %d' % numbers[0] if len(numbers) == 1 else 'Chapter %d-%d' % (numbers[0], numbers[-1])
+    return ', '.join(chapters.mapped('name')) or None
 
 
 def _scope(env, kwargs, need_section=True):
@@ -35,6 +129,12 @@ def _scope(env, kwargs, need_section=True):
     section, subject, error = section_filters(env, kwargs, teacher, staff, need_section=need_section)
     if error:
         return (None,) * 6 + (error,)
+    if kwargs.get('date') and not kwargs.get('date_to'):
+        # The screen's Date (DD/MM/YYYY): the report as on that day.
+        day, error = _screen_date(kwargs, 'date')
+        if error:
+            return (None,) * 6 + (error,)
+        kwargs = dict(kwargs, date_to=str(day))
     date_from, date_to, error = date_range(env, kwargs)
     if error:
         return (None,) * 6 + (error,)
@@ -91,13 +191,21 @@ def instant_report(env, teacher, section, subject, date_from, date_to):
             attention.append({'student': ref(student), 'average_pct': average, 'attendance_pct': attendance})
     projects = _homework(env, section, subject, date_from, date_to, True)
     project_stats = homework_stats(env, projects)
+    rates = [attendance_rate(counts.get(s.id, Counter())) for s in students]
+    rates = [r for r in rates if r is not None]
+    bands = Counter('no_data' if averages.get(s.id) is None else 'top' if averages[s.id] >= TOP_PERFORMER
+                    else 'average' if averages[s.id] >= LOW_PERFORMER else 'low' for s in students)
+    now = fields.Datetime.now()
     return {
-        'generated_on': date_str(fields.Datetime.now()),
+        'summary': {'students': len(students), 'reports_generated': 'real_time',
+                    'reports_generated_label': 'Real-Time', 'last_updated': date_str(now)},
+        'generated_on': date_str(now),
         'date_from': date_str(date_from),
         'date_to': date_str(date_to),
         'teacher': ref(teacher),
         'class': ref(section.course_id),
         'section': ref(section),
+        'section_label': section_label(section),
         'subject': ref(subject),
         'attendance': {
             'sessions': env['op.session'].sudo().search_count(session_domain),
@@ -109,23 +217,32 @@ def instant_report(env, teacher, section, subject, date_from, date_to):
             'present_pct': rate,
             'absent_pct': pct(totals.get('absent', 0), marked),
             'late_pct': pct(totals.get('late', 0), marked),
+            'average_pct': mean(rates),
+            'highest_pct': max(rates) if rates else None,
+            'lowest_pct': min(rates) if rates else None,
         },
         'assignments': homework_stats(env, _homework(env, section, subject, date_from, date_to, False)),
         'exams': dict(_results(tests),
                       online_tests=len({r['res_id'] for r in tests if r['kind'] == 'online_test'}),
-                      exams=len({r['res_id'] for r in tests if r['kind'] == 'exam'})),
+                      exams=len({r['res_id'] for r in tests if r['kind'] == 'exam'}),
+                      conducted=len({(r['res_model'], r['res_id']) for r in tests}),
+                      improvement_trend=_assessment_trend(tests)),
         'projects': {
             'total': project_stats['total'],
             'submitted': project_stats['submitted'],
             'pending': project_stats['pending'],
             'to_review': project_stats['to_review'],
             'average_pct': project_stats['average_pct'],
+            'expected': project_stats['expected'],
+            'evaluated': project_stats['submitted'] - project_stats['to_review'],
         },
         'overall': {
             'students': len(students),
             'average_pct': overall_avg,
             'grade': grade_of(env, overall_avg, scale),
             'grade_distribution': _distribution(env, averages, scale),
+            # The coloured bar: top (green) / average (amber) / low (red).
+            'bands': {key: bands.get(key, 0) for key in ('top', 'average', 'low', 'no_data')},
             'top': [{'student': ref(s), 'average_pct': value} for value, s in ranked[:5]],
             'needs_attention': sorted(attention, key=lambda a: (a['average_pct'] is None, a['average_pct'] or 0))[:10],
         },
@@ -186,16 +303,7 @@ class BxiApiSupportTeacherReportsController(http.Controller):
         _teacher, _staff, section, subject, date_from, date_to, error = _scope(env, kwargs)
         if error:
             return error
-        domain = [('session_id.batch_id', '=', section.id), ('status', '!=', False), ('student_id', '!=', False),
-                  ('session_id.session_date', '>=', date_from), ('session_id.session_date', '<=', date_to)]
-        if subject:
-            domain.append(('session_id.subject_id', '=', subject.id))
-        months = defaultdict(Counter)
-        per_student = defaultdict(lambda: defaultdict(Counter))
-        for attendance in env['hr.attendance'].sudo().search(domain):
-            month = attendance.session_id.session_date.strftime('%Y-%m')
-            months[month][attendance.status] += 1
-            per_student[attendance.student_id.id][month][attendance.status] += 1
+        months, per_student = _attendance_months(env, section, subject, date_from, date_to)
         keys = sorted(months)
         students = section_students(env, section)
         return api_response({
@@ -346,6 +454,7 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'total_marks': exam.total_marks, 'passing_marks': exam.min_marks,
                 'students': len(attendees), 'evaluated': evaluated, 'pending': len(attendees) - evaluated,
                 'status': self._exam_status(exam, now), 'state': exam.state,
+                'mode': 'written', 'date': date_str(exam.start_time),
             })
         test_domain = [('teacher_id', '=', teacher.id)] if teacher else []
         if section:
@@ -367,7 +476,10 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'end_datetime': None, 'total_marks': session.total_marks, 'passing_marks': None,
                 'students': len(students), 'evaluated': evaluated, 'pending': len(students) - evaluated,
                 'status': self._test_status(session, today), 'state': session.state,
+                'mode': 'online', 'date': date_str(session.exam_date),
             })
+        for item in items:
+            item['status_label'] = EXAM_STATUS_LABELS[item['status']]
         overview = Counter(item['status'] for item in items)
         if status:
             items = [i for i in items if i['status'] == status]
@@ -375,7 +487,9 @@ class BxiApiSupportTeacherReportsController(http.Controller):
         return api_response({
             'overview': {'total': sum(overview.values()), 'upcoming': overview['upcoming'],
                          'ongoing': overview['ongoing'], 'to_evaluate': overview['to_evaluate'],
-                         'evaluated': overview['evaluated'], 'cancelled': overview['cancelled']},
+                         'evaluated': overview['evaluated'], 'cancelled': overview['cancelled'],
+                         # The screen's Exam Overview: Completed and Pending Evaluation.
+                         'completed': overview['evaluated'], 'pending_evaluation': overview['to_evaluate']},
             'exams': items,
         })
 
@@ -413,6 +527,8 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'roll_number': enrollments.get(attendee.student_id.id) and enrollments[
                     attendee.student_id.id].roll_number or None,
                 'status': attendee.status,
+                'evaluation_label': 'Evaluated' if evaluated else 'Pending',
+                'total_marks': exam.total_marks,
                 'marks': attendee.marks if evaluated or attendee.marks else None,
                 'pct': share if evaluated else None,
                 'grade': grade_of(env, share, scale) if evaluated and share is not None else None,
@@ -429,7 +545,7 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'student': ref(student),
                 'roll_number': more.get(student.id) and more[student.id].roll_number or None,
                 'status': None, 'marks': None, 'pct': None, 'grade': None, 'passed': None,
-                'evaluated': False, 'note': None,
+                'evaluated': False, 'note': None, 'evaluation_label': 'Pending', 'total_marks': exam.total_marks,
             })
         marks = [a.marks for a in present]
         schedule = exam.session_id.bxi_schedule_id
@@ -452,9 +568,14 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'start_datetime': date_str(exam.start_time), 'end_datetime': date_str(exam.end_time),
                 'total_marks': exam.total_marks, 'passing_marks': exam.min_marks, 'state': exam.state,
                 'status': self._exam_status(exam, now), 'note': exam.note or None,
+                'status_label': EXAM_STATUS_LABELS[self._exam_status(exam, now)],
                 'can_enter_marks': exam.state in ('held', 'result_updated'),
+                'mode': 'written', 'mode_label': 'Written',
+                'duration_minutes': int((exam.end_time - exam.start_time).total_seconds() // 60)
+                if exam.start_time and exam.end_time else None,
             },
             'syllabus_covered': [{'id': c.id, 'name': c.display_name} for c in chapters],
+            'syllabus_label': _syllabus_label(chapters) if chapters else None,
             'evaluation': {'students': len(students), 'evaluated': len([s for s in students if s['evaluated']]),
                            'pending': len([s for s in students if not s['evaluated']]),
                            'absent': len([s for s in students if s['status'] == 'absent'])},
@@ -473,6 +594,8 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                 'previous': trend,
                 'change_pct': round(average_pct - previous, 1) if average_pct is not None and previous is not None
                 else None,
+                # Performance Trend: this paper's average against the last one.
+                'performance': _trend_dict(average_pct, previous),
             },
             'students': students,
         })
@@ -516,6 +639,8 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                      'subject': ref(session.exam_id.subject_id), 'class': ref(session.class_id),
                      'date': date_str(session.exam_date), 'total_marks': session.total_marks,
                      'state': session.state, 'status': self._test_status(session, fields.Date.context_today(env.user)),
+                     'mode': 'online', 'mode_label': 'Online',
+                     'duration_minutes': session.exam_id.duration or None,
                      'chapters': [{'id': c.id, 'name': c.display_name} for c in session.exam_id.chapter_ids]},
             'result_summary': dict(
                 average_pct=mean(scores), highest_pct=max(scores) if scores else None,
@@ -570,6 +695,12 @@ class BxiApiSupportTeacherReportsController(http.Controller):
                                                              if r['date'] and r['date'].strftime('%Y-%m') == key])})
         class_avg = mean([averages.get(s.id) for s in students])
         _totals, attendance = overall_attendance(attendance_counts(env, section, subject or None, date_from, date_to))
+        with_data = [r for r in trend if r['average_pct'] is not None]
+        performance_trend = _trend_dict(with_data[-1]['average_pct'] if with_data else None,
+                                        with_data[-2]['average_pct'] if len(with_data) > 1 else None)
+        best, worst = _best_and_worst(rows)
+        months, _per_student = _attendance_months(env, section, subject, date_from, date_to)
+        syllabus = _syllabus(env, section, subject)
         low_attendance = [s for s in students if rates[s.id] is not None and rates[s.id] < LOW_ATTENDANCE]
         to_review = env['op.assignment.sub.line'].sudo().search_count([
             ('assignment_id.batch_id', '=', section.id), ('state', '=', 'submit')]
@@ -593,9 +724,42 @@ class BxiApiSupportTeacherReportsController(http.Controller):
         if class_avg is not None and class_avg >= TOP_PERFORMER:
             suggestions.append({'type': 'enrichment', 'text': 'The class is doing well: consider enrichment or '
                                 'project work.'})
+        observations = []
+        for topic in sorted(missed, key=lambda t: t['pct'])[:2]:
+            observations.append('Lower scores in %s (%s%%)' % (topic['topic'], topic['pct']))
+        regular = [i for i in impact if i['band'] != 'below_75' and i['average_pct'] is not None]
+        irregular = next((i for i in impact if i['band'] == 'below_75' and i['average_pct'] is not None), None)
+        if irregular and regular and mean([i['average_pct'] for i in regular]) - irregular['average_pct'] > 10:
+            observations.append('Attendance impacts assessment results: students below %d%% attendance average '
+                                '%s%%' % (LOW_ATTENDANCE, irregular['average_pct']))
+        if bands['low']:
+            observations.append('%d student(s) need support' % len(bands['low']))
+        if syllabus['delayed']:
+            observations.append('%d chapter(s) behind schedule' % len(syllabus['delayed']))
         return api_response({
             'section': ref(section), 'class': ref(section.course_id), 'subject': ref(subject),
+            'section_label': section_label(section),
             'date_from': date_str(date_from), 'date_to': date_str(date_to),
+            'insights': {
+                'top_performers': len(bands['top']), 'average_performers': len(bands['average']),
+                'low_performers': len(bands['low']), 'needing_support': len(bands['low']),
+                'performance_trend': performance_trend,
+                'highest': best, 'lowest': worst,
+            },
+            'assessment_analysis': {
+                'conducted': len({(r['res_model'], r['res_id']) for r in rows if r['kind'] in ('online_test', 'exam')}),
+                'all_work': len({(r['res_model'], r['res_id']) for r in rows}),
+                'highest': _best_and_worst([r for r in rows if r['kind'] in ('online_test', 'exam')])[0],
+                'lowest': _best_and_worst([r for r in rows if r['kind'] in ('online_test', 'exam')])[1],
+            },
+            'attendance_insights': {
+                'regular': len([s for s in students if rates[s.id] is not None and rates[s.id] >= LOW_ATTENDANCE]),
+                'irregular': len(low_attendance),
+                'no_data': len([s for s in students if rates[s.id] is None]),
+                'monthly_trend': _monthly_trend(months),
+            },
+            'syllabus': syllabus,
+            'observations': observations,
             'cards': {
                 'students': len(students),
                 'average_pct': class_avg,

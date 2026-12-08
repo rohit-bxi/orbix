@@ -16,7 +16,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, a
 from .assignment import _assignment_dict, _attachment_list, _can_manage
 from .common import (
     atomic, date_str, json_body, parse_ids, parse_pagination, ref, resolve_record, running_enrollments,
-    teacher_permission,
+    section_label, teacher_permission,
 )
 from .teacher_insights import grade_of, section_filters, teacher_scope
 
@@ -29,11 +29,6 @@ COMMENT_SECTIONS = [('strengths', 'Strengths'), ('improvements', 'Area of Improv
                     ('suggestions', 'Suggestions')]
 COMMENT_TEMPLATE = '\n'.join('%s:' % label for _key, label in COMMENT_SECTIONS)
 REPORT_TYPES = ('pdf', 'document')
-
-
-def _class_label(section):
-    """"10A": the class and the section, as the screen's Class dropdown."""
-    return '%s%s' % (section.course_id.name or '', section.name or '')
 
 
 def _student_extra(student):
@@ -49,7 +44,7 @@ def _filters(assignments):
         section = assignment.batch_id
         if not section:
             continue
-        entry = classes.setdefault(section.id, {'id': section.id, 'name': _class_label(section),
+        entry = classes.setdefault(section.id, {'id': section.id, 'name': section_label(section),
                                                 'section': ref(section), 'subjects': []})
         if assignment.subject_id and ref(assignment.subject_id) not in entry['subjects']:
             entry['subjects'].append(ref(assignment.subject_id))

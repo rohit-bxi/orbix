@@ -13,7 +13,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_response, parse_
 
 from .common import (
     date_str, get_viewable_student, parse_pagination, ref, running_enrollment, safe_create, school_context,
-    session_students, json_body,
+    section_label, session_students, json_body,
 )
 
 ACTIVITY_MANAGER_GROUPS = ('openeducat_activity.group_activity_manager', 'openeducat_activity.group_activity_user')
@@ -123,6 +123,7 @@ class BxiApiSupportTeacherController(http.Controller):
             result.append({
                 'section': ref(batch),
                 'class': ref(batch.course_id),
+                'label': section_label(batch),
                 'is_class_teacher': batch.class_teacher_id == faculty,
                 'subjects': [ref(s) for s in subjects],
                 'student_count': len(_section_students(batch)),

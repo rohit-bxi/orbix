@@ -320,6 +320,93 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         rows = self._ok(self._get('/api/v1/teacher/performance/students?section_id=%d&band=low' % self.batch.id))
         self.assertEqual([r['student']['id'] for r in rows['students']], [self.students[2].id])
 
+    def test_report_screens_figures(self):
+        """Instant Report, Exam Management and the Performance / Data Driven
+        dashboards: the figures the screens show."""
+        hw = self._homework(fields.Datetime.now() - timedelta(days=1))
+        for student, marks in zip(self.students, (18, 10, 6)):
+            line = self._hand_in(hw, student)
+            line.write({'marks': marks})
+            line.act_accept()
+        live = self._period(fields.Datetime.now().replace(second=0, microsecond=0) - timedelta(hours=1))
+        self.url_open('/api/v1/attendance/sessions/%d/bulk-mark' % live.id,
+                      headers=self._headers('tsc_teacher', 'TeacherPass1!'),
+                      json={'marks': [{'student_id': s.id, 'status': 'absent' if i == 2 else 'present'}
+                                      for i, s in enumerate(self.students)]})
+        exam_type = self.env['op.exam.type'].create({'name': 'Tsc Unit', 'code': 'TSC-U'})
+        now = fields.Datetime.now()
+        session = self.env['op.exam.session'].create({
+            'name': 'Tsc UT', 'exam_code': 'TSC-UT', 'course_id': self.course.id, 'batch_id': self.batch.id,
+            'exam_type': exam_type.id, 'start_date': self.today - timedelta(days=10),
+            'end_date': self.today + timedelta(days=5)})
+        papers = []
+        for n, (days, marks) in enumerate(((6, (20, 15, 10)), (1, (45, 30, 10)))):
+            paper = self.env['op.exam'].create({
+                'name': 'Tsc Maths UT %d' % n, 'exam_code': 'TSC-UT-M%d' % n, 'session_id': session.id,
+                'subject_id': self.maths.id, 'start_time': now - timedelta(days=days, hours=3),
+                'end_time': now - timedelta(days=days, hours=1), 'total_marks': 50, 'min_marks': 17,
+                'responsible_id': [(6, 0, self.faculty.ids)]})
+            paper.attendees_line.unlink()
+            self.env['op.exam.attendees'].create([{'exam_id': paper.id, 'student_id': s.id,
+                                                   'course_id': self.course.id, 'batch_id': self.batch.id,
+                                                   'marks': m, 'status': 'present'}
+                                                  for s, m in zip(self.students, marks)])
+            paper.state = 'result_updated'
+            papers.append(paper)
+        chapter_2 = self.env['bxi.syllabus.chapter'].create({
+            'name': 'Fractions', 'code': 'Ch 2', 'sequence': 2, 'class_id': self.course.id,
+            'subject_id': self.maths.id, 'academic_year_id': self.year.id})
+        Progress = self.env['bxi.syllabus.progress']
+        for chapter, vals in ((self.chapter, {'state': 'done', 'end_date': self.today - timedelta(days=3)}),
+                              (chapter_2, {'state': 'in_progress', 'end_date': self.today - timedelta(days=1)})):
+            row = Progress.search([('chapter_id', '=', chapter.id), ('batch_id', '=', self.batch.id)]) or \
+                Progress.create({'chapter_id': chapter.id, 'batch_id': self.batch.id})
+            row.write(vals)
+        Progress.search([('batch_id', '=', self.batch.id),
+                         ('chapter_id', 'not in', (self.chapter | chapter_2).ids)]).unlink()
+        query = '?section_id=%d&subject_id=%d' % (self.batch.id, self.maths.id)
+
+        classes = self._ok(self._get('/api/v1/teacher/classes'))['classes']
+        self.assertEqual(classes[0]['label'], 'Tsc Class 7 Tsc 7 A')
+
+        report = self._ok(self._get('/api/v1/teacher/reports/instant' + query))
+        self.assertEqual(report['section_label'], 'Tsc Class 7 Tsc 7 A')
+        self.assertEqual((report['summary']['students'], report['summary']['reports_generated_label']),
+                         (3, 'Real-Time'))
+        attendance = report['attendance']
+        self.assertEqual((attendance['highest_pct'], attendance['lowest_pct']), (100.0, 0.0))
+        self.assertAlmostEqual(attendance['average_pct'], 66.7)
+        self.assertEqual(report['exams']['conducted'], 2)
+        self.assertEqual(report['exams']['improvement_trend']['key'], 'improving')
+        self.assertEqual(sum(report['overall']['bands'].values()), 3)
+        self.assertIn('evaluated', report['projects'])
+        as_on = self._ok(self._get('/api/v1/teacher/reports/instant' + query + '&date=%s'
+                                   % self.today.strftime('%d/%m/%Y')))
+        self.assertEqual(as_on['date_to'], str(self.today))
+        self._error(self._get('/api/v1/teacher/reports/instant' + query + '&date=31/31/2026'), 400, 'invalid_date')
+
+        listing = self._ok(self._get('/api/v1/teacher/exam-management' + query))
+        self.assertEqual((listing['overview']['completed'], listing['overview']['pending_evaluation']), (2, 0))
+        self.assertEqual({(e['status_label'], e['mode']) for e in listing['exams']}, {('Completed', 'written')})
+        detail = self._ok(self._get('/api/v1/teacher/exam-management/exams/%d' % papers[1].id))
+        self.assertEqual((detail['exam']['duration_minutes'], detail['exam']['mode_label']), (120, 'Written'))
+        self.assertEqual(detail['trend']['performance']['key'], 'improving')
+        self.assertEqual({s['evaluation_label'] for s in detail['students']}, {'Evaluated'})
+
+        perf = self._ok(self._get('/api/v1/teacher/performance' + query))
+        analysis = perf['assessment_analysis']
+        self.assertEqual(analysis['conducted'], 2)
+        self.assertEqual((analysis['highest']['score'], analysis['highest']['out_of']), (45, 50))
+        self.assertEqual((analysis['lowest']['score'], analysis['lowest']['out_of']), (10, 50))
+        self.assertEqual((perf['attendance_insights']['regular'], perf['attendance_insights']['irregular']), (2, 1))
+        syllabus = perf['syllabus']
+        self.assertEqual((syllabus['planned'], syllabus['completed'], syllabus['pending']), (2, 1, 1))
+        self.assertEqual([c['name'] for c in syllabus['delayed']], ['Fractions'])
+        self.assertEqual(syllabus['alert'], 'Delayed Topics Alert: Fractions')
+        insights = perf['insights']
+        self.assertEqual(insights['top_performers'] + insights['average_performers'] + insights['low_performers'], 3)
+        self.assertIn('1 chapter(s) behind schedule', perf['observations'])
+
     # -- AI assistant ---------------------------------------------------------------------
 
     def test_ai_chat_and_library(self):
@@ -830,7 +917,7 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         row = next(r for r in data['submissions'] if r['submission_id'] == line.id)
         self.assertEqual((row['student_email'], row['photo_url']),
                          ('tsc0@example.com', '/api/v1/students/%d/photo' % self.students[0].id))
-        self.assertEqual([c['name'] for c in data['filters']['classes']], ['Tsc Class 7Tsc 7 A'])
+        self.assertEqual([c['name'] for c in data['filters']['classes']], ['Tsc Class 7 Tsc 7 A'])
         self.assertEqual(data['filters']['classes'][0]['subjects'][0]['id'], self.maths.id)
         self.assertEqual([s['key'] for s in data['filters']['statuses']], ['all', 'on_time', 'late', 'pending'])
         self.assertEqual(self._get(row['photo_url']).status_code, 200)

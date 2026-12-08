@@ -166,7 +166,7 @@ def overall_attendance(counts):
 def score_rows(env, batch, subject=None, date_from=None, date_to=None, students=None):
     """Every marked piece of work in the section (and subject): [{student_id,
     kind (homework / project / online_test / exam), pct, passed (tests and
-    exams only), date, title, subject_id, res_model, res_id}]."""
+    exams only), date, title, subject_id, res_model, res_id, score, out_of}]."""
     students = students if students is not None else section_students(env, batch)
     rows = []
 
@@ -183,6 +183,7 @@ def score_rows(env, batch, subject=None, date_from=None, date_to=None, students=
         if assignment.marks and keep(day):
             rows.append({'student_id': line.student_id.id, 'kind': 'project' if assignment.bxi_is_project else 'homework',
                          'pct': round(100.0 * line.marks / assignment.marks, 1), 'passed': None, 'date': day,
+                         'score': line.marks, 'out_of': assignment.marks,
                          'title': assignment.name,
                          'subject_id': assignment.subject_id.id, 'res_model': assignment._name, 'res_id': assignment.id})
 
@@ -196,6 +197,7 @@ def score_rows(env, batch, subject=None, date_from=None, date_to=None, students=
             score = round(100.0 * submission.total_score / submission.max_score, 1)
             rows.append({'student_id': submission.student_id.id, 'kind': 'online_test', 'pct': score,
                          'passed': score >= TEST_PASS_PCT, 'date': day,
+                         'score': submission.total_score, 'out_of': submission.max_score,
                          'title': submission.exam_id.name, 'subject_id': submission.exam_id.subject_id.id,
                          'res_model': 'bxi.assessment.session', 'res_id': submission.session_id.id})
 
@@ -210,6 +212,7 @@ def score_rows(env, batch, subject=None, date_from=None, date_to=None, students=
             rows.append({'student_id': attendee.student_id.id, 'kind': 'exam',
                          'pct': round(100.0 * attendee.marks / exam.total_marks, 1),
                          'passed': attendee.marks >= exam.min_marks, 'date': day,
+                         'score': attendee.marks, 'out_of': exam.total_marks,
                          'title': exam.name, 'subject_id': exam.subject_id.id, 'res_model': 'op.exam',
                          'res_id': exam.id})
     return rows
