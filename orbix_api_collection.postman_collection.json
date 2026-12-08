@@ -8095,6 +8095,12 @@
                   "type": "text"
                 },
                 {
+                  "key": "aadhaar_number",
+                  "value": "2345 6789 0124",
+                  "type": "text",
+                  "description": "Optional: the child's 12-digit Aadhaar number (spaces or dashes allowed)."
+                },
+                {
                   "key": "class_id",
                   "value": "{{course_id}}",
                   "type": "text"
@@ -8233,7 +8239,7 @@
                 "apply"
               ]
             },
-            "description": "No login. Send as form-data; files PDF/JPG/PNG (photo JPG/PNG), 5 MB each, up to 3 per document (repeat the key). JSON also works: the same fields, \"image\" (base64) and \"documents\": {\"aadhaar_card\": [{\"filename\",\"data\" (base64)}], ...}. birth_date DD/MM/YYYY or YYYY-MM-DD. Optional: middle_name, email, phone, blood_group, street2, image; marksheet and transfer_certificate for a class with previous_documents_required = false; state_id for a country without states. A person other than father and mother is optional: other_name and other_phone (both needed when any other_ field is sent), other_relationship_id (from form-options relationships; \"Other\" when left out), other_occupation, other_email. Returns 201 {admission_number, state}. Errors: 400 missing_<field> / invalid_<field> / state_not_in_country / invalid_file_type / too_many_files, 413 file_too_large, 409 already_applied, 429 after 5 calls a minute. Admitted at once: the student and the parents are created and the answer is {\"admission_number\", \"state\": \"done\", \"admitted\": true}. It waits for the office instead (\"state\": \"documents\", \"admitted\": false, the reason in review_note for staff) when a parent's phone is already in the system under another name, or the student's email belongs to somebody else; and always (\"state\": \"basic_info\") when the school switched off \"Admit Website Applications Automatically\" (form-options auto_admit)."
+            "description": "No login. Send as form-data; files PDF/JPG/PNG (photo JPG/PNG), 5 MB each, up to 3 per document (repeat the key). JSON also works: the same fields, \"image\" (base64) and \"documents\": {\"aadhaar_card\": [{\"filename\",\"data\" (base64)}], ...}. birth_date DD/MM/YYYY or YYYY-MM-DD. Optional: middle_name, email, phone, blood_group, aadhaar_number (the child's 12 digits, spaces allowed; checked like the real number, 400 invalid_aadhaar otherwise), street2, image; marksheet and transfer_certificate for a class with previous_documents_required = false; state_id for a country without states. A person other than father and mother is optional: other_name and other_phone (both needed when any other_ field is sent), other_relationship_id (from form-options relationships; \"Other\" when left out), other_occupation, other_email. Returns 201 {admission_number, state}. Errors: 400 missing_<field> / invalid_<field> / state_not_in_country / invalid_file_type / too_many_files, 413 file_too_large, 409 already_applied, 429 after 5 calls a minute. Admitted at once: the student and the parents are created and the answer is {\"admission_number\", \"state\": \"done\", \"admitted\": true}. It waits for the office instead (\"state\": \"documents\", \"admitted\": false, the reason in review_note for staff) when a parent's phone is already in the system under another name, or the student's email belongs to somebody else, or the Aadhaar number is already registered to another person or on another application; and always (\"state\": \"basic_info\") when the school switched off \"Admit Website Applications Automatically\" (form-options auto_admit). On admission every detail goes to the student: the Aadhaar number waits there for an Identity Reviewer (status pending), and the Aadhaar card files are also the student's ID proof to review."
           },
           "response": []
         },
@@ -8302,7 +8308,7 @@
                 }
               ]
             },
-            "description": "All details: address, father, mother, other with its relationship (existing_parent = already in the system with that phone, will be linked; office only), documents with a download url each, photo_url and missing_documents. missing_fields: [{key, label, step}] still empty that Complete needs; can_complete."
+            "description": "All details: address, father, mother, other with its relationship (existing_parent = already in the system with that phone, will be linked; office only), documents with a download url each, photo_url and missing_documents. missing_fields: [{key, label, step}] still empty that Complete needs; can_complete. aadhaar_number is always masked (XXXX XXXX 1234)."
           },
           "response": []
         },
@@ -8318,7 +8324,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"first_name\": \"Aarav\",\n  \"last_name\": \"Sharma\",\n  \"gender\": \"m\",\n  \"birth_date\": \"2015-06-05\",\n  \"class_id\": 1,\n  \"father_name\": \"Raj Sharma\",\n  \"father_occupation\": \"Engineer\",\n  \"father_phone\": \"9800022222\",\n  \"father_email\": \"raj@example.com\",\n  \"mother_name\": \"Rani Sharma\",\n  \"mother_phone\": \"9800033333\",\n  \"other_name\": \"Hari Sharma\",\n  \"other_relationship_id\": 4,\n  \"other_occupation\": \"Farmer\",\n  \"other_phone\": \"9800044444\",\n  \"other_email\": \"hari@example.com\",\n  \"documents\": {\n    \"aadhaar_card\": [\n      {\n        \"filename\": \"aadhaar.pdf\",\n        \"data\": \"<base64>\"\n      }\n    ]\n  }\n}"
+              "raw": "{\n  \"first_name\": \"Aarav\",\n  \"last_name\": \"Sharma\",\n  \"gender\": \"m\",\n  \"birth_date\": \"2015-06-05\",\n  \"class_id\": 1,\n  \"aadhaar_number\": \"2345 6789 0124\",\n  \"father_name\": \"Raj Sharma\",\n  \"father_occupation\": \"Engineer\",\n  \"father_phone\": \"9800022222\",\n  \"father_email\": \"raj@example.com\",\n  \"mother_name\": \"Rani Sharma\",\n  \"mother_phone\": \"9800033333\",\n  \"other_name\": \"Hari Sharma\",\n  \"other_relationship_id\": 4,\n  \"other_occupation\": \"Farmer\",\n  \"other_phone\": \"9800044444\",\n  \"other_email\": \"hari@example.com\",\n  \"documents\": {\n    \"aadhaar_card\": [\n      {\n        \"filename\": \"aadhaar.pdf\",\n        \"data\": \"<base64>\"\n      }\n    ]\n  }\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/v1/onboarding",
@@ -8331,7 +8337,7 @@
                 "onboarding"
               ]
             },
-            "description": "Back-office admin or teacher. Any field of the admission form, none required yet; JSON or form-data. Starts at the basic_info step."
+            "description": "Back-office admin or teacher. Any field of the admission form, none required yet; JSON or form-data. Starts at the basic_info step. aadhaar_number: the child's 12 digits (400 invalid_aadhaar; 409 aadhaar_in_use when another student, parent or teacher has it). Details show it masked (XXXX XXXX 1234); Complete copies it to the student as verified."
           },
           "response": []
         },
@@ -8368,7 +8374,7 @@
                 }
               ]
             },
-            "description": "Pass whichever step's fields you're filling in; a blank value clears. Also other_name, other_relationship_id, other_occupation, other_phone, other_email (blank clears), class_id / section_id, admission_date, roll_number, enrollment_status, parent_id (guardian). JSON \"documents\": {\"aadhaar_card\": [ids to keep and new {filename, data}]} makes that document exactly the list; form-data files are added. Documents: aadhaar_card, birth_certificate, marksheet, transfer_certificate, previous_school_certificate, medical_record. 409 already_completed for documents after completion."
+            "description": "Pass whichever step's fields you're filling in; a blank value clears. Also other_name, other_relationship_id, other_occupation, other_phone, other_email (blank clears), class_id / section_id, admission_date, roll_number, enrollment_status, parent_id (guardian), aadhaar_number (12 digits; blank clears; the masked value sent back leaves it as it is; 409 aadhaar_in_use for somebody else's). JSON \"documents\": {\"aadhaar_card\": [ids to keep and new {filename, data}]} makes that document exactly the list; form-data files are added. Documents: aadhaar_card, birth_certificate, marksheet, transfer_certificate, previous_school_certificate, medical_record. 409 already_completed for documents or a new aadhaar_number after completion."
           },
           "response": []
         },

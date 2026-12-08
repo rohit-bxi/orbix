@@ -8,6 +8,8 @@ from odoo.tests import Form
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import mute_logger
 
+from odoo.addons.bxi_identity_verification.models.aadhaar import verhoeff_check_digit
+
 
 @tagged('post_install', '-at_install')
 class TestStudentOnboarding(TransactionCase):
@@ -433,3 +435,89 @@ class TestStudentOnboarding(TransactionCase):
         form.first_name = 'Asha'
         form.last_name = 'Rao'
         self.assertEqual(form.save().full_name, 'Asha Rao')
+
+    # -- Aadhaar number --------------------------------------------------------------
+
+    @staticmethod
+    def _aadhaar(first11):
+        return first11 + verhoeff_check_digit(first11)
+
+    def test_aadhaar_number_reaches_the_student(self):
+        number = self._aadhaar('23456789012')
+        files = self._file('aadhaar.pdf')
+        record = self._complete(aadhaar_number='%s %s-%s' % (number[:4], number[4:8], number[8:]),
+                                aadhaar_card_ids=[(6, 0, files.ids)])
+        self.assertEqual(record.aadhaar_number, number)
+        self.assertEqual(record.aadhaar_masked, 'XXXX XXXX %s' % number[-4:])
+        student = record.student_id
+        # Typed by the school office: verified.
+        self.assertEqual((student.aadhar_card, student.aadhar_verification_status), (number, 'verified'))
+        self.assertEqual(student.bxi_aadhaar_card_ids, files)
+        # The Aadhaar card is also the student's ID proof to review, own copies.
+        self.assertEqual(len(student.id_document_ids), 1)
+        self.assertNotEqual(student.id_document_ids, files)
+        self.assertEqual(student.id_document_ids.raw, files.raw)
+        self.assertEqual((student.id_document_type, student.id_document_status), ('aadhaar', 'pending'))
+
+    def test_website_aadhaar_number_waits_for_review(self):
+        number = self._aadhaar('34567890123')
+        record = self._complete(aadhaar_number=number, source='website')
+        self.assertEqual(record.student_id.aadhar_card, number)
+        self.assertEqual(record.student_id.aadhar_verification_status, 'pending')
+
+    def test_no_aadhaar_number_leaves_the_student_unverified(self):
+        student = self._complete().student_id
+        self.assertFalse(student.aadhar_card)
+        self.assertEqual(student.aadhar_verification_status, 'unverified')
+        self.assertFalse(student.id_document_ids)
+
+    def test_invalid_aadhaar_number_refused(self):
+        with self.assertRaises(ValidationError):
+            self.env['bxi.student.onboarding'].create(self._family_vals(aadhaar_number='123456789012'))
+        number = self._aadhaar('45678901234')
+        wrong_check = number[:-1] + str((int(number[-1]) + 1) % 10)
+        with self.assertRaises(ValidationError):
+            self.env['bxi.student.onboarding'].create(self._family_vals(aadhaar_number=wrong_check))
+
+    def test_aadhaar_number_of_somebody_else(self):
+        number = self._aadhaar('56789012345')
+        self.other_student.aadhar_card = number
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(aadhaar_number=number, email=False))
+        with self.assertRaisesRegex(ValidationError, 'already registered'):
+            record.action_complete_onboarding()
+        self.assertFalse(record.student_id)
+        # A website application waits for the office instead.
+        self.env.company.bxi_onboarding_auto_admit = True
+        website = self.env['bxi.student.onboarding'].create(self._family_vals(
+            aadhaar_number=number, email=False, source='website', full_name='Other Child'))
+        self.assertFalse(website._auto_admit())
+        self.assertEqual(website.state, 'documents')
+        self.assertIn('XXXX XXXX %s' % number[-4:], website.review_note)
+        self.assertNotIn(number, website.review_note)
+
+    def test_two_applications_with_one_aadhaar_number(self):
+        number = self._aadhaar('67890123456')
+        first = self.env['bxi.student.onboarding'].create(self._family_vals(aadhaar_number=number))
+        second = self.env['bxi.student.onboarding'].create(self._family_vals(
+            aadhaar_number=number, source='website', full_name='Twin Doe', email=False))
+        self.assertTrue(any(first.admission_number in reason for reason in second._website_review_reasons()))
+        # The first completed takes it; the second cannot be completed with it.
+        first.write({'email': False})
+        first.action_complete_onboarding()
+        with self.assertRaises(ValidationError):
+            second.action_complete_onboarding()
+
+    def test_teacher_sees_the_aadhaar_number_masked(self):
+        teacher = self._user('ob_teacher', 'openeducat_core.group_op_faculty')
+        number = self._aadhaar('78901234567')
+        record = self.env['bxi.student.onboarding'].create(self._family_vals(aadhaar_number=number))
+        record = record.with_user(teacher)
+        self.assertEqual(record.aadhaar_masked, 'XXXX XXXX %s' % number[-4:])
+        with self.assertRaises(AccessError):
+            record.read(['aadhaar_number'])
+        arch = self.env['bxi.student.onboarding'].with_user(teacher).get_view(view_type='form')['arch']
+        self.assertNotIn('name="aadhaar_number"', arch)
+        self.assertIn('name="aadhaar_masked"', arch)
+        admin = self._user('ob_admin', 'openeducat_core.group_op_back_office_admin')
+        admin_arch = self.env['bxi.student.onboarding'].with_user(admin).get_view(view_type='form')['arch']
+        self.assertIn('name="aadhaar_number"', admin_arch)

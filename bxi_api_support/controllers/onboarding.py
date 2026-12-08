@@ -25,7 +25,7 @@ from odoo.addons.bxi_student_onboarding.models.student_onboarding import PARENT_
 
 from .academic import _screen_date
 from .common import check_selection, date_str, parse_pagination, ref, resolve_record
-from .people_account import PeopleError, transaction
+from .people_account import PeopleError, parse_aadhaar, transaction
 from .people_fields import apply_document_sets
 
 ADMIN_GROUP = 'openeducat_core.group_op_back_office_admin'
@@ -89,7 +89,7 @@ def _person_fields(side):
 # Father, mother, other person: at least one of the three, and each one
 # given with at least these two.
 PERSON_REQUIRED = ('name', 'phone')
-FORM_FIELDS = (set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2'}
+FORM_FIELDS = (set(FORM_REQUIRED) | {'middle_name', 'email', 'phone', 'blood_group', 'street2', 'aadhaar_number'}
                | {key for side in PARENT_SIDES for key in _person_fields(side)})
 
 
@@ -316,6 +316,12 @@ def _parse_fields(payload, office=False, record=None):
         elif key in selection_fields:
             vals[key] = False if _blank(value) else value
             error = None if _blank(value) else check_selection(Onboarding, key, value, sent)
+        elif key == 'aadhaar_number':
+            # 12 digits, spaces or dashes allowed; blank clears it; the masked
+            # value the details show, sent back, leaves it as it is.
+            aadhaar, error = parse_aadhaar(payload)
+            if aadhaar is not None:
+                vals[key] = aadhaar['digits']
         elif key in record_fields:
             found, error = resolve_record(env, record_fields[key], None if _blank(value) else value, sent)
             vals[key] = found.id if found else False
@@ -430,6 +436,8 @@ def _onboarding_dict(record):
         _onboarding_row(record),
         blood_group=record.blood_group or None,
         nationality=ref(record.nationality),
+        # Always masked (XXXX XXXX 9012); the full number is never sent back.
+        aadhaar_number=record.aadhaar_masked or None,
         admission_date=date_str(record.admission_date),
         address={
             'street': record.street or None, 'street2': record.street2 or None, 'city': record.city or None,
@@ -538,11 +546,14 @@ class BxiApiSupportOnboardingController(http.Controller):
         `documents`. The father, the mother and a person other than them
         (`other_relationship_id`): at least one of the three, each with
         `<side>_name` and `<side>_phone`; occupation and email if known.
+        `aadhaar_number` (optional): the child's 12 digits, spaces allowed;
+        it goes to the student waiting for an Identity Reviewer.
         Admitted at once (the student and parents created, state done)
         unless the school switched it off or the office must check it: a
         phone already in the system under another name, an email used by
-        somebody else (state documents, the reason in review_note).
-        400 missing_parent / missing_<field> / invalid_<field>; 409
+        somebody else, an Aadhaar number already registered (state
+        documents, the reason in review_note). 400 missing_parent /
+        missing_<field> / invalid_<field> / invalid_aadhaar; 409
         already_applied for the same child and parent's phone. Answers only
         the application number."""
         payload, uploads, error = _read_body()
@@ -695,6 +706,10 @@ class BxiApiSupportOnboardingController(http.Controller):
             # The same files now belong to the student.
             return api_error('This onboarding is completed: change the documents on the student.', status=409,
                              code='already_completed')
+        if 'aadhaar_number' in vals and record.state == 'done' \
+                and vals['aadhaar_number'] != (record.sudo().aadhaar_number or False):
+            return api_error('This onboarding is completed: change the Aadhaar number on the student.',
+                             status=409, code='already_completed')
 
         def update():
             record.write(vals)
@@ -773,6 +788,12 @@ class BxiApiSupportOnboardingController(http.Controller):
         vals, error = _parse_fields(payload, office=True, record=record)
         if error:
             return None, None, error
+        if vals.get('aadhaar_number'):
+            holder = (record or request.env['bxi.student.onboarding'].sudo().new({}))._aadhaar_holder(
+                vals['aadhaar_number'])
+            if holder:
+                return None, None, api_error('This Aadhaar number is already registered to another person.',
+                                             status=409, code='aadhaar_in_use')
         image, error = _image_vals(payload, uploads)
         if error:
             return None, None, error

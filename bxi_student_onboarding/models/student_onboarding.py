@@ -8,6 +8,8 @@ import re
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
+from odoo.addons.bxi_identity_verification.models.aadhaar import clean_aadhaar, mask_aadhaar, normalize_aadhaar
+
 _logger = logging.getLogger(__name__)
 
 STEP_ORDER = ['basic_info', 'academic_info', 'documents', 'done']
@@ -16,6 +18,8 @@ NAME_PARTS = ('first_name', 'middle_name', 'last_name')
 # else (a grandparent, an uncle): its relationship is chosen on the form.
 PARENT_SIDES = {'father': ('Father', 'm'), 'mother': ('Mother', 'f'), 'other': ('Other', 'o')}
 OTHER_DETAILS = ('other_relationship_id', 'other_occupation', 'other_phone', 'other_email')
+# Who may read the Aadhaar number (everybody else sees it masked).
+AADHAAR_GROUPS = 'openeducat_core.group_op_back_office_admin,bxi_identity_verification.group_identity_reviewer'
 
 
 def split_name(full_name):
@@ -81,6 +85,12 @@ class BxiStudentOnboarding(models.Model):
         ('AB-', 'AB-ve'),
     ], string='Blood Group')
     nationality = fields.Many2one('res.country', 'Nationality')
+    # Not tracked: the chatter would show the full number.
+    aadhaar_number = fields.Char(
+        'Aadhaar Number', copy=False, groups=AADHAAR_GROUPS,
+        help="The student's 12-digit Aadhaar number. Completing the onboarding copies it to the student: "
+             'as verified when the office typed it, waiting for review when it came from the website form.')
+    aadhaar_masked = fields.Char('Aadhaar', compute='_compute_aadhaar_masked', compute_sudo=True)
     street = fields.Char('Street')
     street2 = fields.Char('Street2')
     city = fields.Char('City')
@@ -188,6 +198,7 @@ class BxiStudentOnboarding(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            self._clean_aadhaar_vals(vals)
             if not vals.get('admission_number'):
                 vals['admission_number'] = self.env['ir.sequence'].next_by_code(
                     'bxi.student.onboarding.admission') or '/'
@@ -196,6 +207,7 @@ class BxiStudentOnboarding(models.Model):
 
     def write(self, vals):
         vals = dict(vals)
+        self._clean_aadhaar_vals(vals)
         if any(part in vals for part in NAME_PARTS):
             # The full name follows the parts, which may differ per record.
             for record in self:
@@ -219,6 +231,79 @@ class BxiStudentOnboarding(models.Model):
             vals['full_name'] = self._join_name(vals)
         elif 'full_name' in vals:
             vals.update(zip(NAME_PARTS, split_name(vals['full_name'])))
+
+    # -- Aadhaar number -----------------------------------------------------------
+
+    @api.model
+    def _clean_aadhaar_vals(self, vals):
+        """Stored as 12 digits, without the spaces or dashes typed."""
+        if 'aadhaar_number' in vals:
+            vals['aadhaar_number'] = clean_aadhaar(vals['aadhaar_number']) or False
+
+    @api.depends('aadhaar_number')
+    def _compute_aadhaar_masked(self):
+        for record in self:
+            digits = normalize_aadhaar(record.aadhaar_number)
+            record.aadhaar_masked = mask_aadhaar(digits[-4:]) if digits else False
+
+    @api.constrains('aadhaar_number')
+    def _check_aadhaar_number(self):
+        for record in self:
+            if record.sudo().aadhaar_number and not normalize_aadhaar(record.sudo().aadhaar_number):
+                raise ValidationError(_(
+                    'Enter a valid 12-digit Aadhaar number (it cannot start with 0 or 1, and the last digit is a '
+                    'check digit).'))
+
+    def _aadhaar_holder(self, number=None):
+        """The student, parent or teacher already holding the Aadhaar
+        number (`number`, else this onboarding's), other than the student
+        this onboarding created; None when nobody does."""
+        self.ensure_one()
+        digits = normalize_aadhaar(number if number is not None else self.sudo().aadhaar_number)
+        if not digits:
+            return None
+        for holder in self.env['op.student']._bxi_aadhaar_holders(digits):
+            if not (holder._name == 'op.student' and holder.id == self.student_id.id):
+                return holder
+        return None
+
+    def _aadhaar_other_application(self):
+        """Another onboarding not completed yet with the same number."""
+        self.ensure_one()
+        digits = normalize_aadhaar(self.sudo().aadhaar_number)
+        if not digits:
+            return self.browse()
+        return self.sudo().search([('id', '!=', self.id), ('state', '!=', 'done'),
+                                   ('aadhaar_number', '=', digits)], limit=1)
+
+    def _copy_identity(self, student):
+        """The Aadhaar number and the Aadhaar card files to the student. The
+        office alone may read them there; a teacher may complete the
+        onboarding, hence sudo."""
+        self.ensure_one()
+        student = student.sudo()
+        number = self.sudo().aadhaar_number
+        if number:
+            if self.source == 'website':
+                student._submit_aadhar(number)  # the family's own: an Identity Reviewer checks it
+            else:
+                student.write({'aadhar_card': number})  # typed by the school office: verified
+        files = self.aadhaar_card_ids.sudo()
+        if not files:
+            return
+        student.bxi_aadhaar_card_ids = [(6, 0, files.ids)]
+        if not student.id_document_ids:
+            # Also the student's ID proof for review (Account & Security). Own
+            # copies: replacing the ID proof deletes the files replaced.
+            copies = self.env['ir.attachment'].sudo()
+            for file in files:
+                copies |= file.copy({'res_model': 'op.student', 'res_id': student.id})
+            student.write({
+                'id_document_ids': [(6, 0, copies.ids)],
+                'id_document_type': 'aadhaar',
+                'id_document_status': 'pending',
+                'id_document_submitted_at': fields.Datetime.now(),
+            })
 
     @api.onchange(*NAME_PARTS)
     def _onchange_name_parts(self):
@@ -481,12 +566,14 @@ class BxiStudentOnboarding(models.Model):
         self._check_not_done()
         # From any step: what the steps ask for is checked here all at once.
         self._check_required({fname: label for fname, label, _step in self._missing_fields()})
+        if self._aadhaar_holder():
+            raise ValidationError(_(
+                'The Aadhaar number %s is already registered to another person. Correct or clear it before '
+                'completing.', self.aadhaar_masked))
         email, note = self._student_email()
         student = self.env['op.student'].create(dict(self._get_student_vals(), email=email))
         notes = [note]
-        if self.aadhaar_card_ids:
-            # The office alone may read it; a teacher may complete the onboarding.
-            student.sudo().bxi_aadhaar_card_ids = [(6, 0, self.aadhaar_card_ids.ids)]
+        self._copy_identity(student)
         notes += [self._link_parent(side, student) for side in PARENT_SIDES]
         self.student_id = student
         self.state = 'done'
@@ -514,6 +601,14 @@ class BxiStudentOnboarding(models.Model):
             self._student_email()
         except ValidationError as exc:
             reasons.append(exc.args[0])
+        if self._aadhaar_holder():
+            reasons.append(_(
+                'The Aadhaar number %s is already registered to another person. Check it with the family before '
+                'completing.', self.aadhaar_masked))
+        other = self._aadhaar_other_application()
+        if other:
+            reasons.append(_('Application %(number)s (%(name)s) has the same Aadhaar number %(aadhaar)s.',
+                             number=other.admission_number, name=other.full_name, aadhaar=self.aadhaar_masked))
         return reasons
 
     def _auto_admit(self):

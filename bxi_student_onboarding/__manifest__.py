@@ -2,7 +2,7 @@
 
 {
     'name': 'Student Onboarding',
-    'version': '19.0.1.6.0',
+    'version': '19.0.1.7.0',
     'category': 'Education',
     'summary': 'Guided 3-step backend wizard for onboarding new students',
     'description': """
@@ -14,6 +14,7 @@
           unless something needs the office, are admitted at once (setting)
         - On completion, creates the Student record, links/creates the father,
           mother, other person and guardian, and carries over the uploaded documents
+          and the Aadhaar number
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -24,6 +25,7 @@
         'openeducat_core',
         'openeducat_parent',
         'sttl_face_attendance',
+        'bxi_identity_verification',
     ],
     'data': [
         'security/ir.model.access.csv',

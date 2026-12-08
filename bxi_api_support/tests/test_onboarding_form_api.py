@@ -13,6 +13,7 @@ from odoo import fields
 from odoo.tests import tagged
 
 from odoo.addons.bxi_api.controllers import auth as auth_module
+from odoo.addons.bxi_identity_verification.models.aadhaar import verhoeff_check_digit
 from odoo.addons.mail.tests.common import mail_new_test_user
 
 from ..controllers.onboarding import MAX_FILE_BYTES
@@ -20,6 +21,10 @@ from .common import ApiSupportHttpCase
 
 PDF = b'%PDF-1.4\n%test file\n%%EOF'
 APPLY = '/api/v1/onboarding/apply'
+
+
+def _aadhaar(first11):
+    return first11 + verhoeff_check_digit(first11)
 
 
 def _png():
@@ -582,3 +587,94 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         self.assertEqual((resp.json()['data']['state'], record.student_id, record.review_note),
                          ('basic_info', self.env['op.student'], False))
         self.assertEqual(len(self._office_notices('Admission to check: Manual Formtest')), 1)
+
+    # -- Aadhaar number -------------------------------------------------------------
+
+    def test_apply_with_aadhaar_number(self):
+        number = _aadhaar('29876543210')
+        spaced = '%s %s %s' % (number[:4], number[4:8], number[8:])
+        record = self._application(self._post(self._fields(first_name='Aadhaar', aadhaar_number=spaced)))
+        self.assertEqual(record.aadhaar_number, number)
+        # Optional on the form.
+        self.assertFalse(self._application(self._post(self._fields(first_name='NoAadhaar'))).aadhaar_number)
+        # JSON too.
+        data = base64.b64encode(PDF).decode()
+        documents = {key: data for key in ('aadhaar_card', 'birth_certificate', 'marksheet', 'transfer_certificate')}
+        json_number = _aadhaar('39876543210')
+        record = self._application(self._json(APPLY, self._fields(
+            first_name='JsonAadhaar', aadhaar_number=json_number, documents=documents)))
+        self.assertEqual(record.aadhaar_number, json_number)
+        wrong = number[:-1] + str((int(number[-1]) + 1) % 10)
+        for value in ('12345', wrong, '0' + number[1:]):
+            self._assert_error(self._post(self._fields(first_name='Bad', aadhaar_number=value)), 400,
+                               'invalid_aadhaar')
+
+    def test_auto_admit_copies_the_aadhaar_number(self):
+        self._auto_admit()
+        number = _aadhaar('49876543210')
+        record = self._application(self._post(self._fields(first_name='Copied', aadhaar_number=number)))
+        student = record.student_id
+        self.assertEqual(record.state, 'done')
+        # Sent by the family: an Identity Reviewer checks it.
+        self.assertEqual((student.aadhar_card, student.aadhar_verification_status), (number, 'pending'))
+        self.assertEqual((student.id_document_type, student.id_document_status, len(student.id_document_ids)),
+                         ('aadhaar', 'pending', 1))
+        # Everything else of the form is on the student too.
+        self.assertEqual((student.email, student.phone, student.blood_group, student.birth_date.isoformat()),
+                         ('aarav@example.com', '+91 98000 11111', 'O+', '2015-06-05'))
+        self.assertEqual((student.street, student.street2, student.city, student.zip, student.state_id,
+                          student.country_id), ('1 MG Road', 'Near Park', 'Delhi', '110001', self.delhi, self.india))
+        self.assertTrue(student.image_1920)
+        self.assertEqual((len(student.birth_certificate_ids), len(student.transfer_certificate_ids),
+                          len(student.bxi_marksheet_ids), len(student.bxi_aadhaar_card_ids)), (1, 1, 1, 1))
+
+    def test_aadhaar_number_of_somebody_else_waits_for_the_office(self):
+        self._auto_admit()
+        number = _aadhaar('59876543210')
+        self._existing_father('Aadhaar Holder', phone='9811100000').student_ids.aadhar_card = number
+        resp = self._post(self._fields(first_name='Held', aadhaar_number=number))
+        record = self._application(resp)
+        # Nothing said to the visitor about whose number it is.
+        self.assertEqual(set(resp.json()['data']), {'admission_number', 'state', 'admitted'})
+        self.assertEqual((record.state, record.student_id.id), ('documents', False))
+        self.assertIn('Aadhaar', record.review_note)
+        headers = self._admin()
+        self._assert_error(self.url_open('/api/v1/onboarding/%s/complete' % record.id, headers=headers,
+                                         method='POST'), 400, 'invalid_transition')
+        # The office corrects it, then completes.
+        url = '/api/v1/onboarding/%s/update' % record.id
+        self._assert_error(self._json(url, {'aadhaar_number': number}, headers), 409, 'aadhaar_in_use')
+        other = _aadhaar('69876543210')
+        body = self._json(url, {'aadhaar_number': other}, headers).json()['data']
+        self.assertEqual(body['aadhaar_number'], 'XXXX XXXX %s' % other[-4:])
+        done = self.url_open('/api/v1/onboarding/%s/complete' % record.id, headers=headers, method='POST')
+        self.assertEqual(done.status_code, 200, done.text)
+        self.assertEqual(record.student_id.aadhar_card, other)
+
+    def test_office_aadhaar_number(self):
+        headers = self._admin()
+        number = _aadhaar('79876543210')
+        resp = self._json('/api/v1/onboarding', self._fields(aadhaar_number=number), headers)
+        self.assertEqual(resp.status_code, 201, resp.text)
+        body = resp.json()['data']
+        masked = 'XXXX XXXX %s' % number[-4:]
+        self.assertEqual(body['aadhaar_number'], masked)
+        self.assertNotIn(number, resp.text)
+        url = '/api/v1/onboarding/%s' % body['id']
+        record = self.env['bxi.student.onboarding'].browse(body['id'])
+        # The masked number sent back leaves it as it is; blank clears it.
+        self._json(url + '/update', {'aadhaar_number': masked, 'father_name': 'Raj K'}, headers)
+        self.assertEqual(record.aadhaar_number, number)
+        self._assert_error(self._json(url + '/update', {'aadhaar_number': 'abc'}, headers), 400, 'invalid_aadhaar')
+        self.assertIsNone(self._json(url + '/update', {'aadhaar_number': ''}, headers).json()['data']['aadhaar_number'])
+        self._json(url + '/update', {'aadhaar_number': number}, headers)
+        done = self.url_open(url + '/complete', headers=headers, method='POST')
+        self.assertEqual(done.status_code, 200, done.text)
+        # Typed by the office: verified on the student.
+        student = record.student_id
+        self.assertEqual((student.aadhar_card, student.aadhar_verification_status), (number, 'verified'))
+        self.assertEqual(self.url_open(url, headers=headers).json()['data']['aadhaar_number'], masked)
+        # Completed: the number is changed on the student now.
+        self._assert_error(self._json(url + '/update', {'aadhaar_number': _aadhaar('89876543210')}, headers), 409,
+                           'already_completed')
+        self.assertEqual(self._json(url + '/update', {'aadhaar_number': masked}, headers).status_code, 200)

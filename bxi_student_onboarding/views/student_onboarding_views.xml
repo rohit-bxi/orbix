@@ -87,6 +87,11 @@
                                         <field name="phone" widget="phone"/>
                                         <field name="blood_group"/>
                                         <field name="nationality"/>
+                                        <field name="aadhaar_number" placeholder="12 digits"
+                                               groups="openeducat_core.group_op_back_office_admin,bxi_identity_verification.group_identity_reviewer"/>
+                                        <field name="aadhaar_masked" string="Aadhaar Number"
+                                               invisible="not aadhaar_masked"
+                                               groups="!openeducat_core.group_op_back_office_admin,!bxi_identity_verification.group_identity_reviewer"/>
                                     </group>
                                 </group>
                                 <group string="Address">
