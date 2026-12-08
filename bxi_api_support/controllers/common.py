@@ -80,6 +80,12 @@ def is_staff(env):
     return env.user._bxi_is_staff()
 
 
+def section_label(batch):
+    """"10th A": the class and the section, as the teacher screens' Class
+    dropdowns show them."""
+    return ' '.join(part for part in (batch.course_id.name, batch.name) if part) if batch else None
+
+
 def ref(record):
     """many2one-style {id, name} for a JSON body, or None."""
     return {'id': record.id, 'name': record.display_name} if record else None

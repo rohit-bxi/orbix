@@ -15248,7 +15248,7 @@
                 "classes"
               ]
             },
-            "description": ""
+            "description": "Each class has `label` (\"10th A\") for the Class dropdowns."
           },
           "response": []
         },
@@ -27113,7 +27113,7 @@
                     }
                   ]
                 },
-                "description": "?section_id (required), ?subject_id, ?date_from / ?date_to (default: this academic year to today): attendance, assignments, exams & tests, projects and overall (average, grade, grade distribution, top performers, students needing attention)."
+                "description": "?section_id (required), ?subject_id, ?date_from / ?date_to (default: this academic year to today): attendance, assignments, exams & tests, projects and overall (average, grade, grade distribution, top performers, students needing attention).\n\n?date=DD/MM/YYYY (the screen's Date) gives the report as on that day. Adds `summary` (students, Real-Time, last_updated), attendance `average_pct` / `highest_pct` / `lowest_pct`, exams `conducted` and `improvement_trend` {key, label, change_pct}, projects `expected` / `evaluated`, overall `bands` (top / average / low counts for the coloured bar) and `section_label`."
               },
               "response": []
             },
@@ -27272,7 +27272,7 @@
                     }
                   ]
                 },
-                "description": "The teacher's exams (papers they are responsible for, or in the sections and subjects they teach) and online tests: the overview counts and the list with each one's status (upcoming, ongoing, to_evaluate, evaluated, cancelled) and how many are evaluated. ?section_id, ?subject_id, ?status."
+                "description": "The teacher's exams (papers they are responsible for, or in the sections and subjects they teach) and online tests: the overview counts and the list with each one's status (upcoming, ongoing, to_evaluate, evaluated, cancelled) and how many are evaluated. ?section_id, ?subject_id, ?status.\n\nOverview adds `completed` and `pending_evaluation`; each exam has `status_label` (Completed, Upcoming, Pending Evaluation...), `mode` (written / online) and `date`."
               },
               "response": []
             },
@@ -27301,7 +27301,7 @@
                     }
                   ]
                 },
-                "description": "One paper: details, syllabus covered (the exam schedule's chapters in this subject), each student's marks, grade and whether evaluated, the result summary and the trend against the section's earlier papers in the subject. Marks are entered with POST /api/v1/exams/<id>/marks."
+                "description": "One paper: details, syllabus covered (the exam schedule's chapters in this subject), each student's marks, grade and whether evaluated, the result summary and the trend against the section's earlier papers in the subject. Marks are entered with POST /api/v1/exams/<id>/marks.\n\nAdds exam `duration_minutes`, `mode_label` (Written), `status_label`, `syllabus_label` (\"Chapter 1-3\"), each student's `evaluation_label` and `total_marks`, and `trend.performance` {key improving|stable|declining, label, change_pct} against the previous paper."
               },
               "response": []
             },
@@ -27367,7 +27367,7 @@
                     }
                   ]
                 },
-                "description": "?section_id (required), ?subject_id, ?date_from / ?date_to: the cards (students, average score, attendance, syllabus done), top / average / low performers, strong and commonly missed topics (from online test answers, by chapter), attendance impact, the monthly trend and suggestions."
+                "description": "?section_id (required), ?subject_id, ?date_from / ?date_to: the cards (students, average score, attendance, syllabus done), top / average / low performers, strong and commonly missed topics (from online test answers, by chapter), attendance impact, the monthly trend and suggestions.\n\nData Driven / Performance Dashboard. Adds `insights` (top / average / low performers, needing_support, performance_trend, highest / lowest {score, out_of}), `assessment_analysis` (conducted, highest / lowest test or exam result as score out of total), `attendance_insights` (regular, irregular, monthly_trend), `syllabus` (planned, completed, pending, pct, delayed chapters, alert text) and `observations` (Key Observations; `suggestions` = Suggested Actions)."
               },
               "response": []
             },
