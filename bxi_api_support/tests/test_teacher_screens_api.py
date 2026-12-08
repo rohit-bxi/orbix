@@ -368,6 +368,13 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
 
         classes = self._ok(self._get('/api/v1/teacher/classes'))['classes']
         self.assertEqual(classes[0]['label'], 'Tsc Class 7 Tsc 7 A')
+        # Coordinators fill the same dropdowns for a teacher with ?teacher_id.
+        theirs = self._ok(self._get('/api/v1/teacher/classes?teacher_id=%d' % self.faculty.id, 'tsc_coord',
+                                    'CoordPass1!'))['classes']
+        self.assertEqual([(c['section']['id'], [s['id'] for s in c['subjects']]) for c in theirs],
+                         [(self.batch.id, [self.maths.id])])
+        self._error(self._get('/api/v1/teacher/classes', 'tsc_coord', 'CoordPass1!'), 403, 'not_a_teacher')
+        self._error(self._get('/api/v1/teacher/classes?teacher_id=%d' % self.other_faculty.id), 403, 'forbidden')
 
         report = self._ok(self._get('/api/v1/teacher/reports/instant' + query))
         self.assertEqual(report['section_label'], 'Tsc Class 7 Tsc 7 A')

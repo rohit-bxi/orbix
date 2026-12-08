@@ -15,6 +15,7 @@ from .common import (
     date_str, get_viewable_student, parse_pagination, ref, running_enrollment, safe_create, school_context,
     section_label, session_students, json_body,
 )
+from .teacher_insights import teacher_scope, teaching_pairs
 
 ACTIVITY_MANAGER_GROUPS = ('openeducat_activity.group_activity_manager', 'openeducat_activity.group_activity_user')
 
@@ -112,13 +113,24 @@ class BxiApiSupportTeacherController(http.Controller):
     @http.route('/api/v1/teacher/classes', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def classes(self, **kwargs):
-        faculty, error = _require_faculty(request.env)
-        if error:
-            return error
-        context = school_context(request.env)
-        lines = request.env['bxi.timetable.line'].sudo().search([('teacher_id', '=', faculty.id)])
+        """The teacher's sections with the subjects they take there (the
+        Class / Subject dropdowns). Coordinators and the office pass
+        ?teacher_id to see a teacher's."""
+        env = request.env
+        if kwargs.get('teacher_id'):
+            faculty, _staff, error = teacher_scope(env, kwargs)
+            if error:
+                return error
+            batches = env['op.batch'].sudo().browse({b.id for b, _s in teaching_pairs(env, faculty)}) | \
+                env['op.batch'].sudo().search([('class_teacher_id', '=', faculty.id)])
+        else:
+            faculty, error = _require_faculty(env)
+            if error:
+                return error
+            batches = school_context(env)['teaching_batches']
+        lines = env['bxi.timetable.line'].sudo().search([('teacher_id', '=', faculty.id)])
         result = []
-        for batch in context['teaching_batches'].sorted(lambda b: (b.course_id.name or '', b.name)):
+        for batch in batches.sorted(lambda b: (b.course_id.name or '', b.name)):
             subjects = lines.filtered(lambda line: line.timetable_id.batch_id == batch).subject_id
             result.append({
                 'section': ref(batch),
