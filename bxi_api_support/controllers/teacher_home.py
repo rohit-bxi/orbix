@@ -99,10 +99,13 @@ def _score_10(percent):
 
 def _section_status(batch, today):
     """active, upcoming (the section has not started: "Starts Soon") or
-    completed, from the section's start and end dates."""
+    completed, from the section's start and end dates. A section past its
+    end date that still has students enrolled stays active: schools often
+    keep using a section without moving its end date."""
     if batch.start_date and batch.start_date > today:
         return 'upcoming'
-    if batch.end_date and batch.end_date < today:
+    if batch.end_date and batch.end_date < today and not batch.env['op.student.course'].sudo().search_count(
+            [('batch_id', '=', batch.id), ('state', '=', 'running')], limit=1):
         return 'completed'
     return 'active'
 

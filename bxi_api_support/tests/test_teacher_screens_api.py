@@ -611,6 +611,11 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         self.assertEqual(cards[upcoming.id]['start_date'], str(upcoming.start_date))
         self.assertEqual(cards[self.batch.id]['room'], {'id': room.id, 'name': 'Room 301'})
         self.assertEqual((cards[self.batch.id]['average_pct'], cards[self.batch.id]['average_score']), (95.0, 9.5))
+        # Past its end date but still with students: still active.
+        self.batch.end_date = self.today - timedelta(days=10)
+        cards = {c['section']['id']: c for c in self._ok(self._get('/api/v1/teacher/my-classes'))['classes']}
+        self.assertEqual(cards[self.batch.id]['section_status'], 'active')
+        self.batch.end_date = '2032-12-31'
         only = self._ok(self._get('/api/v1/teacher/my-classes?section_status=upcoming'))['classes']
         self.assertEqual([c['section']['id'] for c in only], [upcoming.id])
         self._error(self._get('/api/v1/teacher/my-classes?section_status=soon'), 400, 'invalid_section_status')
