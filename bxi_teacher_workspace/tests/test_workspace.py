@@ -261,6 +261,28 @@ class TestTeacherWorkspace(TransactionCase):
         self.assertEqual(len(notices), 1, 'Once a day.')
         self.assertEqual(notices.res_id, held.id)
 
+    def test_prose_reply_that_is_only_reasoning_is_not_shown(self):
+        """A chat reply made only of the model's thinking is asked for again
+        with more room; if it is thinking again, the ask fails."""
+        replies = [('We need to answer the user...', {'from_reasoning': True, 'finish_reason': 'length'}),
+                   ('Use algebra tiles.', {'finish_reason': 'stop'})]
+        budgets = []
+
+        def fake(self_, messages, max_tokens=2000):
+            budgets.append(max_tokens)
+            return replies[len(budgets) - 1]
+
+        ai = self.env['bxi.teacher.ai']
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake):
+            self.assertEqual(ai._ask([{'role': 'user', 'content': 'Ideas?'}], max_tokens=2500), 'Use algebra tiles.')
+        self.assertEqual(budgets, [2500, 5000])
+        replies[1] = ('Still thinking...', {'from_reasoning': True})
+        budgets.clear()
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake), \
+                self.assertRaisesRegex(UserError, 'ran out of room'):
+            ai._ask([{'role': 'user', 'content': 'Ideas?'}])
+        self.assertEqual(len(budgets), 2)
+
     def test_generate_notes_reads_other_shapes_and_asks_again(self):
         """Notes under other key names are read; a reply with no notes in it
         is asked for once more."""

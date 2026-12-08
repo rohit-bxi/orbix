@@ -159,8 +159,13 @@ class BxiAiClient(models.AbstractModel):
             raise UserError(_('The AI service returned an unexpected response.'))
 
         # Some (especially free-tier reasoning) models leave "content" empty
-        # and put their actual output under "reasoning" instead.
-        text = message.get('content') or message.get('reasoning')
+        # and put their actual output under "reasoning" instead - or run out
+        # of tokens while still thinking. A JSON draft can still be dug out
+        # of that; callers wanting prose check `from_reasoning` on the choice.
+        text = message.get('content')
+        if not text and message.get('reasoning'):
+            text = message['reasoning']
+            choice['from_reasoning'] = True
         if not text:
             _logger.error('OpenRouter response had no usable content: %s', body)
             raise BxiAiContentError(_('The AI service returned an empty response. Please try again.'))

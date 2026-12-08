@@ -17,11 +17,12 @@ from odoo.addons.bxi_assessment_hub.models.ai_client import BxiAiTimeoutError
 # Raising a translated UserError/BxiAiContentError from deep inside a mocked HTTP call (no
 # web request/lang in context) makes odoo.tools.translate log a full stack-trace WARNING for
 # every expected error below; mute it so the log only shows genuine failures.
-@mute_logger('odoo.tools.translate')
+# (Muted in setUp: mute_logger on the class turns it into a function, so no test runs.)
 class TestAiClient(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        self.enterContext(mute_logger('odoo.tools.translate'))
         icp = self.env['ir.config_parameter'].sudo()
         icp.set_param('bxi_assessment_hub.anthropic_api_key', 'test-key')
         # This DB has a real 'anthropic_model' override configured for actual use of the
@@ -173,6 +174,15 @@ class TestAiClient(TransactionCase):
     def test_call_falls_back_to_reasoning_field(self, mock_post):
         mock_post.return_value = self._mock_response(None, reasoning='{"a": 1}')
         self.assertEqual(self.client._call('prompt'), {'a': 1})
+
+    @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
+    def test_request_marks_a_reply_taken_from_the_reasoning(self, mock_post):
+        mock_post.return_value = self._mock_response(None, reasoning='We need to answer...', finish_reason='length')
+        text, choice = self.client._request([{'role': 'user', 'content': 'hi'}])
+        self.assertEqual((text, choice.get('from_reasoning')), ('We need to answer...', True))
+        mock_post.return_value = self._mock_response('Hello', reasoning='thinking')
+        text, choice = self.client._request([{'role': 'user', 'content': 'hi'}])
+        self.assertEqual((text, choice.get('from_reasoning')), ('Hello', None))
 
     @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
     def test_call_raises_clear_error_when_truncated(self, mock_post):

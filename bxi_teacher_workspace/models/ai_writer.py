@@ -53,6 +53,7 @@ BATCH = 5
 # Up to this many questions are asked for in one call before splitting by type.
 MIXED_LIMIT = 12
 ATTEMPTS = 2
+MAX_PROSE_TOKENS = 6000
 HISTORY_MESSAGES = 20
 MAX_FILE_TEXT = 15000
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
@@ -227,9 +228,18 @@ class BxiTeacherAi(models.AbstractModel):
         return self.env['bxi.ai.client']
 
     def _ask(self, messages, max_tokens=2500):
-        """The reply text of one call."""
-        text, _choice = self._client()._request(messages, max_tokens)
-        return (text or '').strip()
+        """The reply text of one call. A reasoning model that spends its
+        whole budget thinking answers with its thoughts only ("We need to
+        answer the user..."): that is no reply to show, so ask once more
+        with more room, then give up."""
+        for attempt in range(ATTEMPTS):
+            text, choice = self._client()._request(messages, max_tokens)
+            if not choice.get('from_reasoning'):
+                return (text or '').strip()
+            _logger.warning('AI reply was only its reasoning (finish_reason %s); asking again.',
+                            choice.get('finish_reason'))
+            max_tokens = min(max_tokens * 2, MAX_PROSE_TOKENS)
+        raise BxiAiContentError(_('The AI ran out of room before it answered. Please try again.'))
 
     def _ask_json(self, prompt, max_tokens=3000, system=None):
         """The JSON the model answered with, trying again once when the
