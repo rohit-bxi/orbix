@@ -5,10 +5,13 @@
 and projects with on time / late / pending, the hand-in's files, the
 review (letter grade, marks, comments, saved as a draft or submitted) and
 reminders to the students who have not handed in."""
+import io
+import zipfile
+
 from odoo import _, fields, http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, api_response, require_auth
 
 from .assignment import _assignment_dict, _attachment_list, _can_manage
 from .common import (
@@ -21,6 +24,53 @@ HANDED_IN = ('submit', 'accept', 'reject', 'change')
 STATUSES = ('on_time', 'late', 'pending')
 REVIEW_STATES = ('to_review', 'draft', 'reviewed', 'rejected', 'changes_requested', 'not_submitted')
 KINDS = ('all', 'homework', 'project')
+STATUS_LABELS = [('all', 'All'), ('on_time', 'On time'), ('late', 'Late'), ('pending', 'Pending')]
+COMMENT_SECTIONS = [('strengths', 'Strengths'), ('improvements', 'Area of Improvement'),
+                    ('suggestions', 'Suggestions')]
+COMMENT_TEMPLATE = '\n'.join('%s:' % label for _key, label in COMMENT_SECTIONS)
+REPORT_TYPES = ('pdf', 'document')
+
+
+def _class_label(section):
+    """"10A": the class and the section, as the screen's Class dropdown."""
+    return '%s%s' % (section.course_id.name or '', section.name or '')
+
+
+def _student_extra(student):
+    return {'student_email': student.email or None,
+            'photo_url': '/api/v1/students/%d/photo' % student.id if student.image_512 else None}
+
+
+def _filters(assignments):
+    """The dropdowns: Class (sections) with their subjects, Project (the
+    homework / projects), Submission Status."""
+    classes = {}
+    for assignment in assignments:
+        section = assignment.batch_id
+        if not section:
+            continue
+        entry = classes.setdefault(section.id, {'id': section.id, 'name': _class_label(section),
+                                                'section': ref(section), 'subjects': []})
+        if assignment.subject_id and ref(assignment.subject_id) not in entry['subjects']:
+            entry['subjects'].append(ref(assignment.subject_id))
+    return {'classes': sorted(classes.values(), key=lambda c: c['name']),
+            'statuses': [{'key': key, 'label': label} for key, label in STATUS_LABELS]}
+
+
+def _compose_comments(payload):
+    """The review comments: "comments" as given, or the Strengths / Area of
+    Improvement / Suggestions parts put together under their headings."""
+    if 'comments' in payload or not any(key in payload for key, _label in COMMENT_SECTIONS):
+        return payload.get('comments'), None
+    parts = []
+    for key, label in COMMENT_SECTIONS:
+        value = payload.get(key)
+        if value in (None, ''):
+            continue
+        if not isinstance(value, str):
+            return None, api_error('%s must be text.' % key, status=400, code='invalid_%s' % key)
+        parts.append('%s: %s' % (label, value.strip()))
+    return '\n'.join(parts) or None, None
 
 
 def _review_state(line):
@@ -52,17 +102,29 @@ def _row(assignment, student, line, enrollment, reminded):
         'grade': line.bxi_grade or None if line else None,
         'comments': line.bxi_review_comments or None if line else None,
         'reminded_today': student.id in reminded,
+        **_student_extra(student),
     }
 
 
 def _submission_detail(line):
     assignment = line.assignment_id
+    attachments = [a if a['is_link'] else dict(a, url='/api/v1/assignments/attachments/%d' % a['id'])
+                   for a in _attachment_list(line)]
+    files = [a for a in attachments if not a['is_link']]
+    report_file = next((a for a in files if a['kind'] in REPORT_TYPES), files[0] if files else None)
     return dict(
         _row(assignment, line.student_id, line, running_enrollments(line.env, line.student_id).get(line.student_id.id),
              set()),
         assignment=_assignment_dict(assignment, detail=True),
         description=line.description or None,
-        attachments=[dict(a, url='/api/v1/assignments/attachments/%d' % a['id']) for a in _attachment_list(line)],
+        attachments=attachments,
+        # View Project Report: the student's write-up and their report file.
+        report={'text': line.description or None, 'file': report_file},
+        # Download File: the one file, or every file in a ZIP.
+        download={'url': '/api/v1/teacher/submissions/%d/files' % line.id if files else None,
+                  'file_count': len(files), 'is_zip': len(files) > 1},
+        comment_template=COMMENT_TEMPLATE,
+        comment_sections=[{'key': key, 'label': label} for key, label in COMMENT_SECTIONS],
         note=line.note or None,
         reviewed_on=date_str(line.bxi_reviewed_on),
         reviewed_by=ref(line.bxi_reviewed_by),
@@ -103,6 +165,8 @@ class BxiApiSupportTeacherReviewController(http.Controller):
         domain = [('state', 'in', ('publish', 'finish'))]
         if teacher:
             domain.append(('faculty_id', '=', teacher.id))
+        all_assignments = env['op.assignment'].sudo().search(
+            domain + ([('bxi_is_project', '=', kind == 'project')] if kind != 'all' else []))
         if section:
             domain.append(('batch_id', '=', section.id))
         if subject:
@@ -154,6 +218,7 @@ class BxiApiSupportTeacherReviewController(http.Controller):
                              'section': ref(a.batch_id), 'subject': ref(a.subject_id),
                              'due': date_str(a.submission_date)} for a in assignments],
             'grades': env['bxi.grade.scale'].sudo()._bxi_letters(),
+            'filters': _filters(all_assignments),
             'submissions': rows[offset:offset + limit],
         }, meta={'total': len(rows), 'limit': limit, 'offset': offset})
 
@@ -177,12 +242,43 @@ class BxiApiSupportTeacherReviewController(http.Controller):
             return error
         return api_response(_submission_detail(line))
 
+    @http.route('/api/v1/teacher/submissions/<int:submission_id>/files', type='http', auth='public',
+                methods=['GET'], csrf=False)
+    @require_auth
+    def submission_files(self, submission_id, **kwargs):
+        """Download File: the hand-in's file, or all its files in one ZIP
+        (<student> - <homework>.zip) when there are several. Links are not
+        included."""
+        line, error = self._line(submission_id)
+        if error:
+            return error
+        files = line.env['ir.attachment'].sudo().browse([a['id'] for a in _attachment_list(line) if not a['is_link']])
+        if not files:
+            return api_error('This hand-in has no files.', status=404, code='no_files')
+        if len(files) == 1:
+            return api_file_response(files.raw or b'', files.name, files.mimetype or 'application/octet-stream')
+        buffer = io.BytesIO()
+        used = set()
+        with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for attachment in files:
+                name, number = attachment.name or 'file', 1
+                while name in used:
+                    number += 1
+                    stem, dot, extension = (attachment.name or 'file').rpartition('.')
+                    name = '%s (%d).%s' % (stem, number, extension) if dot else '%s (%d)' % (extension, number)
+                used.add(name)
+                archive.writestr(name, attachment.raw or b'')
+        filename = '%s - %s.zip' % (line.student_id.name, line.assignment_id.name)
+        return api_file_response(buffer.getvalue(), filename.replace('/', '-'), 'application/zip')
+
     @http.route('/api/v1/teacher/submissions/<int:submission_id>/review', type='http', auth='public',
                 methods=['POST'], csrf=False)
     @require_auth
     @teacher_permission('evaluate_assignments')
     def review(self, submission_id, **kwargs):
-        """{"marks"?, "grade"?, "comments"?, "final"? (default true)}.
+        """{"marks"?, "grade"?, "comments"? (or "strengths", "improvements",
+        "suggestions" - put together under their headings), "final"?
+        (default true)}.
         final=false saves the review as a draft (the student sees nothing
         yet); final=true accepts the work with the marks, grade and
         comments and tells the family. Without "grade", it follows from
@@ -216,7 +312,11 @@ class BxiApiSupportTeacherReviewController(http.Controller):
             grade = grade_of(request.env, 100.0 * marks / assignment.marks)
         if grade is not None and grade not in letters:
             return api_error('grade must be one of %s.' % ', '.join(letters), status=400, code='invalid_grade')
-        comments = payload.get('comments', line.bxi_review_comments or None)
+        comments, error = _compose_comments(payload)
+        if error:
+            return error
+        if comments is None and 'comments' not in payload:
+            comments = line.bxi_review_comments or None
         if comments is not None and not isinstance(comments, str):
             return api_error('comments must be text.', status=400, code='invalid_comments')
         vals = {'bxi_grade': grade or False, 'bxi_review_comments': comments or False,

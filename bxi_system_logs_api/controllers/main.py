@@ -55,12 +55,13 @@ class BxiSystemLogsApiController(http.Controller):
             limit_val, error = parse_int(limit, 'limit')
             if error:
                 return error
-            limit_val = min(limit_val, 200)
+            limit_val = max(1, min(limit_val, 200))
         offset_val = 0
         if offset:
             offset_val, error = parse_int(offset, 'offset')
             if error:
                 return error
+            offset_val = max(0, offset_val)
 
         trackings = request.env['mail.tracking.value'].sudo().search(
             domain, order='id desc', limit=limit_val, offset=offset_val)

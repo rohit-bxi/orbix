@@ -812,3 +812,50 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         self.assertEqual((family['can_read_online'], family['content']), (False, None))
         self.assertTrue(family['pdf'])
         self.assertEqual(self._get('/api/v1/notes/%d/pdf' % note['id'], 'tsc_parent', 'ParentPass1!').status_code, 200)
+
+    def test_multimedia_submission_screen(self):
+        """Multimedia Submission Tools: student email and photo, the Class /
+        Status dropdowns, View Project Report, Download File (one file or a
+        ZIP) and the Strengths / Area of Improvement / Suggestions review."""
+        project = self._homework(fields.Datetime.now() + timedelta(days=1), project=True, marks=100)
+        line = self._hand_in(project, self.students[0])
+        line.description = 'Our solar oven project.'
+        Attachment = self.env['ir.attachment']
+        report = Attachment.create({'name': 'report.pdf', 'raw': b'%PDF-1.4 report', 'mimetype': 'application/pdf',
+                                    'res_model': line._name, 'res_id': line.id})
+        Attachment.create({'name': 'photo.png', 'raw': base64.b64decode(_png()), 'mimetype': 'image/png',
+                           'res_model': line._name, 'res_id': line.id})
+        self.students[0].write({'email': 'tsc0@example.com', 'image_1920': _png()})
+        data = self._ok(self._get('/api/v1/teacher/submissions?kind=project'))
+        row = next(r for r in data['submissions'] if r['submission_id'] == line.id)
+        self.assertEqual((row['student_email'], row['photo_url']),
+                         ('tsc0@example.com', '/api/v1/students/%d/photo' % self.students[0].id))
+        self.assertEqual([c['name'] for c in data['filters']['classes']], ['Tsc Class 7Tsc 7 A'])
+        self.assertEqual(data['filters']['classes'][0]['subjects'][0]['id'], self.maths.id)
+        self.assertEqual([s['key'] for s in data['filters']['statuses']], ['all', 'on_time', 'late', 'pending'])
+        self.assertEqual(self._get(row['photo_url']).status_code, 200)
+
+        detail = self._ok(self._get('/api/v1/teacher/submissions/%d' % line.id))
+        self.assertEqual(detail['report']['text'], 'Our solar oven project.')
+        self.assertEqual(detail['report']['file']['id'], report.id)
+        self.assertEqual((detail['download']['file_count'], detail['download']['is_zip']), (2, True))
+        self.assertEqual(detail['comment_template'], 'Strengths:\nArea of Improvement:\nSuggestions:')
+        resp = self._get(detail['download']['url'])
+        self.assertEqual(resp.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
+            self.assertEqual(sorted(archive.namelist()), ['photo.png', 'report.pdf'])
+        self._error(self._get(detail['download']['url'], 'tsc_other', 'OtherPass1!'), 403, 'forbidden')
+
+        draft = self._ok(self._post('/api/v1/teacher/submissions/%d/review' % line.id, {
+            'marks': 87, 'strengths': 'Clear diagrams', 'suggestions': 'Add a conclusion', 'final': False}))
+        self.assertEqual(draft['comments'], 'Strengths: Clear diagrams\nSuggestions: Add a conclusion')
+        self.assertEqual((draft['review_state'], draft['marks']), ('draft', 87.0))
+        self._error(self._post('/api/v1/teacher/submissions/%d/review' % line.id, {'strengths': 5}), 400,
+                    'invalid_strengths')
+        final = self._ok(self._post('/api/v1/teacher/submissions/%d/review' % line.id, {'grade': 'A'}))
+        self.assertEqual((final['review_state'], final['marks'], final['grade'], final['comments']),
+                         ('reviewed', 87.0, 'A', 'Strengths: Clear diagrams\nSuggestions: Add a conclusion'))
+
+        report.unlink()
+        single = self._get('/api/v1/teacher/submissions/%d/files' % line.id)
+        self.assertEqual((single.status_code, single.headers['Content-Type']), (200, 'image/png'))

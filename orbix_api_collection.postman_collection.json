@@ -26936,7 +26936,7 @@
                     }
                   ]
                 },
-                "description": "Every student of the matching homework and projects, handed in or not: ?section_id, ?subject_id, ?assignment_id, ?kind=all|homework| project, ?status=on_time|late|pending, ?review_state=to_review| draft|reviewed|rejected|changes_requested|not_submitted, ?q (student), paging. `assignments` fills the screen's dropdown."
+                "description": "Every student of the matching homework and projects, handed in or not: ?section_id, ?subject_id, ?assignment_id, ?kind=all|homework| project, ?status=on_time|late|pending, ?review_state=to_review| draft|reviewed|rejected|changes_requested|not_submitted, ?q (student), paging. `assignments` fills the screen's dropdown.\n\nRows carry `student_email` and `photo_url`; `filters` gives the Class dropdown (sections with their subjects) and the Submission Status options (All / On time / Late / Pending)."
               },
               "response": []
             },
@@ -26964,7 +26964,36 @@
                     }
                   ]
                 },
-                "description": "One hand-in: the work's text and files (download each from /api/v1/assignments/attachments/<id>), the homework, and the review so far."
+                "description": "One hand-in: the work's text and files (download each from /api/v1/assignments/attachments/<id>), the homework, and the review so far.\n\nAlso returns `report` (View Project Report: the student's write-up + report file), `download` (Download File url, file_count, is_zip), `comment_template` and `comment_sections` (Strengths / Area of Improvement / Suggestions), and the student's `student_email` and `photo_url`."
+              },
+              "response": []
+            },
+            {
+              "name": "Download Submission Files",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/submissions/:submission_id/files",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "submissions",
+                    ":submission_id",
+                    "files"
+                  ],
+                  "variable": [
+                    {
+                      "key": "submission_id",
+                      "value": "{{assignment_submission_id}}"
+                    }
+                  ]
+                },
+                "description": "Download File: the hand-in's file, or all its files in one ZIP when there are several. Links are not included. 404 no_files when there are none."
               },
               "response": []
             },
@@ -26998,10 +27027,10 @@
                     }
                   ]
                 },
-                "description": "{\"marks\"?, \"grade\"?, \"comments\"?, \"final\"? (default true)}. final=false saves the review as a draft (the student sees nothing yet); final=true accepts the work with the marks, grade and comments and tells the family. Without \"grade\", it follows from the marks; \"marks\" is required to submit a homework that has marks.",
+                "description": "{\"marks\"?, \"grade\"?, \"comments\"?, \"final\"? (default true)}. final=false saves the review as a draft (the student sees nothing yet); final=true accepts the work with the marks, grade and comments and tells the family. Without \"grade\", it follows from the marks; \"marks\" is required to submit a homework that has marks.\n\nInstead of `comments`, send `strengths`, `improvements`, `suggestions`: they are put together under their headings. `final: false` = Save Draft, `final: true` (default) = Submit Grades.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"marks\": 8,\n  \"grade\": \"A\",\n  \"comments\": \"Good work - show the steps next time.\",\n  \"final\": true\n}"
+                  "raw": "{\n  \"marks\": 87,\n  \"grade\": \"A\",\n  \"strengths\": \"Clear diagrams\",\n  \"improvements\": \"Label the axes\",\n  \"suggestions\": \"Add a conclusion\",\n  \"final\": false\n}"
                 }
               },
               "response": []
