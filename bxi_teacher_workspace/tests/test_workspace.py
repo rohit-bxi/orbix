@@ -11,7 +11,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.bxi_teacher_workspace.models.ai_writer import markdown_html, parse_question, split_marks
@@ -260,3 +260,28 @@ class TestTeacherWorkspace(TransactionCase):
         notices = self._notices(self.teacher_user, 'marks_due')
         self.assertEqual(len(notices), 1, 'Once a day.')
         self.assertEqual(notices.res_id, held.id)
+
+    def test_generate_notes_reads_other_shapes_and_asks_again(self):
+        """Notes under other key names are read; a reply with no notes in it
+        is asked for once more."""
+        replies = [json.dumps({'title': 'Atoms', 'unexpected': 'x'}),
+                   json.dumps([{'title': 'Atoms', 'overview': 'All about atoms.', 'content': '<p>Atoms</p>',
+                                'points': ['Nucleus', 'Electrons']}])]
+        calls = []
+
+        def fake(self_, messages, max_tokens=2000):
+            calls.append(1)
+            return replies[len(calls) - 1], {}
+
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake):
+            notes = self.env['bxi.teacher.ai'].generate_notes({'class_name': 'Class 9', 'subject_name': 'Science',
+                                                               'topic': 'Atoms', 'format_style': 'simple'})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual((notes['summary'], notes['content_html'], notes['key_points']),
+                         ('All about atoms.', '<p>Atoms</p>', ['Nucleus', 'Electrons']))
+        replies[:] = [json.dumps({'title': 'x'}), json.dumps({'title': 'y'})]
+        calls.clear()
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake), self.assertRaises(UserError):
+            self.env['bxi.teacher.ai'].generate_notes({'class_name': 'Class 9', 'subject_name': 'Science',
+                                                       'topic': 'Atoms'})
+        self.assertEqual(len(calls), 2)
