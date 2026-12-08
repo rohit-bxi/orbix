@@ -179,6 +179,29 @@ def parse_amount(value, field_name='amount'):
     return amount, None
 
 
+def parse_order_lines(env, lines):
+    """(order line commands, None) or (None, api_error(...)) for a shop
+    order's "lines": [{"product_id", "quantity"?}], each priced at the
+    product's list price (create() never runs the UI price onchange)."""
+    if not isinstance(lines, list) or not all(isinstance(line, dict) for line in lines):
+        return None, api_error('lines must be a list of {"product_id", "quantity"} objects.', status=400,
+                               code='invalid_lines')
+    Product = env['product.product'].sudo()
+    commands = []
+    for line in lines:
+        product_id, error = parse_int(line.get('product_id'), 'product_id')
+        if error:
+            return None, error
+        product = Product.browse(product_id).exists()
+        if not product:
+            return None, api_error('Product %s not found.' % product_id, status=400, code='invalid_product_id')
+        quantity, error = parse_amount(line.get('quantity', 1.0), 'quantity')
+        if error:
+            return None, error
+        commands.append((0, 0, {'product_id': product.id, 'quantity': quantity, 'price_unit': product.list_price}))
+    return commands, None
+
+
 def date_str(value):
     """Date/Datetime (or False) -> ISO string or None, for JSON bodies."""
     if not value:

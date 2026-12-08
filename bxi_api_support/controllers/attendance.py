@@ -190,6 +190,9 @@ class BxiApiSupportAttendanceController(http.Controller):
         entries = (json_body() or {}).get('marks') or []
         if not entries:
             return api_error('marks is required.', status=400, code='missing_marks')
+        if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+            return api_error('marks must be a list of {"student_id", "status", "remark"?} objects.', status=400,
+                             code='invalid_marks')
 
         roster = {s.id: s for s in session_students(session)}
         rows = []
