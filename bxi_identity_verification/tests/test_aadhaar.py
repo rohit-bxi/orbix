@@ -5,7 +5,7 @@ from odoo.exceptions import ValidationError
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 from odoo.addons.bxi_identity_verification.models.aadhaar import (
-    AadhaarInUseError, aadhaar_hash, is_valid_aadhaar, looks_like_aadhaar, mask_aadhaar, normalize_aadhaar,
+    AadhaarInUseError, aadhaar_hash, aadhaar_problem, is_valid_aadhaar, looks_like_aadhaar, mask_aadhaar, normalize_aadhaar,
     verhoeff_check_digit,
 )
 from odoo.addons.mail.tests.common import mail_new_test_user
@@ -37,6 +37,15 @@ class TestAadhaarHelpers(TransactionCase):
         self.assertFalse(looks_like_aadhaar('admin'))
         self.assertFalse(looks_like_aadhaar('x234567890124'))
         self.assertEqual(mask_aadhaar('0124'), 'XXXX XXXX 0124')
+
+    def test_problem_is_named(self):
+        self.assertIsNone(aadhaar_problem('2345 6789 0124'))
+        for value in ('12345', '2345 6789 012a', '', None, 234567890124):
+            self.assertIn('12 digits', aadhaar_problem(value), value)
+        self.assertIn('cannot start with 0 or 1', aadhaar_problem('1234 5678 9012'))
+        # 12 digits that look right but are made up: the check digit says so.
+        self.assertIn('check digit', aadhaar_problem('2315 6489 1124'))
+        self.assertIsNone(aadhaar_problem('2315 6489 1123'))
 
     def test_hash_is_keyed(self):
         digest = aadhaar_hash(self.env, '234567890124')

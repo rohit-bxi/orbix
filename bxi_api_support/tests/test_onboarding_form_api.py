@@ -608,6 +608,11 @@ class TestOnboardingFormApi(ApiSupportHttpCase):
         for value in ('12345', wrong, '0' + number[1:]):
             self._assert_error(self._post(self._fields(first_name='Bad', aadhaar_number=value)), 400,
                                'invalid_aadhaar')
+        # The message says which rule failed.
+        for value, words in (('2315 6489 1124', 'check digit'), ('1234 5678 9012', 'cannot start with 0 or 1'),
+                             ('2315 6489', '12 digits')):
+            resp = self._post(self._fields(first_name='Bad', aadhaar_number=value))
+            self.assertIn(words, resp.json()['error']['message'], value)
 
     def test_auto_admit_copies_the_aadhaar_number(self):
         self._auto_admit()

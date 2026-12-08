@@ -41,7 +41,7 @@ from odoo.addons.bxi_api.controllers.auth import (
     MAX_UPLOAD_BYTES, api_error, api_file_response, api_response, parse_request, require_auth,
 )
 
-from odoo.addons.bxi_identity_verification.models.aadhaar import mask_aadhaar, normalize_aadhaar
+from odoo.addons.bxi_identity_verification.models.aadhaar import aadhaar_problem, mask_aadhaar, normalize_aadhaar
 
 from ..models.people_service import CREDENTIAL_CHANNELS, MANAGER_GROUPS, PeopleError, is_manager  # noqa: F401
 from .common import atomic, check_selection, ref, json_body
@@ -214,10 +214,11 @@ def parse_aadhaar(payload):
     if isinstance(raw, str) and MASKED_AADHAAR.fullmatch(raw.strip()):
         # The masked number an edit screen was shown and sent back: unchanged.
         return None, None
-    digits = normalize_aadhaar(raw) if isinstance(raw, str) else None
-    if not digits:
-        return None, api_error(
-            'aadhaar_number must be a valid 12-digit Aadhaar number.', status=400, code='invalid_aadhaar')
+    problem = aadhaar_problem(raw)
+    if problem:
+        # Says which rule failed: a made-up number often has 12 digits.
+        return None, api_error(problem, status=400, code='invalid_aadhaar')
+    digits = normalize_aadhaar(raw)
     return {'digits': digits}, None
 
 

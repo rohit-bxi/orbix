@@ -83,6 +83,20 @@ def normalize_aadhaar(value):
     return digits if is_valid_aadhaar(digits) else None
 
 
+def aadhaar_problem(value):
+    """What is wrong with `value` as an Aadhaar number, in words a person
+    can act on, or None when it is valid."""
+    digits = clean_aadhaar(value if isinstance(value, str) else '')
+    if not digits.isdigit() or len(digits) != AADHAAR_LENGTH:
+        return 'An Aadhaar number has 12 digits (spaces or dashes between them are fine).'
+    if digits[0] in '01':
+        return 'An Aadhaar number cannot start with 0 or 1.'
+    if not is_valid_aadhaar(digits):
+        return ('This is not a valid Aadhaar number: its last digit is a check digit that does not match the other '
+                '11 digits. Check the number on the Aadhaar card.')
+    return None
+
+
 def looks_like_aadhaar(value):
     """True when `value` is typed like an Aadhaar number (digits and
     separators only) and is a valid one."""

@@ -8,7 +8,9 @@ import re
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from odoo.addons.bxi_identity_verification.models.aadhaar import clean_aadhaar, mask_aadhaar, normalize_aadhaar
+from odoo.addons.bxi_identity_verification.models.aadhaar import (
+    aadhaar_problem, clean_aadhaar, mask_aadhaar, normalize_aadhaar,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -249,10 +251,9 @@ class BxiStudentOnboarding(models.Model):
     @api.constrains('aadhaar_number')
     def _check_aadhaar_number(self):
         for record in self:
-            if record.sudo().aadhaar_number and not normalize_aadhaar(record.sudo().aadhaar_number):
-                raise ValidationError(_(
-                    'Enter a valid 12-digit Aadhaar number (it cannot start with 0 or 1, and the last digit is a '
-                    'check digit).'))
+            number = record.sudo().aadhaar_number
+            if number and not normalize_aadhaar(number):
+                raise ValidationError(aadhaar_problem(number))
 
     def _aadhaar_holder(self, number=None):
         """The student, parent or teacher already holding the Aadhaar
