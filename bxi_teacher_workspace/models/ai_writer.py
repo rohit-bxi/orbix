@@ -193,6 +193,30 @@ def parse_question(item, qtype=None):
     return row
 
 
+
+
+def _notes_shape(data):
+    """The notes object from the AI's JSON, with its keys under the names
+    generate_notes expects, or None when it holds no notes."""
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    if not isinstance(data, dict):
+        return None
+    if isinstance(data.get('notes'), dict):
+        data = dict(data['notes'], **{k: v for k, v in data.items() if k != 'notes'})
+    aliases = {'content_html': ('content', 'html', 'notes', 'body', 'notes_html'),
+               'key_points': ('points', 'keypoints', 'key_takeaways', 'highlights'),
+               'summary': ('overview', 'description')}
+    data = dict(data)
+    for key, others in aliases.items():
+        if not data.get(key):
+            data[key] = next((data[o] for o in others if data.get(o)), None)
+    if not isinstance(data.get('content_html'), str):
+        data['content_html'] = None
+    if not isinstance(data.get('summary'), str):
+        data['summary'] = None
+    return data if (data['content_html'] or data['summary']) else None
+
 class BxiTeacherAi(models.AbstractModel):
     _name = 'bxi.teacher.ai'
     _description = 'Teacher AI Tools'
@@ -467,8 +491,14 @@ class BxiTeacherAi(models.AbstractModel):
         prompt.append('Respond with ONLY a JSON object: {"title": string, "summary": 1-2 sentences, '
                       '"key_points": [3-6 short strings], "content_html": the notes as HTML using only '
                       '<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <table>, <tr>, <th>, <td>}.')
-        data = self._ask_json('\n'.join(prompt), max_tokens=5000)
-        if not isinstance(data, dict) or not (data.get('content_html') or data.get('summary')):
+        # A reply in another shape (other key names, a list around the
+        # object) is read when it can be, else asked for once more.
+        for attempt in range(ATTEMPTS):
+            data = _notes_shape(self._ask_json('\n'.join(prompt), max_tokens=5000))
+            if data:
+                break
+            _logger.info('The AI answered notes in an unexpected shape (attempt %d).', attempt + 1)
+        else:
             raise UserError(_('The AI service response could not be understood as notes.'))
         points = data.get('key_points') or []
         return {
