@@ -4,9 +4,9 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, parse_int, require_auth
 
-from .common import get_own_student_ids, parse_amount, parse_pagination, safe_create, json_body
+from .common import get_own_student_ids, parse_amount, parse_order_lines, parse_pagination, safe_create, json_body
 
 STAFF_GROUP = 'bxi_uniform_management.group_uniform_staff'
 MANAGER_GROUP = 'bxi_uniform_management.group_uniform_manager'
@@ -93,11 +93,19 @@ class BxiApiSupportUniformController(http.Controller):
         if not student_id and not faculty_id:
             return api_error('student_id or faculty_id is required.', status=400, code='missing_patron')
 
+        if student_id:
+            student_id, error = parse_int(student_id, 'student_id')
+            if error:
+                return error
+        if faculty_id:
+            faculty_id, error = parse_int(faculty_id, 'faculty_id')
+            if error:
+                return error
         user = request.env.user
-        if student_id and not _is_uniform_staff(user) and int(student_id) not in get_own_student_ids(request.env):
+        if student_id and not _is_uniform_staff(user) and student_id not in get_own_student_ids(request.env):
             return api_error('Not authorized for this student.', status=403, code='forbidden')
         if faculty_id and not _is_uniform_staff(user):
-            faculty = request.env['op.faculty'].sudo().browse(int(faculty_id))
+            faculty = request.env['op.faculty'].sudo().browse(faculty_id)
             if faculty.user_id.id != user.id:
                 return api_error('Not authorized for this faculty member.', status=403, code='forbidden')
 
@@ -107,14 +115,9 @@ class BxiApiSupportUniformController(http.Controller):
         if faculty_id:
             vals['faculty_id'] = faculty_id
         if payload.get('lines'):
-            Product = request.env['product.product'].sudo()
-            vals['order_line_ids'] = [(0, 0, {
-                'product_id': line['product_id'], 'quantity': line.get('quantity', 1.0),
-                # action_load_from_policy aside, a manually-built order only
-                # gets a price_unit via a UI onchange that create() never
-                # triggers - set it explicitly here.
-                'price_unit': Product.browse(line['product_id']).list_price,
-            }) for line in payload['lines']]
+            vals['order_line_ids'], error = parse_order_lines(request.env, payload['lines'])
+            if error:
+                return error
         order, error = safe_create(request.env['bxi.uniform.order'].sudo(), vals)
         if error:
             return error

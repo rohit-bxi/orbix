@@ -4,7 +4,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, parse_int, require_auth
 
 from .common import parse_pagination, safe_create, json_body
 
@@ -51,10 +51,12 @@ class BxiApiSupportTimetableAdminController(http.Controller):
         if error:
             return error
         domain = []
-        if course_id:
-            domain.append(('course_id', '=', int(course_id)))
-        if batch_id:
-            domain.append(('batch_id', '=', int(batch_id)))
+        for field, value in (('course_id', course_id), ('batch_id', batch_id)):
+            if value:
+                value, error = parse_int(value, field)
+                if error:
+                    return error
+                domain.append((field, '=', value))
         Timetable = request.env['bxi.timetable'].sudo()
         total = Timetable.search_count(domain)
         timetables = Timetable.search(domain, limit=limit, offset=offset)

@@ -7,7 +7,7 @@ from odoo.exceptions import UserError
 from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import (
-    api_error, api_response, json_body, rate_limit, require_auth, require_step_up,
+    api_error, api_response, json_body, parse_int, rate_limit, require_auth, require_step_up,
 )
 
 from ..models.aadhaar import AadhaarInUseError, mask_aadhaar
@@ -267,12 +267,15 @@ class BxiIdentityVerificationController(http.Controller):
         student_id = payload.get('student_id')
         if not student_id:
             return api_error('student_id is required.', status=400, code='missing_fields')
+        student_id, error = parse_int(student_id, 'student_id')
+        if error:
+            return error
 
         parent = _own_parent_record(request.env)
         if not parent:
             return api_error('No parent record is linked to this account.', status=403, code='not_a_parent')
 
-        if list(parent.student_ids.ids) == [int(student_id)]:
+        if list(parent.student_ids.ids) == [student_id]:
             return api_error('Cannot remove the last linked student.', status=400, code='last_student')
 
         parent.sudo().write({'student_ids': [(3, int(student_id))]})

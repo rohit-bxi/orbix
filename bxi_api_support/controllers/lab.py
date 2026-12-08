@@ -4,7 +4,7 @@
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, require_auth
+from odoo.addons.bxi_api.controllers.auth import api_error, api_response, call_action, parse_int, require_auth
 
 from .common import atomic, get_own_faculty, parse_date, parse_ids, parse_pagination, resolve_record, safe_create, json_body
 
@@ -222,7 +222,10 @@ class BxiApiSupportLabController(http.Controller):
             faculty = get_own_faculty(request.env)
             domain = [('session_id.faculty_id', '=', faculty.id)] if faculty else [('id', '=', 0)]
         if session_id:
-            domain = domain + [('session_id', '=', int(session_id))]
+            session_id, error = parse_int(session_id, 'session_id')
+            if error:
+                return error
+            domain = domain + [('session_id', '=', session_id)]
         Issue = request.env['lab.equipment.issue'].sudo()
         total = Issue.search_count(domain)
         issues = Issue.search(domain, limit=limit, offset=offset)

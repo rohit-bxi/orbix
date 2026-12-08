@@ -29,7 +29,10 @@ class BxiOnlineFeePaymentController(http.Controller):
     def summary(self, student_id=None, **kwargs):
         if not student_id:
             return api_error('student_id is required.', status=400, code='missing_student_id')
-        student = request.env['op.student'].sudo().browse(int(student_id))
+        student_id, error = parse_int(student_id, 'student_id')
+        if error:
+            return error
+        student = request.env['op.student'].sudo().browse(student_id)
         if not student.exists():
             return api_error('Student not found.', status=404, code='not_found')
         if not _user_can_access_student(request.env, student):
@@ -78,7 +81,10 @@ class BxiOnlineFeePaymentController(http.Controller):
         if not fees_detail_id or not amount:
             return api_error('fees_detail_id and amount are required.', status=400, code='missing_fields')
 
-        detail = request.env['op.student.fees.details'].sudo().browse(int(fees_detail_id))
+        fees_detail_id, error = parse_int(fees_detail_id, 'fees_detail_id')
+        if error:
+            return error
+        detail = request.env['op.student.fees.details'].sudo().browse(fees_detail_id)
         if not detail.exists():
             return api_error('Fee line not found.', status=404, code='not_found')
         if not _user_can_access_student(request.env, detail.student_id):
@@ -115,7 +121,10 @@ class BxiOnlineFeePaymentController(http.Controller):
                 'payment_order_id, razorpay_payment_id and razorpay_signature are required.',
                 status=400, code='missing_fields')
 
-        order = request.env['bxi.payment.order'].sudo().browse(int(payment_order_id))
+        payment_order_id, error = parse_int(payment_order_id, 'payment_order_id')
+        if error:
+            return error
+        order = request.env['bxi.payment.order'].sudo().browse(payment_order_id)
         if not order.exists() or order.user_id.id != request.env.user.id:
             return api_error('Payment order not found.', status=404, code='not_found')
 

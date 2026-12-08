@@ -45,6 +45,21 @@ def _question_vals(payload):
     """(vals, error) from a question payload; options replace the existing
     ones when given."""
     vals = {k: payload[k] for k in QUESTION_FIELDS if k in payload}
+    if 'marks' in vals:
+        try:
+            marks = float(vals['marks'])
+        except (TypeError, ValueError):
+            marks = None
+        if marks is None or marks < 0:
+            return None, api_error('marks must be a number, 0 or more.', status=400, code='invalid_marks')
+        vals['marks'] = marks
+    if 'sequence' in vals:
+        vals['sequence'], error = parse_int(vals['sequence'], 'sequence')
+        if error:
+            return None, error
+    for key in ('question_text', 'sample_answer_keywords'):
+        if key in vals and vals[key] is not None and not isinstance(vals[key], str):
+            return None, api_error('%s must be text.' % key, status=400, code='invalid_%s' % key)
     if 'question_type' in vals and vals['question_type'] not in QUESTION_TYPES:
         return None, api_error('question_type must be one of %s.' % ', '.join(QUESTION_TYPES),
                                status=400, code='invalid_question_type')
@@ -63,7 +78,10 @@ def _question_vals(payload):
                                          {'option_text': 'False', 'is_correct': not payload['answer']}])
     if 'options' in payload:
         options = payload['options'] or []
-        if any(not (o or {}).get('option_text') for o in options):
+        if not isinstance(options, list) or not all(isinstance(o, dict) for o in options):
+            return None, api_error('options must be a list of {"option_text", "is_correct"} objects.', status=400,
+                                   code='invalid_option')
+        if any(not o.get('option_text') for o in options):
             return None, api_error('Every option needs option_text.', status=400, code='invalid_option')
         vals['option_ids'] = [(5, 0, 0)] + [(0, 0, {
             'option_text': o['option_text'], 'is_correct': bool(o.get('is_correct')), 'sequence': i * 10,

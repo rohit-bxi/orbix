@@ -176,6 +176,26 @@ class TestAiClient(TransactionCase):
         self.assertEqual(self.client._call('prompt'), {'a': 1})
 
     @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
+    def test_rate_limit_gives_a_plain_message(self, mock_post):
+        response = self._mock_response(None, status_code=429)
+        body = json.dumps({'error': {'code': 429, 'message': 'Rate limit exceeded: free-models-per-day. Add 10 credits'}})
+        response.iter_content.return_value = [body.encode('utf-8')]
+        mock_post.return_value = response
+        with self.assertRaisesRegex(UserError, 'usage limit') as caught:
+            self.client._call('prompt')
+        self.assertNotIn('credits', str(caught.exception))
+
+    def test_extract_json_takes_the_last_unfenced_draft_of_a_thinking_reply(self):
+        text = ('We need a JSON object with "title" and "summary". Draft:\n\n'
+                '{"title": "Draft 1", "summary": "First try", "key_points": ["a"]}\n\n'
+                'Better, with [1, 2] examples. Thus final JSON:\n\n'
+                '{"title": "Draft 2", "summary": "Second try", "key_points": ["a", "b"]}\n\n'
+                'Check quotes: the content_html "<h2>Quad')
+        self.assertEqual(self.client._extract_json(text)['title'], 'Draft 2')
+        with self.assertRaises(UserError):
+            self.client._extract_json('Thinking about {"title": only one key} and {} - cut off')
+
+    @patch('odoo.addons.bxi_assessment_hub.models.ai_client.requests.post')
     def test_request_marks_a_reply_taken_from_the_reasoning(self, mock_post):
         mock_post.return_value = self._mock_response(None, reasoning='We need to answer...', finish_reason='length')
         text, choice = self.client._request([{'role': 'user', 'content': 'hi'}])
