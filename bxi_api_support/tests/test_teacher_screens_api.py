@@ -741,3 +741,74 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         self.assertIn(self.faculty.id, [t['id'] for t in office['filters']['teachers']])
         mine = self._ok(self._get('/api/v1/planner/overview'))
         self.assertEqual(mine['filters']['teachers'], [])
+
+    def test_notes_generator_screen(self):
+        from datetime import datetime, time
+        ten = self._period(datetime.combine(self.today, time(4, 30)))    # 10:00 IST
+        noon = self._period(datetime.combine(self.today, time(6, 30)))   # 12:00 IST
+        earlier = self._period(datetime.combine(self.today - timedelta(days=2), time(4, 30)))
+        self.env['bxi.lesson.plan'].create({
+            'teacher_id': self.faculty.id, 'subject_id': self.maths.id, 'class_id': self.course.id,
+            'batch_id': self.batch.id, 'quarter_id': self.term.id, 'topic': 'Atomic Models', 'objective': 'o',
+            'activities': 'a', 'resources': 'r', 'assessment_method': 'm', 'start_date': earlier.session_date,
+            'end_date': earlier.session_date, 'plan_date': earlier.session_date})
+        options = self._ok(self._get('/api/v1/teacher/notes/options'))
+        self.assertEqual([c['id'] for c in options['classes']], [self.batch.id])
+        self.assertEqual([s['key'] for s in options['styles']], ['simple', 'exam_ready', 'bullet', 'concept_examples'])
+        self.assertEqual([f['key'] for f in options['download_formats']], ['pdf', 'online', 'both'])
+        day = self._ok(self._get('/api/v1/teacher/notes/options?section_id=%d&subject_id=%d' % (
+            self.batch.id, self.maths.id)))
+        self.assertEqual([p['id'] for p in day['periods']], [ten.id, noon.id])
+        self.assertEqual(day['periods'][0]['label'], '10:00 am - 10:45 am')
+        labels = {lec['id']: lec['label'] for lec in day['lectures']}
+        self.assertEqual((labels[ten.id], labels[earlier.id]), ("Today's Lecture", 'Lecture - Atomic Models'))
+        self.assertEqual(day['defaults']['attached_to'], ten.id)
+        self.assertEqual(day['chapters'][0]['id'], self.chapter.id)
+        self._error(self._get('/api/v1/teacher/notes/options?section_id=%d&subject_id=%d' % (
+            self.batch_b.id, self.maths.id)), 403, 'forbidden')
+
+        reply = {'title': 'Structure of the Atom', 'summary': 'Atoms.', 'content_html': '<p>Atoms</p>',
+                 'key_points': ['Definition of atom', "Rutherford's experiment explained"]}
+        calls = self._ai([reply, reply])
+        form = {'section_id': self.batch.id, 'subject_id': self.maths.id,
+                'date_taught': self.today.strftime('%d/%m/%Y'), 'time': '12:00 pm - 12:45 pm',
+                'instructions': 'Explain atomic structure, Rutherford model.', 'format_style': 'exam_oriented',
+                'download_format': 'online'}
+        self._error(self._post('/api/v1/teacher/notes/generate', dict(form, instructions='')), 400, 'missing_topic')
+        self._error(self._post('/api/v1/teacher/notes/generate', dict(form, download_format='zip')), 400,
+                    'invalid_download_format')
+        note = self._ok(self._post('/api/v1/teacher/notes/generate', form), 201)
+        self.assertIn('exam-ready', calls[0][-1]['content'])
+        self.assertEqual((note['format_style'], note['download_format'], note['in_library']),
+                         ('exam_ready', 'online', False))
+        self.assertEqual((note['lecture']['id'], note['lecture']['label']), (noon.id, "Today's Lecture"))
+        self.assertEqual(note['sections'], [{'id': self.batch.id, 'name': 'Tsc 7 A'}])
+        self.assertTrue(note['preview_text'].startswith('Topic: '))
+        self.assertIn("- Rutherford's experiment explained", note['preview_text'])
+        self.assertEqual(self._ok(self._get('/api/v1/notes'))['notes'], [], 'Not in the library until saved.')
+        self.assertEqual([n['id'] for n in self._ok(self._get('/api/v1/notes?unsaved=1'))['notes']], [note['id']])
+        self.assertEqual(self._ok(self._post('/api/v1/teacher/notes/%d/discard' % note['id']))['discarded'], True)
+        self._error(self._get('/api/v1/notes/%d' % note['id']), 404, 'not_found')
+
+        note = self._ok(self._post('/api/v1/teacher/notes/generate', dict(form, time='10:00 am')), 201)
+        self.assertEqual(note['lecture']['id'], ten.id)
+        saved = self._ok(self._post('/api/v1/teacher/notes/%d/save' % note['id'], {
+            'lecture_id': earlier.id, 'visible_to_students': True}))
+        self.assertEqual((saved['in_library'], saved['state'], saved['lecture']['id']), (True, 'draft', earlier.id))
+        self.assertEqual([n['id'] for n in self._ok(self._get('/api/v1/notes'))['notes']], [note['id']])
+        self._error(self._post('/api/v1/teacher/notes/%d/discard' % note['id']), 409, 'already_saved')
+        published = self._ok(self._post('/api/v1/notes/%d/publish' % note['id'], {'download_format': 'online'}))
+        self.assertEqual((published['state'], published['approved']), ('published', True))
+
+        url = '/api/v1/student/notes/%d?student_id=%d' % (note['id'], self.students[0].id)
+        family = self._ok(self._get(url, 'tsc_parent', 'ParentPass1!'))
+        self.assertEqual((family['can_download_pdf'], family['pdf']), (False, None))
+        self.assertEqual(family['content'], '<p>Atoms</p>')
+        self._error(self._get('/api/v1/notes/%d/pdf' % note['id'], 'tsc_parent', 'ParentPass1!'), 403,
+                    'pdf_not_offered')
+        self.assertEqual(self._get('/api/v1/notes/%d/pdf' % note['id']).status_code, 200, 'The teacher always can.')
+        self._ok(self._post('/api/v1/notes/%d/update' % note['id'], {'download_format': 'pdf'}))
+        family = self._ok(self._get(url, 'tsc_parent', 'ParentPass1!'))
+        self.assertEqual((family['can_read_online'], family['content']), (False, None))
+        self.assertTrue(family['pdf'])
+        self.assertEqual(self._get('/api/v1/notes/%d/pdf' % note['id'], 'tsc_parent', 'ParentPass1!').status_code, 200)

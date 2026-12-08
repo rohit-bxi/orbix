@@ -21,7 +21,9 @@ from .common import (
 from .file_links import open_link, private, send_attachment, signed_link
 from .student_books import is_pdf
 from .student_records import _student_header
-from .study_notes import PRIORITIES, _note_dict, note_pdf_response, student_notes_domain
+from .study_notes import (
+    PRIORITIES, _note_dict, family_note_access, note_pdf_response, pdf_not_offered, student_notes_domain,
+)
 
 LINK_SCOPE = 'bxi_api_support.note_file'
 NOTE_PDF = 0  # in a link: the note itself, not one of its files
@@ -192,12 +194,14 @@ class BxiApiSupportStudentNotesController(http.Controller):
         data = _note_dict(note, detail=True, related_domain=student_notes_domain(request.env, student))
         # Replaced by `files`, which also has the links.
         data.pop('attachments')
+        access = family_note_access(note, data)
         return api_response(dict(
             data, **{key: value for key, value in _row(note, _reads(student, note)).items() if key not in data},
             student=ref(student),
             files=[_file_dict(note, attachment, student)
                    for attachment in note.attachment_ids.sorted(lambda a: (not is_pdf(a), a.id))],
-            pdf=signed_link(LINK_SCOPE, 'api/v1/student/notes/%s/pdf' % note.id, student, note.id, NOTE_PDF)))
+            pdf=signed_link(LINK_SCOPE, 'api/v1/student/notes/%s/pdf' % note.id, student, note.id, NOTE_PDF)
+            if access['can_download_pdf'] else None))
 
     @http.route('/api/v1/student/notes/<int:note_id>/read', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
@@ -244,6 +248,8 @@ class BxiApiSupportStudentNotesController(http.Controller):
         note, error = self._linked_note(note_id, NOTE_PDF, token)
         if error:
             return error
+        if not family_note_access(note)['can_download_pdf']:
+            return pdf_not_offered()
         response = private(note_pdf_response(note))
         if not is_true(download):
             # Same file name, shown in the viewer.

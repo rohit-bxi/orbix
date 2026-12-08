@@ -39,6 +39,10 @@ TYPE_SHAPES = {
     'case_based': '{"passage": string, "question_text": string, "sample_answer_keywords": string}',
 }
 NOTE_STYLES = {
+    'simple': 'a simple explanation in plain language a student can follow alone, step by step, with one '
+              'everyday example',
+    'concept_examples': 'each concept stated clearly, then worked examples that show it (with the steps for any '
+                        'problem solved in class)',
     'detailed': 'detailed notes with explanations and examples under clear headings',
     'concise': 'concise revision notes: short paragraphs, only what matters',
     'bullet': 'bullet-point notes, grouped under headings',
