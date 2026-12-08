@@ -229,9 +229,11 @@ class BxiAiClient(models.AbstractModel):
         text = text.strip()
 
         candidates = [text]
-        fenced = re.search(r'```(?:json)?\s*(.*?)\s*```', text, re.DOTALL | re.IGNORECASE)
-        if fenced:
-            candidates.append(fenced.group(1).strip())
+        # Every fenced block, the last first: a model that thinks aloud writes
+        # drafts in fences and may be cut off before its final answer, and
+        # its latest complete draft is its best.
+        fenced = re.findall(r'```(?:json)?\s*(.*?)\s*```', text, re.DOTALL | re.IGNORECASE)
+        candidates += [block.strip() for block in reversed(fenced)]
 
         # Some (especially free/weaker) models wrap the JSON in commentary
         # instead of returning it alone despite being asked to; fall back to

@@ -64,6 +64,15 @@ class TestAiClient(TransactionCase):
     def test_extract_json_markdown_fenced(self):
         self.assertEqual(self.client._extract_json('```json\n{"a": 1}\n```'), {'a': 1})
 
+    def test_extract_json_takes_the_last_draft_of_a_thinking_reply(self):
+        """A model thinking aloud: an HTML sketch, two JSON drafts, then cut
+        off before its final answer."""
+        text = ('Here\'s a thinking process:\n1. Plan `<h2>` headings.\n```html\n<h2>Draft</h2>\n```\n'
+                'First try:\n```json\n{"title": "Old", "summary": "x"}\n```\n'
+                'Better:\n```json\n{"title": "New", "summary": "y"}\n```\n'
+                'Wait, I used `<sup>` which is not allowed. Let me fix {"title": ')
+        self.assertEqual(self.client._extract_json(text), {'title': 'New', 'summary': 'y'})
+
     def test_extract_json_invalid_raises(self):
         with self.assertRaises(UserError):
             self.client._extract_json('not json')
