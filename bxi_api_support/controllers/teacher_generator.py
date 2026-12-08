@@ -31,11 +31,18 @@ from .common import (
 )
 from .study_notes import _teaches
 from .teacher_ai import ai_atomic, check_files, run_ai, store_files
-from .teacher_insights import section_students
+from .teacher_insights import section_students, teaching_pairs
 
 DIFFICULTIES = ('easy', 'medium', 'hard', 'mixed')
 TYPES = tuple(key for key, _label in ASSIGNMENT_TYPES)
 MAX_QUESTIONS = 50
+# A type ticked on the form without its own count box (True/False on the
+# screen) asks for this many.
+DEFAULT_COUNTS = {'mcq': 5, 'short_answer': 3, 'long_answer': 2, 'true_false': 5, 'case_based': 1}
+TYPE_LABELS = {'mcq': 'MCQ', 'short_answer': 'Short Answer', 'long_answer': 'Long Answer',
+               'true_false': 'True/False', 'case_based': 'Case Based'}
+DEFAULT_DURATION = 60
+DEFAULT_MARKS = 100
 MAX_FILE_BYTES = 10 * 1024 * 1024
 BASE = '/api/v1/teacher/assignment-generator'
 
@@ -54,8 +61,12 @@ def _draft_dict(exam, detail=True):
         'duration': exam.duration,
         'due_date': date_str(exam.bxi_due_date),
         'instructions': exam.bxi_instructions or None,
+        'learning_objectives': exam.bxi_learning_objectives or None,
         'sections': [ref(b) for b in exam.bxi_batch_ids],
         'is_template': exam.bxi_is_template,
+        # A template saved straight from the form has no questions yet:
+        # POST .../<id>/regenerate writes them.
+        'needs_generation': not exam.question_ids,
         'state': exam.state,
         'published_as': exam.bxi_published_as or None,
         'published_on': date_str(exam.bxi_published_on),
@@ -83,6 +94,7 @@ def _spec(exam):
         'class_name': exam.class_id.name, 'subject_name': exam.subject_id.name,
         'chapter': exam.bxi_chapter_id.name if exam.bxi_chapter_id else None, 'topic': exam.bxi_topic,
         'difficulty': exam.bxi_difficulty, 'instructions': exam.bxi_instructions,
+        'learning_objectives': exam.bxi_learning_objectives,
         'assignment_label': dict(ASSIGNMENT_TYPES).get(exam.bxi_assignment_type or 'homework', '').lower(),
         'reference_text': '\n\n'.join(filter(None, (attachment_text(a) for a in exam.bxi_reference_ids)))[:12000],
     }
@@ -112,9 +124,31 @@ def _counts(value):
     return counts, None
 
 
+def _question_types(payload):
+    """(question counts, error): the form's "question_types" ticks (a list)
+    with "question_counts" for them; a ticked type without a count gets
+    its default. Without question_types, question_counts as sent."""
+    types = payload.get('question_types')
+    counts = payload.get('question_counts')
+    if types is None:
+        return counts, None
+    if not isinstance(types, list) or any(t not in QUESTION_TYPES for t in types):
+        return None, api_error('question_types must be a list of %s.' % ', '.join(QUESTION_TYPES), status=400,
+                               code='invalid_question_types')
+    if not types:
+        return None, api_error('Tick at least one question type.', status=400, code='invalid_question_types')
+    if counts is not None and not isinstance(counts, dict):
+        return None, api_error('question_counts must be an object of counts, e.g. {"mcq": 5, "short_answer": 3}.',
+                               status=400, code='invalid_question_counts')
+    counts = counts or {}
+    return {t: counts[t] if counts.get(t) not in (None, '') else DEFAULT_COUNTS[t] for t in types}, None
+
+
 def _form_vals(env, payload, exam=None):
     """(vals, error) from the generator form (create or update)."""
     vals = {}
+    if 'learning_objectives' in payload:
+        vals['bxi_learning_objectives'] = str(payload.get('learning_objectives') or '').strip()[:4000] or False
     if 'title' in payload:
         title = str(payload.get('title') or '').strip()
         if not title:
@@ -128,6 +162,8 @@ def _form_vals(env, payload, exam=None):
                                    code='invalid_assignment_type')
         vals['bxi_assignment_type'] = payload['assignment_type']
     if 'difficulty' in payload:
+        if isinstance(payload['difficulty'], str):
+            payload['difficulty'] = payload['difficulty'].strip().lower()
         if payload['difficulty'] not in DIFFICULTIES:
             return None, api_error('difficulty must be one of %s.' % ', '.join(DIFFICULTIES), status=400,
                                    code='invalid_difficulty')
@@ -186,8 +222,11 @@ def _form_vals(env, payload, exam=None):
             return None, api_error('The chapter must be from the class and subject.', status=400,
                                    code='chapter_mismatch')
         vals['bxi_chapter_id'] = chapter.id or False
-    if 'question_counts' in payload:
-        counts, error = _counts(payload['question_counts'])
+    if 'question_counts' in payload or 'question_types' in payload:
+        counts, error = _question_types(payload)
+        if error:
+            return None, error
+        counts, error = _counts(counts)
         if error:
             return None, error
         vals['bxi_question_counts'] = counts
@@ -249,7 +288,10 @@ class BxiApiSupportTeacherGeneratorController(http.Controller):
     def generate(self, **kwargs):
         """The form: {"class_id", "subject_id", "topic" (or "chapter_id"),
         "question_counts": {"mcq", "short_answer", "long_answer",
-        "true_false", "case_based"}, "assignment_type"? (homework |
+        "true_false", "case_based"} and / or "question_types" (the ticked
+        boxes, e.g. ["mcq", "short_answer", "true_false"]: a ticked type
+        without a count gets its default, an unticked one is left out),
+        "learning_objectives"?, "assignment_type"? (homework |
         worksheet | practice_test | project), "difficulty"? (easy | medium
         | hard | mixed), "total_marks"?, "duration"? (minutes),
         "due_date"? (UTC), "instructions"?, "section_ids"?, "title"?,
@@ -264,7 +306,7 @@ class BxiApiSupportTeacherGeneratorController(http.Controller):
         error = check_files(files)
         if error:
             return error
-        for key in ('question_counts', 'section_ids'):
+        for key in ('question_counts', 'question_types', 'section_ids'):
             if isinstance(payload.get(key), str):
                 try:
                     payload[key] = json.loads(payload[key])
@@ -275,9 +317,11 @@ class BxiApiSupportTeacherGeneratorController(http.Controller):
         coordinator = _is_coordinator_or_manager(env.user)
         if not teacher and not coordinator:
             return api_error('Only teachers can generate assignments.', status=403, code='forbidden')
-        for key in ('class_id', 'subject_id', 'question_counts'):
+        for key in ('class_id', 'subject_id'):
             if not payload.get(key):
                 return api_error('%s is required.' % key, status=400, code='missing_%s' % key)
+        if not payload.get('question_counts') and payload.get('question_types') is None:
+            return api_error('question_counts is required.', status=400, code='missing_question_counts')
         if not payload.get('topic') and not payload.get('chapter_id'):
             return api_error('topic is required.', status=400, code='missing_topic')
         vals, error = _form_vals(env, payload)
@@ -353,15 +397,20 @@ class BxiApiSupportTeacherGeneratorController(http.Controller):
     @require_auth
     @teacher_permission('homework')
     def regenerate(self, exam_id, **kwargs):
-        """New questions from the same form (or {"question_counts"} to
-        change the mix). Replaces every question."""
+        """New questions from the same form (or {"question_counts"} /
+        {"question_types"} to change the mix). Replaces every question; a
+        draft made from a template saved straight from the form starts
+        here (needs_generation)."""
         exam, error = self._draft(exam_id)
         if error:
             return error
         payload = json_body() or {}
         counts = exam.bxi_question_counts or {}
-        if 'question_counts' in payload:
-            counts, error = _counts(payload['question_counts'])
+        if 'question_counts' in payload or 'question_types' in payload:
+            counts, error = _question_types(payload)
+            if error:
+                return error
+            counts, error = _counts(counts)
             if error:
                 return error
         if not counts:
@@ -499,6 +548,116 @@ class BxiApiSupportTeacherGeneratorController(http.Controller):
             domain.append(('name', 'ilike', kwargs['q']))
         exams = env['bxi.exam'].sudo().search(domain, order='name, id')
         return api_response({'templates': [_draft_dict(e, detail=False) for e in exams]})
+
+    @http.route('/api/v1/teacher/assignment-templates', type='http', auth='public', methods=['POST'], csrf=False)
+    @require_auth
+    @teacher_permission('homework')
+    def save_form_template(self, **kwargs):
+        """Save as Template straight from the form, before generating: the
+        generator body without attachments ("name"? names the template,
+        default the title). No AI call: the template keeps the settings
+        only (needs_generation true). Using it makes a draft; POST
+        /teacher/assignment-generator/<id>/regenerate then writes the
+        questions."""
+        env = request.env
+        payload = json_body() or {}
+        context = school_context(env)
+        teacher = context['faculty']
+        coordinator = _is_coordinator_or_manager(env.user)
+        if not teacher and not coordinator:
+            return api_error('Only teachers can save assignment templates.', status=403, code='forbidden')
+        for key in ('class_id', 'subject_id'):
+            if not payload.get(key):
+                return api_error('%s is required.' % key, status=400, code='missing_%s' % key)
+        payload.pop('section_ids', None)
+        vals, error = _form_vals(env, payload)
+        if error:
+            return error
+        if not coordinator and not _teaches(env, context, vals['class_id'], vals['subject_id']):
+            return api_error('You do not teach this subject in this class.', status=403, code='not_your_subject')
+        if coordinator and payload.get('teacher_id'):
+            teacher, error = resolve_record(env, 'op.faculty', payload['teacher_id'], 'teacher_id')
+            if error:
+                return error
+        vals.setdefault('bxi_assignment_type', 'homework')
+        vals.setdefault('bxi_difficulty', 'medium')
+        name = str(payload.get('name') or '').strip()[:200]
+        if name:
+            vals['name'] = name
+        if not vals.get('name'):
+            chapter = env['bxi.syllabus.chapter'].sudo().browse(vals.get('bxi_chapter_id') or [])
+            topic = vals.get('bxi_topic') or chapter.name
+            if not topic:
+                return api_error('Give the template a name, a title or a topic.', status=400, code='missing_name')
+            vals['name'] = '%s: %s' % (dict(ASSIGNMENT_TYPES)[vals['bxi_assignment_type']], topic)
+        vals.update({'teacher_id': teacher.id or False, 'source': 'ai', 'bxi_generator': True,
+                     'bxi_is_template': True, 'state': 'draft'})
+        exam, error = atomic(lambda: env['bxi.exam'].sudo().create(vals))
+        if error:
+            return error
+        return api_response(_draft_dict(exam), status=201)
+
+    @http.route(BASE + '/options', type='http', auth='public', methods=['GET'], csrf=False)
+    @require_auth
+    def form_options(self, **kwargs):
+        """The generator form's dropdowns: the classes you teach, each with
+        its subjects, sections and this year's chapters (?class_id /
+        ?subject_id to narrow), the assignment types, difficulties,
+        question types (with the count a ticked type gets when it has no
+        count box) and the defaults."""
+        env = request.env
+        teacher = school_context(env)['faculty']
+        coordinator = _is_coordinator_or_manager(env.user)
+        if not teacher and not coordinator:
+            return api_error('Only teachers can generate assignments.', status=403, code='forbidden')
+        filters = {}
+        for key, model in (('class_id', 'op.course'), ('subject_id', 'op.subject')):
+            filters[key], error = resolve_record(env, model, kwargs.get(key), key)
+            if error:
+                return error
+        if teacher:
+            pairs = teaching_pairs(env, teacher)
+        else:
+            mappings = env['bxi.subject.mapping'].sudo().search([])
+            batches = env['op.batch'].sudo().search([('course_id', 'in', mappings.class_id.ids)])
+            pairs = [(b, m.subject_id) for m in mappings for b in batches if b.course_id == m.class_id]
+        classes = {}
+        for batch, subject in pairs:
+            course = batch.course_id
+            if filters['class_id'] and course != filters['class_id']:
+                continue
+            if filters['subject_id'] and subject != filters['subject_id']:
+                continue
+            entry = classes.setdefault(course.id, {'class': course, 'subjects': env['op.subject'],
+                                                   'sections': env['op.batch']})
+            entry['subjects'] |= subject
+            entry['sections'] |= batch
+        Chapter = env['bxi.syllabus.chapter'].sudo()
+        year = Chapter._default_academic_year()
+        result = []
+        for entry in sorted(classes.values(), key=lambda e: e['class'].name or ''):
+            course = entry['class']
+            subjects = []
+            for subject in entry['subjects'].sorted('name'):
+                chapters = Chapter.search([('class_id', '=', course.id), ('subject_id', '=', subject.id)]
+                                          + ([('academic_year_id', '=', year.id)] if year else []),
+                                          order='sequence, id')
+                subjects.append(dict(ref(subject), chapters=[{'id': c.id, 'name': c.name, 'code': c.code or None}
+                                                             for c in chapters]))
+            result.append({'id': course.id, 'name': course.name, 'subjects': subjects,
+                           'sections': [ref(b) for b in entry['sections'].sorted('name')]})
+        return api_response({
+            'classes': result,
+            'assignment_types': [{'key': key, 'label': label} for key, label in ASSIGNMENT_TYPES],
+            'difficulties': [{'key': key, 'label': key.title()} for key in DIFFICULTIES],
+            'question_types': [{'key': key, 'label': TYPE_LABELS.get(key, key), 'default_count': DEFAULT_COUNTS.get(key, 1)}
+                               for key in QUESTION_TYPES],
+            'max_questions': MAX_QUESTIONS,
+            'defaults': {'assignment_type': 'homework', 'difficulty': 'medium', 'total_marks': DEFAULT_MARKS,
+                         'duration': DEFAULT_DURATION, 'question_types': ['mcq', 'short_answer'],
+                         'question_counts': {'mcq': DEFAULT_COUNTS['mcq'],
+                                             'short_answer': DEFAULT_COUNTS['short_answer']}},
+        })
 
     @http.route('/api/v1/teacher/assignment-templates/<int:exam_id>/<any("use", "delete"):action>', type='http',
                 auth='public', methods=['POST'], csrf=False)

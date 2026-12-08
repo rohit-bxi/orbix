@@ -193,6 +193,9 @@ def _filters_block(scope):
         'terms': [{'id': t.id, 'name': t.name, 'start_date': date_str(t.term_start_date),
                    'end_date': date_str(t.term_end_date), 'status': _term_status(t, today)}
                   for t in scope['terms']],
+        # The administrator's teacher picker (?teacher_id); a teacher sees only their own.
+        'teachers': [ref(t) for t in request.env['op.faculty'].sudo().search([], order='name')]
+        if scope['staff'] else [],
     }
 
 

@@ -71,6 +71,7 @@ def _card(env, card, course, subject, year, chapters, books, sections):
         'theory_marks': card.theory_marks or None if card else None,
         'internal_marks': card.internal_marks or None if card else None,
         'exam_date': date_str(card.exam_date) if card else None,
+        'exam_weekday': card.exam_date.strftime('%A') if card and card.exam_date else None,
         'description': card.description or None if card else None,
         'topics': [{'id': c.id, 'name': c.name, 'code': c.code or None, 'done': c.id in done} for c in chapters],
         'chapter_count': len(chapters),
@@ -138,12 +139,30 @@ def curriculum_cards(env, kwargs):
     cards.sort(key=lambda c: (c['class']['name'] or '', c['subject']['name'] or ''))
     options = {
         'academic_years': [ref(y) for y in env['op.academic.year'].sudo().search([], order='start_date desc')],
-        'classes': sorted({(c['class']['id'], c['class']['name']) for c in cards}, key=lambda x: x[1] or ''),
-        'subjects': sorted({(c['subject']['id'], c['subject']['name']) for c in cards}, key=lambda x: x[1] or ''),
     }
-    options['classes'] = [{'id': i, 'name': n} for i, n in options['classes']]
-    options['subjects'] = [{'id': i, 'name': n} for i, n in options['subjects']]
+    options.update(_curriculum_options(env, year, taught, filters['class_id']))
     return cards, dict(options, academic_year=ref(year)), None
+
+
+def _curriculum_options(env, year, taught, course):
+    """The Class and Subject dropdowns, whatever is picked: the classes you
+    teach (the office: every class), and the subjects of the picked class
+    (or of them all)."""
+    Course, Subject = env['op.course'].sudo(), env['op.subject'].sudo()
+    if taught is not None:
+        classes = Course.browse({c for c, _s in taught})
+        subjects = Subject.browse({s for c, s in taught if not course or c == course.id})
+    else:
+        classes = Course.search([])
+        domain = [('class_id', '=', course.id)] if course else []
+        year_domain = [('academic_year_id', 'in', [year.id, False])] if year else []
+        subjects = env['bxi.curriculum.subject'].sudo().search(domain + year_domain).subject_id
+        subjects |= env['bxi.syllabus.chapter'].sudo().search(
+            domain + ([('academic_year_id', '=', year.id)] if year else [])).subject_id
+    return {
+        'classes': [ref(c) for c in classes.sorted(lambda c: (c.name or '', c.id))],
+        'subjects': [ref(s) for s in subjects.sorted(lambda s: (s.name or '', s.id))],
+    }
 
 
 def _curriculum_subject_dict(card):

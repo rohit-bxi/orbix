@@ -11,6 +11,8 @@ KINDS = [
     ('lesson_plan', 'AI Lesson Planner'),
     ('assignment', 'Assignment Generator'),
     ('notes', 'Auto Notes'),
+    ('strategies', 'Teaching Strategies'),
+    ('questions', 'Generate Questions'),
 ]
 SAVED_AS = [('lesson_plan', 'Lesson Plan'), ('assignment', 'Assignment'), ('note', 'Notes')]
 

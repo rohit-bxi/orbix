@@ -583,3 +583,156 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         hub = self._ok(self._get('/api/v1/teacher/assessment-hub'))
         self.assertEqual([t['key'] for t in hub['tiles']], [
             'assignment_generator', 'submissions', 'instant_report', 'exam_management', 'performance'])
+
+    # -- 2026-12-08 screen gaps ------------------------------------------------------------
+
+    def test_my_classes_badges_room_search_and_student_filters(self):
+        upcoming = self.env['op.batch'].create({
+            'name': 'Tsc 7 C', 'code': 'TSC-7C', 'course_id': self.course.id,
+            'start_date': self.today + timedelta(days=30), 'end_date': '2032-12-31'})
+        timetable = self.env['bxi.timetable'].create({'course_id': self.course.id, 'batch_id': upcoming.id})
+        self.env['bxi.timetable.line'].create({'timetable_id': timetable.id, 'day': 'tuesday',
+                                              'timing_id': self.timing.id, 'subject_id': self.maths.id,
+                                              'teacher_id': self.faculty.id})
+        room = self.env['op.classroom'].create({'name': 'Room 301', 'code': 'TSC-301', 'capacity': 40})
+        self._period(fields.Datetime.now() - timedelta(days=2)).classroom_id = room
+        hw = self._homework(fields.Datetime.now() + timedelta(days=1))
+        hw.write({'name': 'Quadratic Equations Practice', 'bxi_chapter': 'Chapter 4 - Exercise 4.2'})
+        self.students[0].email = 'tsc0@school.test'
+        line = self._hand_in(hw, self.students[0])
+        line.write({'marks': 19})
+        line.act_accept()
+
+        data = self._ok(self._get('/api/v1/teacher/my-classes'))
+        cards = {c['section']['id']: c for c in data['classes']}
+        self.assertEqual((cards[self.batch.id]['section_status'], cards[upcoming.id]['section_status']),
+                         ('active', 'upcoming'))
+        self.assertEqual(cards[upcoming.id]['section_status_label'], 'Upcoming')
+        self.assertEqual(cards[upcoming.id]['start_date'], str(upcoming.start_date))
+        self.assertEqual(cards[self.batch.id]['room'], {'id': room.id, 'name': 'Room 301'})
+        self.assertEqual((cards[self.batch.id]['average_pct'], cards[self.batch.id]['average_score']), (95.0, 9.5))
+        only = self._ok(self._get('/api/v1/teacher/my-classes?section_status=upcoming'))['classes']
+        self.assertEqual([c['section']['id'] for c in only], [upcoming.id])
+        self._error(self._get('/api/v1/teacher/my-classes?section_status=soon'), 400, 'invalid_section_status')
+        found = self._ok(self._get('/api/v1/teacher/my-classes?q=quadratic'))['classes']
+        self.assertEqual([c['section']['id'] for c in found], [self.batch.id])
+        self.assertEqual(found[0]['matching_assignments'][0]['id'], hw.id)
+
+        detail = self._ok(self._get('/api/v1/teacher/my-classes/%d?subject_id=%d' % (self.batch.id, self.maths.id)))
+        self.assertEqual(detail['recent_assignments'][0]['chapter'], 'Chapter 4 - Exercise 4.2')
+        view_all = detail['all_assignments']
+        listed = self._ok(self._get('%s?batch_id=%d&subject_id=%d' % (
+            view_all['path'], view_all['query']['batch_id'], view_all['query']['subject_id'])))
+        self.assertEqual([a['id'] for a in listed['assignments']], [hw.id])
+        self.assertEqual(self._ok(self._get('/api/v1/assignments?section_id=%d' % upcoming.id))['assignments'], [])
+
+        url = '/api/v1/teacher/my-classes/%d/students' % self.batch.id
+        rows = self._ok(self._get(url))['students']
+        first = next(r for r in rows if r['id'] == self.students[0].id)
+        self.assertEqual((first['email'], first['average_score']), ('tsc0@school.test', 9.5))
+        self.assertEqual(first['profile_path'], '/api/v1/students/%d/profile' % self.students[0].id)
+        top = self._ok(self._get(url + '?filter=top_performers'))
+        self.assertEqual([r['id'] for r in top['students']], [self.students[0].id])
+        self.assertEqual(top['filter'], 'top_performers')
+        self.assertEqual([r['id'] for r in self._ok(self._get(url + '?q=tsc0@school'))['students']],
+                         [self.students[0].id])
+        self._error(self._get(url + '?filter=best'), 400, 'invalid_filter')
+
+    def test_generator_form_options_question_types_and_form_template(self):
+        options = self._ok(self._get('/api/v1/teacher/assignment-generator/options'))
+        self.assertEqual([c['id'] for c in options['classes']], [self.course.id])
+        subject = options['classes'][0]['subjects'][0]
+        self.assertEqual((subject['id'], subject['chapters'][0]['id']), (self.maths.id, self.chapter.id))
+        self.assertEqual(options['classes'][0]['sections'], [{'id': self.batch.id, 'name': 'Tsc 7 A'}])
+        self.assertEqual({t['key']: t['default_count'] for t in options['question_types']}['true_false'], 5)
+        self._error(self._get('/api/v1/teacher/assignment-generator/options', 'tsc_parent', 'ParentPass1!'),
+                    403, 'forbidden')
+
+        form = {'class_id': self.course.id, 'subject_id': self.maths.id, 'title': 'Quadratic Equations Practice',
+                'topic': 'Algebra - Quadratic Equations', 'learning_objectives': 'Solve by factorising',
+                'difficulty': 'Easy', 'total_marks': 100, 'duration': 60,
+                'question_types': ['mcq', 'short_answer', 'true_false'],
+                'question_counts': {'mcq': 5, 'short_answer': 3, 'long_answer': 2}}
+        template = self._ok(self._post('/api/v1/teacher/assignment-templates', form), 201)
+        self.assertEqual(template['question_counts'], {'mcq': 5, 'short_answer': 3, 'true_false': 5},
+                         'An unticked type is left out; a ticked one without a count gets its default.')
+        self.assertEqual((template['is_template'], template['needs_generation'], template['difficulty']),
+                         (True, True, 'easy'))
+        self.assertEqual(template['learning_objectives'], 'Solve by factorising')
+        self.assertEqual(self._ok(self._get('/api/v1/teacher/assignment-templates'))['templates'][0]['id'],
+                         template['id'])
+        self._error(self._post('/api/v1/teacher/assignment-templates', dict(form, question_types=[])), 400,
+                    'invalid_question_types')
+        self._error(self._post('/api/v1/teacher/assignment-templates', dict(form, question_types=['essay'])), 400,
+                    'invalid_question_types')
+        self._error(self._post('/api/v1/teacher/assignment-templates', form, 'tsc_other', 'OtherPass1!'), 403,
+                    'not_your_subject')
+
+        draft = self._ok(self._post('/api/v1/teacher/assignment-templates/%d/use' % template['id'],
+                                    {'section_ids': [self.batch.id]}), 201)
+        self.assertTrue(draft['needs_generation'])
+        calls = self._ai([[{'question_type': 'mcq', 'question_text': 'Roots of x^2-1?', 'options': [
+            {'option_text': '1 and -1', 'is_correct': True}, {'option_text': '0', 'is_correct': False}]}]])
+        made = self._ok(self._post('/api/v1/teacher/assignment-generator/%d/regenerate' % draft['id'],
+                                   {'question_types': ['mcq'], 'question_counts': {'mcq': 1}}))
+        self.assertEqual((made['needs_generation'], len(made['questions'])), (False, 1))
+        self.assertIn('Solve by factorising', calls[0][-1]['content'])
+
+    def test_ai_home_and_new_chat_kinds(self):
+        home = self._ok(self._get('/api/v1/teacher/ai/home'))
+        self.assertEqual([c['key'] for c in home['cards']],
+                         ['lesson_plans', 'assignment_ideas', 'teaching_strategies', 'generate_questions'])
+        self.assertEqual(home['cards'][2]['start_chat']['body'], {'kind': 'strategies'})
+        self._error(self._get('/api/v1/teacher/ai/home', 'tsc_parent', 'ParentPass1!'), 403, 'forbidden')
+        calls = self._ai(['Try think-pair-share.', '1. 2 + 2 = ? (1 mark) Answer: 4'])
+        for kind, words in (('strategies', 'teaching strategies'), ('questions', 'answer key')):
+            chat = self._ok(self._post('/api/v1/teacher/ai/conversations',
+                                       {'kind': kind, 'message': 'Help me with fractions'}), 201)
+            self.assertEqual(chat['kind'], kind)
+        self.assertIn('teaching strategies', calls[0][0]['content'])
+        self.assertIn('answer key', calls[1][0]['content'])
+        listed = self._ok(self._get('/api/v1/teacher/ai/conversations?kind=strategies'))['conversations']
+        self.assertEqual(len(listed), 1)
+
+    def test_teacher_notification_quick_actions(self):
+        self._homework(fields.Datetime.now() + timedelta(days=1))
+        closed = self._homework(fields.Datetime.now() - timedelta(days=2))
+        line = self._hand_in(closed, self.students[0], fields.Datetime.now() - timedelta(days=3))
+        line.write({'marks': 10})
+        line.act_accept()
+        waiting = self._homework(fields.Datetime.now() - timedelta(days=3))
+        self._hand_in(waiting, self.students[1], fields.Datetime.now() - timedelta(days=4))
+        quick = self._ok(self._get('/api/v1/notifications/counts'))['quick_actions']
+        self.assertEqual((quick['assignments_due_soon'], quick['completed_tasks']), (1, 1))
+        self.assertEqual(quick['submissions_to_review'], 1)
+
+    def test_curriculum_dropdowns_keep_every_choice(self):
+        science = self.env['op.subject'].create({'name': 'Tsc Science', 'code': 'TSC-S'})
+        timetable = self.env['bxi.timetable'].search([('batch_id', '=', self.batch.id)])
+        self.env['bxi.timetable.line'].create({'timetable_id': timetable.id, 'day': 'wednesday',
+                                              'timing_id': self.timing.id, 'subject_id': science.id,
+                                              'teacher_id': self.faculty.id})
+        board = self.env['bxi.board'].create({'name': 'Tsc Board 2'})
+        curriculum = self.env['bxi.curriculum'].create({'name': 'Tsc Cur 2', 'board_id': board.id,
+                                                        'description': 'x', 'class_ids': [(6, 0, self.course.ids)]})
+        self.env['bxi.curriculum.subject'].create({
+            'curriculum_id': curriculum.id, 'class_id': self.course.id, 'subject_id': self.maths.id,
+            'academic_year_id': self.year.id, 'code': '041', 'exam_duration': 180, 'total_marks': 80,
+            'exam_date': '2027-03-10'})
+        data = self._ok(self._get('/api/v1/teacher/curriculum?subject_id=%d&class_id=%d' % (
+            self.maths.id, self.course.id)))
+        self.assertEqual([c['subject']['id'] for c in data['cards']], [self.maths.id])
+        self.assertEqual(data['cards'][0]['exam_weekday'], 'Wednesday')
+        self.assertEqual({s['id'] for s in data['filters']['subjects']}, {self.maths.id, science.id},
+                         'Picking a subject keeps the other subjects in the dropdown.')
+        self.assertEqual([c['id'] for c in data['filters']['classes']], [self.course.id])
+        office = self._ok(self._get('/api/v1/teacher/curriculum?class_id=%d' % self.course.id,
+                                    'tsc_coord', 'CoordPass1!'))
+        self.assertIn(self.course.id, [c['id'] for c in office['filters']['classes']])
+        self.assertIn(self.maths.id, [s['id'] for s in office['filters']['subjects']])
+
+    def test_planner_teacher_picker(self):
+        office = self._ok(self._get('/api/v1/planner/overview', 'tsc_coord', 'CoordPass1!'))
+        self.assertIn(self.faculty.id, [t['id'] for t in office['filters']['teachers']])
+        mine = self._ok(self._get('/api/v1/planner/overview'))
+        self.assertEqual(mine['filters']['teachers'], [])

@@ -153,6 +153,25 @@ def _teacher_quick_actions(env):
     }
 
 
+def _teacher_task_counts(env, teacher):
+    """A teacher's Assignments and Completed quick actions: their published
+    homework due in the next two days, and their homework that closed in
+    the last 30 days (past due, or marked finished) with every hand-in
+    reviewed."""
+    now = fields.Datetime.now()
+    Assignment = env['op.assignment'].sudo()
+    due_soon = Assignment.search_count([
+        ('faculty_id', '=', teacher.id), ('state', '=', 'publish'),
+        ('submission_date', '>=', now), ('submission_date', '<=', now + timedelta(days=2))])
+    closed = Assignment.search([
+        ('faculty_id', '=', teacher.id), ('state', 'in', ('publish', 'finish')),
+        ('submission_date', '>=', now - timedelta(days=30)),
+        '|', ('state', '=', 'finish'), ('submission_date', '<', now)])
+    waiting = set(env['op.assignment.sub.line'].sudo().search(
+        [('assignment_id', 'in', closed.ids), ('state', '=', 'submit')]).assignment_id.ids)
+    return {'assignments_due_soon': due_soon, 'completed_tasks': len([a for a in closed if a.id not in waiting])}
+
+
 class BxiApiSupportNotificationController(http.Controller):
 
     @http.route('/api/v1/devices/register', type='http', auth='public', methods=['POST'], csrf=False)
@@ -218,7 +237,9 @@ class BxiApiSupportNotificationController(http.Controller):
         (unread absence / fee / security, and unread "due soon" reminders
         for homework still to hand in), achievements (unread), and - for
         a student (or a one-child parent) - homework due within two days
-        and homework completed."""
+        and homework completed; for a teacher, their homework due within two
+        days and their homework closed in the last 30 days with every
+        hand-in reviewed."""
         Notification = request.env['bxi.notification'].sudo()
         mine = [('user_id', '=', request.env.user.id)]
         tabs = {tab: Notification.search_count(mine + _tab_domain(tab)) for tab in TAB_NAMES}
@@ -240,6 +261,8 @@ class BxiApiSupportNotificationController(http.Controller):
                 1 for a, _sub, status in tasks
                 if status in ('due_today', 'upcoming') and a.submission_date and a.submission_date <= soon])
             quick['completed_tasks'] = len([1 for _a, _sub, status in tasks if status == 'completed'])
+        elif get_own_faculty(request.env):
+            quick.update(_teacher_task_counts(request.env, get_own_faculty(request.env)))
         quick.update(_teacher_quick_actions(request.env))
         return api_response({'all': Notification.search_count(mine), 'unread': Notification.search_count(unread),
                              'tabs': tabs, 'quick_actions': quick})
