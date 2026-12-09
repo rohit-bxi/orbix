@@ -7,7 +7,7 @@ digital library and the admission application."""
 import base64
 from datetime import timedelta
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.tests import tagged
 
 from odoo.addons.mail.tests.common import mail_new_test_user
@@ -391,6 +391,28 @@ class TestStudentAppApi(ApiSupportHttpCase):
 
     # -- 2026-12-08: Task Details resources, Ask Question, Send Message, Notes, announcements -----
 
+    def test_homework_files_and_resources_added_in_the_back_office(self):
+        """The homework form's Attachments & Resources tab stores ir.attachment
+        on the homework, which Get Homework lists."""
+        homework = self._homework('SA Back Office Set', fields.Datetime.now() + timedelta(days=4))
+        homework.write({
+            'bxi_file_ids': [Command.create({'name': 'Worksheet.pdf', 'datas': PDF, 'description': 'Worksheet'})],
+            'bxi_link_ids': [Command.create({'name': 'Khan Academy', 'url': 'https://www.khanacademy.org/math',
+                                             'description': 'Practice'})],
+        })
+        stored = self.env['ir.attachment'].search([('res_model', '=', 'op.assignment'), ('res_id', '=', homework.id)])
+        self.assertEqual(sorted(stored.mapped('type')), ['binary', 'url'])
+        self.assertEqual((homework.bxi_file_ids.name, homework.bxi_link_ids.name), ('Worksheet.pdf', 'Khan Academy'))
+        detail = self._data(self._get('/api/v1/assignments/%s' % homework.id))
+        self.assertEqual([(a['name'], a['kind'], a['description']) for a in detail['files']],
+                         [('Worksheet.pdf', 'pdf', 'Worksheet')])
+        self.assertEqual([(a['name'], a['kind'], a['url']) for a in detail['resources']],
+                         [('Khan Academy', 'link', 'https://www.khanacademy.org/math')])
+        self.assertEqual(self._get(detail['files'][0]['url']).status_code, 200)
+        # Removing a line in the form removes the file from the app.
+        homework.write({'bxi_link_ids': [Command.delete(homework.bxi_link_ids.id)]})
+        self.assertEqual(self._data(self._get('/api/v1/assignments/%s' % homework.id))['resources'], [])
+
     def test_task_details_resources_and_contact(self):
         homework = self._homework('SA Quadratic Set', fields.Datetime.now() + timedelta(days=4))
         url = '/api/v1/assignments/%s' % homework.id
@@ -423,6 +445,10 @@ class TestStudentAppApi(ApiSupportHttpCase):
 
         detail = self._data(self._get(url))
         self.assertEqual(detail['instructions'], 'Submit your solutions as a PDF.')
+        # The same section split: files apart from resources (links).
+        self.assertEqual(([a['name'] for a in detail['files']], [a['name'] for a in detail['resources']]),
+                         (['Problem Set.pdf'], ['Tutorial Video']))
+        self.assertEqual(len(detail['attachments']), 2)
         self.assertEqual(self._get(pdf['url']).status_code, 200)
         self._error(self._get('/api/v1/assignments/attachments/%s' % video['id']), 400, 'is_link')
         contact = detail['teacher_contact']

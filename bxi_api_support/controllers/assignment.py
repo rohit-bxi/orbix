@@ -224,7 +224,13 @@ def _assignment_dict(assignment, submission=None, detail=False):
         data['my_submission'] = _submission_dict(submission)
     if detail:
         data['description'] = assignment.description
-        data['attachments'] = _attachment_list(assignment)
+        # "Attachments & Resources": `attachments` is the whole section;
+        # `files` (documents, pictures) and `resources` (links: a video, a
+        # site) are the same items split for screens that show them apart.
+        items = _attachment_list(assignment)
+        data['attachments'] = items
+        data['files'] = [item for item in items if not item['is_link']]
+        data['resources'] = [item for item in items if item['is_link']]
         # Task Details (bxi_student_learning).
         data.update({
             'chapter': assignment.bxi_chapter or None,

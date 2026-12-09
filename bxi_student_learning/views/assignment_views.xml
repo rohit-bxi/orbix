@@ -22,6 +22,27 @@
                     <label for="bxi_instructions"/>
                     <field name="bxi_instructions" placeholder="How to hand it in"/>
                 </page>
+                <!-- Shown in the app's Task Details under "Attachments & Resources". -->
+                <page name="bxi_attachments_resources" string="Attachments &amp; Resources">
+                    <label for="bxi_file_ids"/>
+                    <field name="bxi_file_ids">
+                        <list editable="bottom">
+                            <field name="datas" filename="name" string="File" required="1"/>
+                            <field name="name" string="File Name"/>
+                            <field name="description" string="Label" placeholder="e.g. Worksheet"/>
+                            <field name="file_size" string="Size" widget="binary_size" optional="show"/>
+                        </list>
+                    </field>
+                    <label for="bxi_link_ids"/>
+                    <field name="bxi_link_ids">
+                        <list editable="bottom">
+                            <field name="name" string="Title" required="1"/>
+                            <field name="url" string="Link" widget="url" required="1"
+                                   placeholder="https://www.youtube.com/..."/>
+                            <field name="description" string="Label" placeholder="e.g. 15:30 Explanation"/>
+                        </list>
+                    </field>
+                </page>
             </xpath>
         </field>
     </record>

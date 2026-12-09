@@ -82,6 +82,18 @@ class TestAiClient(TransactionCase):
         text = 'Sure, here are the questions:\n[{"a": 1}]\nLet me know if you need more!'
         self.assertEqual(self.client._extract_json(text), [{'a': 1}])
 
+    def test_extract_json_object_with_a_list_inside_and_commentary(self):
+        """A wrapped object is read whole, not as the list inside it (seen
+        on the server: notes came back as their key_points list)."""
+        text = 'Here are the notes:\n{"title": "Quadratics", "key_points": ["Standard form", "Formula"], ' \
+               '"content_html": "<p>ax^2 + bx + c = 0</p>"}\nHope this helps.'
+        self.assertEqual(self.client._extract_json(text), {
+            'title': 'Quadratics', 'key_points': ['Standard form', 'Formula'],
+            'content_html': '<p>ax^2 + bx + c = 0</p>'})
+        # An array of objects with commentary still comes back as the array.
+        text = 'Questions:\n[{"q": "1", "options": ["a", "b"]}, {"q": "2"}]\nDone.'
+        self.assertEqual(self.client._extract_json(text), [{'q': '1', 'options': ['a', 'b']}, {'q': '2'}])
+
     def test_extract_json_salvages_truncated_array(self):
         text = '[{"a": 1}, {"b": 2}, {"c": "unterminated str'
         self.assertEqual(self.client._extract_json(text), [{'a': 1}, {'b': 2}])

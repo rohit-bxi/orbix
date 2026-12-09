@@ -42,3 +42,14 @@ class OpAssignment(models.Model):
     bxi_requirements = fields.Text('Requirements', help='One requirement per line, e.g. "Submit in PDF format".')
     bxi_instructions = fields.Text(
         'Instructions', help='How to hand it in, shown under the description: "Submit your solutions as a PDF...".')
+    # Task Details' "Attachments & Resources", editable in the back office:
+    # the homework's own ir.attachment, files and links (a video, a site),
+    # which the app's homework API lists.
+    bxi_file_ids = fields.One2many(
+        'ir.attachment', 'res_id', string='Files',
+        domain=[('res_model', '=', 'op.assignment'), ('type', '=', 'binary')],
+        context={'default_res_model': 'op.assignment', 'default_type': 'binary'})
+    bxi_link_ids = fields.One2many(
+        'ir.attachment', 'res_id', string='Resources',
+        domain=[('res_model', '=', 'op.assignment'), ('type', '=', 'url')],
+        context={'default_res_model': 'op.assignment', 'default_type': 'url'})
