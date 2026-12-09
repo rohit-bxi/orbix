@@ -312,3 +312,38 @@ class TestTeacherWorkspace(TransactionCase):
         self.assertEqual(len(logs.output), 2)
         self.assertIn('{"title": "x"}', logs.output[0])
         self.assertIn('{"title": "y"}', logs.output[1])
+
+    def test_generate_notes_skips_a_placeholder_body(self):
+        """A body of dots ("<p>...</p>", the requested shape copied) is no
+        body: one under another key name is used, else the notes are made
+        from the summary and key points."""
+        replies = []
+
+        def fake(self_, messages, max_tokens=2000):
+            return replies.pop(0), {}
+
+        spec = {'class_name': 'Class 9', 'subject_name': 'Science', 'topic': 'Atoms', 'format_style': 'bullet'}
+        ai = self.env['bxi.teacher.ai']
+        replies.append(json.dumps({'title': 'Atoms', 'summary': 'All about atoms & ions.', 'content_html': '<p>...</p>',
+                                   'key_points': ['Nucleus', '...', 'Electrons']}))
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake):
+            notes = ai.generate_notes(spec)
+        self.assertEqual(notes['key_points'], ['Nucleus', 'Electrons'])
+        self.assertEqual(notes['content_html'],
+                         '<p>All about atoms &amp; ions.</p><ul><li>Nucleus</li><li>Electrons</li></ul>')
+        replies.append(json.dumps({'title': 'Atoms', 'summary': '-', 'content_html': '<p>…</p>',
+                                   'body': '<h2>Atoms</h2><p>Tiny.</p>'}))
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake):
+            notes = ai.generate_notes(spec)
+        self.assertEqual((notes['content_html'], notes['summary']), ('<h2>Atoms</h2><p>Tiny.</p>', ''))
+        # Only a list of points: the notes are those points.
+        replies.append(json.dumps(['Standard form: ax\u00b2 + bx + c = 0', 'Factorise']))
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake):
+            notes = ai.generate_notes(spec)
+        self.assertEqual(notes['content_html'], '<ul><li>Standard form: ax\u00b2 + bx + c = 0</li><li>Factorise</li></ul>')
+        # Nothing with words in it at all: asked again, then refused.
+        replies[:] = [json.dumps({'content_html': '<p>...</p>', 'summary': '...'})] * 2
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake), self.assertRaises(UserError), \
+                self.assertLogs('odoo.addons.bxi_teacher_workspace.models.ai_writer', 'WARNING'):
+            ai.generate_notes(spec)
+        self.assertFalse(replies)
