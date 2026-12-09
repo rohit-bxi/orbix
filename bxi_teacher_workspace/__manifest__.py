@@ -2,7 +2,7 @@
 
 {
     'name': 'Teacher Workspace',
-    'version': '19.0.1.2.1',
+    'version': '19.0.1.2.2',
     'category': 'Education',
     'summary': 'AI assistant, assignment generator, auto notes, visual content and review tools for teachers',
     'description': """

@@ -196,27 +196,44 @@ def parse_question(item, qtype=None):
 
 
 
+def _has_text(value):
+    """Whether a string holds words, not just tags, dots or dashes: a
+    model that copies the requested shape sometimes fills it with
+    "<p>...</p>"."""
+    return isinstance(value, str) and bool(re.search(r'\w', re.sub(r'<[^>]*>', ' ', value)))
+
+
 def _notes_shape(data):
     """The notes object from the AI's JSON, with its keys under the names
-    generate_notes expects, or None when it holds no notes."""
-    if isinstance(data, list) and len(data) == 1:
+    generate_notes expects, or None when it holds no notes. A body or
+    summary with no words in it counts as missing."""
+    if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
         data = data[0]
+    if isinstance(data, list) and data and all(isinstance(p, str) for p in data):
+        # Only the points, as a plain list ("Standard form: ...", ...).
+        data = {'key_points': data}
     if not isinstance(data, dict):
         return None
     if isinstance(data.get('notes'), dict):
         data = dict(data['notes'], **{k: v for k, v in data.items() if k != 'notes'})
-    aliases = {'content_html': ('content', 'html', 'notes', 'body', 'notes_html'),
-               'key_points': ('points', 'keypoints', 'key_takeaways', 'highlights'),
-               'summary': ('overview', 'description')}
     data = dict(data)
-    for key, others in aliases.items():
-        if not data.get(key):
-            data[key] = next((data[o] for o in others if data.get(o)), None)
-    if not isinstance(data.get('content_html'), str):
-        data['content_html'] = None
-    if not isinstance(data.get('summary'), str):
-        data['summary'] = None
-    return data if (data['content_html'] or data['summary']) else None
+    for key, others in (('content_html', ('content', 'html', 'notes', 'body', 'notes_html')),
+                        ('summary', ('overview', 'description'))):
+        data[key] = next((data[k] for k in (key,) + others if _has_text(data.get(k))), None)
+    points = data.get('key_points') or next(
+        (data[k] for k in ('points', 'keypoints', 'key_takeaways', 'highlights') if data.get(k)), None)
+    data['key_points'] = [str(p).strip() for p in points if _has_text(str(p))] if isinstance(points, list) else []
+    return data if (data['content_html'] or data['summary'] or data['key_points']) else None
+
+
+def _notes_body(summary, points):
+    """Notes HTML made from the summary and key points, for a reply that
+    sent those but no body."""
+    html = '<p>%s</p>' % escape(summary) if summary else ''
+    if points:
+        html += '<ul>%s</ul>' % ''.join('<li>%s</li>' % escape(p) for p in points)
+    return html
+
 
 class BxiTeacherAi(models.AbstractModel):
     _name = 'bxi.teacher.ai'
@@ -514,10 +531,10 @@ class BxiTeacherAi(models.AbstractModel):
                             attempt + 1, json.dumps(reply, ensure_ascii=False, default=str)[:500])
         else:
             raise UserError(_('The AI service response could not be understood as notes.'))
-        points = data.get('key_points') or []
+        summary = (data['summary'] or '').strip()
         return {
             'title': str(data.get('title') or spec.get('topic') or _('Notes')).strip()[:200],
-            'summary': str(data.get('summary') or '').strip(),
-            'key_points': [str(p).strip() for p in points if str(p).strip()] if isinstance(points, list) else [],
-            'content_html': str(data.get('content_html') or ''),
+            'summary': summary,
+            'key_points': data['key_points'],
+            'content_html': data['content_html'] or _notes_body(summary, data['key_points']),
         }
