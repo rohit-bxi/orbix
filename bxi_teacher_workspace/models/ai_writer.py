@@ -504,10 +504,14 @@ class BxiTeacherAi(models.AbstractModel):
         # A reply in another shape (other key names, a list around the
         # object) is read when it can be, else asked for once more.
         for attempt in range(ATTEMPTS):
-            data = _notes_shape(self._ask_json('\n'.join(prompt), max_tokens=5000))
+            reply = self._ask_json('\n'.join(prompt), max_tokens=5000)
+            data = _notes_shape(reply)
             if data:
                 break
-            _logger.info('The AI answered notes in an unexpected shape (attempt %d).', attempt + 1)
+            # What came back, so a rejected reply can be told apart later
+            # (other key names, a cut-off draft, a scrap of its reasoning).
+            _logger.warning('The AI answered notes in an unexpected shape (attempt %d): %s',
+                            attempt + 1, json.dumps(reply, ensure_ascii=False, default=str)[:500])
         else:
             raise UserError(_('The AI service response could not be understood as notes.'))
         points = data.get('key_points') or []
