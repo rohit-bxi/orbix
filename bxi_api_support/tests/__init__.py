@@ -69,3 +69,4 @@ from . import test_planner_api
 from . import test_teacher_screens_api
 from . import test_teacher_attendance_api
 from . import test_teacher_library_api
+from . import test_teacher_calendar_api

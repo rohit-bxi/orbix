@@ -15,7 +15,9 @@ from .common import (
     date_str, get_viewable_student, parse_pagination, ref, running_enrollment, safe_create, school_context,
     section_label, session_students, json_body,
 )
-from .teacher_insights import teacher_scope, teaching_pairs
+from .academic_admin import _school_tz
+from .teacher_attendance import holiday_days
+from .teacher_insights import teacher_scope, teacher_sections, teaching_pairs
 
 ACTIVITY_MANAGER_GROUPS = ('openeducat_activity.group_activity_manager', 'openeducat_activity.group_activity_user')
 
@@ -90,15 +92,34 @@ class BxiApiSupportTeacherController(http.Controller):
             end = fields.Date.to_date(date_to) if date_to else start + timedelta(days=6)
         except ValueError:
             return api_error('date_from/date_to must be YYYY-MM-DD.', status=400, code='invalid_date')
-        sessions = request.env['op.session'].sudo().search([
+        if end < start or (end - start).days > 92:
+            return api_error('date_to must be on or after date_from, 93 days at most.', status=400,
+                             code='invalid_date')
+        env = request.env
+        all_sessions = env['op.session'].sudo().search([
             ('faculty_id', '=', faculty.id), ('session_date', '>=', start), ('session_date', '<=', end),
-            ('state', '!=', 'cancel'),
         ], order='start_datetime')
-        weekly = request.env['bxi.timetable.line'].sudo().search([('teacher_id', '=', faculty.id)])
+        sessions = all_sessions.filtered(lambda s: s.state != 'cancel')
+        weekly = env['bxi.timetable.line'].sudo().search([('teacher_id', '=', faculty.id)])
+        tz = _school_tz(env(su=True))
+        holidays = holiday_days(env, tz, start, end, teacher_sections(env, faculty).course_id)
+        today = fields.Date.context_today(faculty)
+        days, day = [], start
+        while day <= end:
+            days.append({'date': date_str(day), 'weekday': day.strftime('%a'), 'is_today': day == today,
+                         'is_holiday': day in holidays, 'holiday': holidays.get(day),
+                         'periods': len(sessions.filtered(lambda s, d=day: s.session_date == d))})
+            day += timedelta(days=1)
         return api_response({
             'date_from': date_str(start),
             'date_to': date_str(end),
-            'periods': [_period_dict(s) for s in sessions],
+            'periods': [dict(_period_dict(s), on_holiday=s.session_date in holidays) for s in sessions],
+            # Each day: today, holiday (with its name) - the greyed-out
+            # column - and how many periods it has.
+            'days': days,
+            # Periods called off (shown struck through); not in `periods`.
+            'cancelled_periods': [dict(_period_dict(s), on_holiday=s.session_date in holidays)
+                                  for s in all_sessions - sessions],
             # The recurring weekly pattern, for days whose periods haven't
             # been generated yet.
             'weekly': [{

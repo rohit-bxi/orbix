@@ -2,7 +2,7 @@
 
 {
     'name': 'Teacher Workspace',
-    'version': '19.0.1.2.2',
+    'version': '19.0.1.3.0',
     'category': 'Education',
     'summary': 'AI assistant, assignment generator, auto notes, visual content and review tools for teachers',
     'description': """
@@ -50,6 +50,7 @@
         'report/assignment_paper.xml',
         'report/instant_report.xml',
         'report/curriculum_report.xml',
+        'report/teacher_timetable.xml',
         'views/curriculum_subject_views.xml',
         'views/visual_content_views.xml',
         'views/ai_views.xml',

@@ -67,13 +67,14 @@ def _local_date(tz, value):
 
 def holiday_days(env, tz, first, last, course=None):
     """{day: holiday name} of the school's holidays first..last (those for
-    some classes only count when `course` is one of them)."""
+    some classes only count when `course` - one class or several - is one
+    of them)."""
     start, end = _utc_bounds(tz, first, last)
     days = {}
     for leave in env['resource.calendar.leaves'].sudo().search([
             ('resource_id', '=', False), ('date_from', '<=', end), ('date_to', '>=', start),
             ('company_id', 'in', [False, env.company.id])]):
-        if leave.bxi_class_ids and (not course or course not in leave.bxi_class_ids):
+        if leave.bxi_class_ids and (not course or not course & leave.bxi_class_ids):
             continue
         day, stop = max(_local_date(tz, leave.date_from), first), min(_local_date(tz, leave.date_to), last)
         while day <= stop:

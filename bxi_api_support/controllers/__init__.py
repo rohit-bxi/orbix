@@ -78,3 +78,4 @@ from . import teacher_ai
 from . import teacher_generator
 from . import teacher_content
 from . import teacher_attendance
+from . import teacher_calendar
