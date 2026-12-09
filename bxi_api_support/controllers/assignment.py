@@ -15,6 +15,7 @@ from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, call_action, parse_int, parse_request, require_auth,
 )
 
+from .teacher_insights import homework_stats
 from .common import (
     teacher_permission, atomic, parse_datetime, resolve_record,
     date_str, get_app_student, get_viewable_student, parse_ids, parse_pagination, ref, running_enrollment, safe_create,
@@ -269,8 +270,9 @@ def _student_tasks(student, extra_domain=None):
     Assignment = request.env['op.assignment'].sudo()
     assignments = Assignment.search([('allocation_ids', 'in', student.id), ('state', 'in', FAMILY_VISIBLE_STATES)]
                                     + list(extra_domain or []), order='submission_date desc, id desc')
+    # Oldest first, so a homework's latest submission is the one kept.
     submissions = {sub.assignment_id.id: sub for sub in request.env['op.assignment.sub.line'].sudo().search([
-        ('assignment_id', 'in', assignments.ids), ('student_id', '=', student.id)], order='id desc')}
+        ('assignment_id', 'in', assignments.ids), ('student_id', '=', student.id)], order='id')}
     now, today = fields.Datetime.now(), fields.Date.context_today(Assignment)
     return [(a, submissions.get(a.id), _task_status(a, submissions.get(a.id), now, today)) for a in assignments]
 
@@ -287,7 +289,7 @@ def _task_counts(tasks):
 def _own_submission(assignment, student):
     return request.env['op.assignment.sub.line'].sudo().search([
         ('assignment_id', '=', assignment.id), ('student_id', '=', student.id),
-    ], limit=1)
+    ], order='id desc', limit=1)
 
 
 class BxiApiSupportAssignmentController(http.Controller):
@@ -302,9 +304,11 @@ class BxiApiSupportAssignmentController(http.Controller):
         parent's own login): published homework with `my_submission` and
         `task_status`, `counts` for the Tasks header, and filters subject_id,
         due=today|week and status=overdue|due_today|upcoming|completed
-        (state=pending still works). Teacher view (no student): the
-        teacher's own assignments (managers: all), ?state=draft|publish|...,
-        ?batch_id (or section_id), ?subject_id, ?q (title).
+        (state=pending still works). `counts` follow subject_id, due and
+        kind, not status. Teacher view (no student): the teacher's own
+        assignments (managers: all), ?state=draft|publish|..., ?batch_id
+        (or section_id), ?subject_id, ?q (title); each row has
+        submitted / total (students it is set for) / to_review.
         Both: ?kind=project|homework (projects are homework whose type is
         marked Project)."""
         limit, offset, error = parse_pagination(kwargs)
@@ -320,8 +324,8 @@ class BxiApiSupportAssignmentController(http.Controller):
             if error:
                 return error
             tasks = _student_tasks(student, kind_domain)
-            counts = _task_counts(tasks)
-            # The "All Subjects" dropdown: the subjects of the student's tasks.
+            # The "All Subjects" dropdown: the subjects of all the student's
+            # tasks, whatever subject is picked.
             subjects = sorted({a.subject_id for a, _sub, _status in tasks if a.subject_id},
                               key=lambda subject: ((subject.name or '').lower(), subject.id))
             if subject_id:
@@ -336,6 +340,9 @@ class BxiApiSupportAssignmentController(http.Controller):
                 last = today if due == 'today' else today + timedelta(days=6 - today.weekday())
                 tasks = [t for t in tasks if t[0].submission_date and today <= fields.Datetime.context_timestamp(
                     t[0], t[0].submission_date).date() <= last]
+            # The tab badges follow the subject and due filters, not the
+            # status one: picking a tab must not zero the other tabs.
+            counts = _task_counts(tasks)
             if status:
                 if status not in TASK_STATUSES:
                     return api_error('status must be one of %s.' % ', '.join(TASK_STATUSES), status=400,
@@ -378,9 +385,14 @@ class BxiApiSupportAssignmentController(http.Controller):
             domain.append(('name', 'ilike', kwargs['q'].strip()))
         total = Assignment.search_count(domain)
         assignments = Assignment.search(domain, limit=limit, offset=offset)
-        return api_response(
-            {'assignments': [dict(_assignment_dict(a), submission_count=a.assignment_sub_line_count) for a in assignments]},
-            meta={'total': total, 'limit': limit, 'offset': offset})
+        rows = []
+        for assignment in assignments:
+            # Hand-in figures as My Classes shows them: submitted of total
+            # (the students it is set for), to_review (handed in, not marked).
+            stats = homework_stats(request.env, assignment)
+            rows.append(dict(_assignment_dict(assignment), submission_count=assignment.assignment_sub_line_count,
+                             submitted=stats['submitted'], total=stats['expected'], to_review=stats['to_review']))
+        return api_response({'assignments': rows}, meta={'total': total, 'limit': limit, 'offset': offset})
 
     @http.route('/api/v1/assignments/<int:assignment_id>', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
