@@ -15,6 +15,7 @@ from odoo.addons.bxi_api.controllers.auth import (
     api_error, api_file_response, api_response, call_action, parse_int, parse_request, require_auth,
 )
 
+from .file_links import open_file_link, send_attachment, signed_file_link
 from .teacher_insights import homework_stats
 from .common import (
     teacher_permission, atomic, parse_datetime, resolve_record,
@@ -39,6 +40,8 @@ DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'difficulty': 'bxi_difficulty',
 MAX_LINKS = 10
 MAX_LABEL = 120
 VIDEO_HOSTS = ('youtube.com', 'youtu.be', 'vimeo.com')
+# Signed file links of homework and hand-ins (file_links.signed_file_link).
+FILE_LINK_SCOPE = 'bxi_api_support.assignment_file'
 EXCERPT_LENGTH = 300
 
 
@@ -75,16 +78,33 @@ def _attachment_kind(attachment):
     return 'document'
 
 
+def file_link(attachment):
+    """{url, download_url, expires_at} of a homework or hand-in file: full
+    links that open without the login header for an hour (a PDF or a
+    picture shows in the browser / viewer; download_url always downloads).
+    They also work with the header."""
+    link = signed_file_link(FILE_LINK_SCOPE, 'api/v1/assignments/attachments/%s' % attachment.id, attachment.id)
+    return {'url': link['view_url'], 'download_url': link['download_url'], 'expires_at': link['expires_at']}
+
+
 def _attachment_list(record):
-    """Files and links. `url`: the download route of a file (with the
-    login header), the address itself for a link. `description`: the
-    label under the name ("Worksheet", "Explanation")."""
-    return [{
-        'id': a.id, 'name': a.name, 'kind': _attachment_kind(a), 'is_link': a.type == 'url',
-        'mimetype': a.mimetype if a.type != 'url' else None, 'size': a.file_size if a.type != 'url' else None,
-        'description': a.description or None,
-        'url': a.url if a.type == 'url' else '/api/v1/assignments/attachments/%s' % a.id,
-    } for a in _attachments(record)]
+    """Files and links. `url`: for a file, a full signed link that opens
+    without the login header (see file_link); for a link, the address
+    itself. `description`: the label under the name ("Worksheet",
+    "Explanation")."""
+    items = []
+    for a in _attachments(record):
+        item = {
+            'id': a.id, 'name': a.name, 'kind': _attachment_kind(a), 'is_link': a.type == 'url',
+            'mimetype': a.mimetype if a.type != 'url' else None, 'size': a.file_size if a.type != 'url' else None,
+            'description': a.description or None,
+        }
+        if a.type == 'url':
+            item.update(url=a.url, download_url=None, expires_at=None)
+        else:
+            item.update(file_link(a))
+        items.append(item)
+    return items
 
 
 def _parse_links(value):
@@ -468,11 +488,35 @@ class BxiApiSupportAssignmentController(http.Controller):
         return api_response(_submission_dict(submission), status=201)
 
     @http.route('/api/v1/assignments/attachments/<int:attachment_id>', type='http', auth='public', methods=['GET'], csrf=False)
+    def download_attachment(self, attachment_id, token=None, download=None, **kwargs):
+        """With `token` (the signed `url` the homework APIs give): no login
+        header needed, so a browser, web view or PDF viewer can open it.
+        Without: the login header, as before."""
+        if token is None:
+            return self._download_with_header(attachment_id, **kwargs)
+        user, error = open_file_link(FILE_LINK_SCOPE, token, attachment_id)
+        if error:
+            return error
+        request.update_env(user=user.id)
+        attachment, error = self._readable_attachment(attachment_id)
+        if error:
+            return error
+        return send_attachment(attachment, download)
+
     @require_auth
-    def download_attachment(self, attachment_id, student_id=None, **kwargs):
+    def _download_with_header(self, attachment_id, student_id=None, **kwargs):
+        attachment, error = self._readable_attachment(attachment_id)
+        if error:
+            return error
+        return api_file_response(attachment.raw or b'', attachment.name, attachment.mimetype or 'application/octet-stream')
+
+    @staticmethod
+    def _readable_attachment(attachment_id):
+        """(attachment, None) when the caller may open this homework or
+        hand-in file, else (None, error)."""
         attachment = request.env['ir.attachment'].sudo().browse(attachment_id)
         if not attachment.exists() or attachment.res_model not in ('op.assignment', 'op.assignment.sub.line'):
-            return api_error('File not found.', status=404, code='not_found')
+            return None, api_error('File not found.', status=404, code='not_found')
         record = request.env[attachment.res_model].sudo().browse(attachment.res_id)
         assignment = record if attachment.res_model == 'op.assignment' else record.assignment_id
         if not _can_manage(request.env, assignment):
@@ -481,10 +525,10 @@ class BxiApiSupportAssignmentController(http.Controller):
             if attachment.res_model == 'op.assignment.sub.line':
                 allowed = allowed and record.student_id in allowed
             if not allowed:
-                return api_error('Not authorized for this file.', status=403, code='forbidden')
+                return None, api_error('Not authorized for this file.', status=403, code='forbidden')
         if attachment.type == 'url':
-            return api_error('This resource is a link: open its url.', status=400, code='is_link')
-        return api_file_response(attachment.raw or b'', attachment.name, attachment.mimetype or 'application/octet-stream')
+            return None, api_error('This resource is a link: open its url.', status=400, code='is_link')
+        return attachment, None
 
     # -- teacher ------------------------------------------------------------
 

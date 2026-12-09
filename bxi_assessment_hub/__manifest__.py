@@ -4,7 +4,7 @@
 
 {
     'name': 'Assessments & Exams',
-    'version': '19.0.2.0.3',
+    'version': '19.0.2.0.4',
     'category': 'Education',
     'summary': 'Digital exam authoring, AI-generated assignments and auto-grading for teachers',
     'description': """

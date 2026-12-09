@@ -94,6 +94,28 @@ class TestAiClient(TransactionCase):
         text = r'{"a": "line 1\nline 2\t\"q\" C:\\dir caf\u00e9"}'
         self.assertEqual(self.client._extract_json(text), {'a': 'line 1\nline 2\t"q" C:\\dir caf\u00e9'})
 
+    def test_extract_json_reads_common_slips(self):
+        """The usual slips of weaker models (the server log showed a question
+        list the parser gave up on). A raw line break or tab inside a string
+        is read; it used to return the inner options list instead. Trailing
+        commas and Python's True / False / None are mended, only outside
+        strings."""
+        text = '[{"question_text": "Solve x^2 - 5x + 6 = 0.\nShow\tsteps.", ' \
+               '"options": [{"option_text": "2, 3", "is_correct": true}]}]'
+        self.assertIn('\n', text)
+        self.assertEqual(self.client._extract_json(text), [{
+            'question_text': 'Solve x^2 - 5x + 6 = 0.\nShow\tsteps.',
+            'options': [{'option_text': '2, 3', 'is_correct': True}]}])
+        text = 'Here you go:\n[{"question_text": "Is None, True, or False, ]valid?", "options": [' \
+               '{"option_text": "True", "is_correct": True}, {"option_text": "x", "is_correct": False,},], ' \
+               '"note": None,},]'
+        with self.assertLogs('odoo.addons.bxi_assessment_hub.models.ai_client', 'WARNING'):
+            value = self.client._extract_json(text)
+        self.assertEqual(value, [{
+            'question_text': 'Is None, True, or False, ]valid?',
+            'options': [{'option_text': 'True', 'is_correct': True}, {'option_text': 'x', 'is_correct': False}],
+            'note': None}])
+
     def test_extract_json_object_with_a_list_inside_and_commentary(self):
         """A wrapped object is read whole, not as the list inside it (seen
         on the server: notes came back as their key_points list)."""

@@ -103,8 +103,7 @@ def _row(assignment, student, line, enrollment, reminded):
 
 def _submission_detail(line):
     assignment = line.assignment_id
-    attachments = [a if a['is_link'] else dict(a, url='/api/v1/assignments/attachments/%d' % a['id'])
-                   for a in _attachment_list(line)]
+    attachments = _attachment_list(line)
     files = [a for a in attachments if not a['is_link']]
     report_file = next((a for a in files if a['kind'] in REPORT_TYPES), files[0] if files else None)
     return dict(

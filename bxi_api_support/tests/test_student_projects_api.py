@@ -139,9 +139,12 @@ class TestStudentProjectsApi(ApiSupportHttpCase):
         self.assertEqual((detail['status']['key'], detail['can_submit']), ('in_progress', True))
         files = detail['submission']['files']
         self.assertEqual([f['name'] for f in files], ['design.pdf', 'notes.pdf'])
-        self.assertTrue(files[0]['download_url'].startswith('/api/v1/assignments/attachments/'))
+        self.assertIn('/api/v1/assignments/attachments/%s?token=' % files[0]['id'], files[0]['download_url'])
         self.assertEqual(self._get(files[0]['download_url']).status_code, 200)
-        self.assertEqual(self._get(files[0]['download_url'], 'pj_other', 'OtherPass1!').status_code, 403)
+        self.assertEqual(self.url_open(files[0]['download_url']).status_code, 200, 'Opens without the header.')
+        self.assertEqual(self.url_open(files[0]['view_url']).status_code, 200)
+        self.assertEqual(self._get('/api/v1/assignments/attachments/%s' % files[0]['id'],
+                                   'pj_other', 'OtherPass1!').status_code, 403)
         self.assertEqual(self.env['op.assignment.sub.line'].search([('assignment_id', '=', project.id)]).state,
                          'draft', 'A draft is not handed in.')
 

@@ -932,6 +932,7 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         detail = self._ok(self._get('/api/v1/teacher/submissions/%d' % line.id))
         self.assertEqual(detail['report']['text'], 'Our solar oven project.')
         self.assertEqual(detail['report']['file']['id'], report.id)
+        self.assertEqual(self.url_open(detail['report']['file']['url']).status_code, 200, 'Opens without the header.')
         self.assertEqual((detail['download']['file_count'], detail['download']['is_zip']), (2, True))
         self.assertEqual(detail['comment_template'], 'Strengths:\nArea of Improvement:\nSuggestions:')
         resp = self._get(detail['download']['url'])

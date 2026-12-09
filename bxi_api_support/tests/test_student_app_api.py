@@ -6,12 +6,14 @@ doubts, community, careers, study tips, the dashboard, the Info page, the
 digital library and the admission application."""
 import base64
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.tests import tagged
 
 from odoo.addons.mail.tests.common import mail_new_test_user
 
+from ..controllers import file_links
 from .common import ApiSupportHttpCase
 
 PDF = base64.b64encode(b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n').decode()
@@ -475,7 +477,12 @@ class TestStudentAppApi(ApiSupportHttpCase):
         video, pdf = resources['Tutorial Video'], resources['Problem Set.pdf']
         self.assertEqual((video['is_link'], video['url'], video['description'], video['size']),
                          (True, 'https://www.youtube.com/watch?v=abc', '15:30 Explanation', None))
-        self.assertEqual(pdf['url'], '/api/v1/assignments/attachments/%s' % pdf['id'])
+        # A file's url: a full signed link that opens without the login header.
+        self.assertIn('/api/v1/assignments/attachments/%s?token=' % pdf['id'], pdf['url'])
+        self.assertTrue(pdf['url'].startswith('http'))
+        self.assertEqual(pdf['download_url'], pdf['url'] + '&download=1')
+        self.assertTrue(pdf['expires_at'])
+        self.assertEqual((video['download_url'], video['expires_at']), (None, None))
         # A label under a file; a removed link.
         body = self._data(self._post(url + '/update', {
             'attachment_descriptions': {str(pdf['id']): 'Worksheet'},
@@ -496,6 +503,20 @@ class TestStudentAppApi(ApiSupportHttpCase):
         self.assertEqual(len(detail['attachments']), 2)
         self.assertEqual(self._get(pdf['url']).status_code, 200)
         self._error(self._get('/api/v1/assignments/attachments/%s' % video['id']), 400, 'is_link')
+        # Opened as a link (browser, web view, PDF viewer): no login header.
+        file = detail['files'][0]
+        opened = self.url_open(file['url'])
+        self.assertEqual((opened.status_code, opened.headers['Content-Type']), (200, 'application/pdf'), opened.text)
+        self.assertTrue(opened.headers['Content-Disposition'].startswith('inline'))
+        saved = self.url_open(file['download_url'])
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.headers['Content-Disposition'].startswith('attachment'))
+        self._error(self.url_open(file['url'][:-3] + 'abc'), 403, 'invalid_link')
+        self._error(self.url_open(file['url'].replace(
+            '/attachments/%s?' % file['id'], '/attachments/%s?' % video['id'])), 403, 'invalid_link')
+        with patch.object(file_links.time, 'time', return_value=file_links.time.time() + 2 * 3600):
+            self._error(self.url_open(file['url']), 403, 'link_expired')
+        self._error(self.url_open('/api/v1/assignments/attachments/%s' % file['id']), 401, 'unauthorized')
         contact = detail['teacher_contact']
         self.assertEqual((contact['id'], contact['title']), (self.teacher.id, 'SA Mathematics Teacher'))
         self.assertEqual(contact['ask_question']['body'], {'assignment_id': homework.id})
