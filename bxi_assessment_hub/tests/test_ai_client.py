@@ -82,6 +82,18 @@ class TestAiClient(TransactionCase):
         text = 'Sure, here are the questions:\n[{"a": 1}]\nLet me know if you need more!'
         self.assertEqual(self.client._extract_json(text), [{'a': 1}])
 
+    def test_extract_json_keeps_latex_maths(self):
+        """LaTeX in a JSON string is not valid JSON (seen on the server: a
+        question paper lost to one \\( ); it is read with its backslashes."""
+        text = r'[{"question_text": "Solve the quadratic equation \(2x^{2}-8x+6=0\) by factorising.", ' \
+               r'"answer": "\frac{8 \pm \sqrt{16}}{4}, \beta, \underline{x = 1}"}]'
+        self.assertEqual(self.client._extract_json(text), [{
+            'question_text': 'Solve the quadratic equation \\(2x^{2}-8x+6=0\\) by factorising.',
+            'answer': '\\frac{8 \\pm \\sqrt{16}}{4}, \\beta, \\underline{x = 1}'}])
+        # Real escapes are untouched.
+        text = r'{"a": "line 1\nline 2\t\"q\" C:\\dir caf\u00e9"}'
+        self.assertEqual(self.client._extract_json(text), {'a': 'line 1\nline 2\t"q" C:\\dir caf\u00e9'})
+
     def test_extract_json_object_with_a_list_inside_and_commentary(self):
         """A wrapped object is read whole, not as the list inside it (seen
         on the server: notes came back as their key_points list)."""
