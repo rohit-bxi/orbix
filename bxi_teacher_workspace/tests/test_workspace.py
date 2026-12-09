@@ -303,7 +303,12 @@ class TestTeacherWorkspace(TransactionCase):
                          ('All about atoms.', '<p>Atoms</p>', ['Nucleus', 'Electrons']))
         replies[:] = [json.dumps({'title': 'x'}), json.dumps({'title': 'y'})]
         calls.clear()
-        with patch.object(type(self.env['bxi.ai.client']), '_request', fake), self.assertRaises(UserError):
+        with patch.object(type(self.env['bxi.ai.client']), '_request', fake), self.assertRaises(UserError), \
+                self.assertLogs('odoo.addons.bxi_teacher_workspace.models.ai_writer', 'WARNING') as logs:
             self.env['bxi.teacher.ai'].generate_notes({'class_name': 'Class 9', 'subject_name': 'Science',
                                                        'topic': 'Atoms'})
         self.assertEqual(len(calls), 2)
+        # The rejected replies themselves are logged, to tell later what came back.
+        self.assertEqual(len(logs.output), 2)
+        self.assertIn('{"title": "x"}', logs.output[0])
+        self.assertIn('{"title": "y"}', logs.output[1])
