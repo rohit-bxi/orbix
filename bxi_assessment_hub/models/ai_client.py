@@ -247,12 +247,16 @@ class BxiAiClient(models.AbstractModel):
 
         # Some (especially free/weaker) models wrap the JSON in commentary
         # instead of returning it alone despite being asked to; fall back to
-        # the outermost {...} or [...] span found anywhere in the text.
+        # the outermost {...} or [...] span found anywhere in the text. The
+        # one that opens first is the outer one: an object's inner list
+        # ("key_points": [...]) must not be taken for the whole answer.
+        spans = []
         for open_char, close_char in (('[', ']'), ('{', '}')):
             start = text.find(open_char)
             end = text.rfind(close_char)
             if start != -1 and end != -1 and end > start:
-                candidates.append(text[start:end + 1])
+                spans.append((start, text[start:end + 1]))
+        candidates += [span for _start, span in sorted(spans)]
 
         for candidate in candidates:
             try:
