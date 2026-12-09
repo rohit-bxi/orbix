@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Contact Support's Quick Help topics, as in the app designs -->
+    <record id="support_topic_login" model="bxi.support.topic">
+        <field name="key">login</field>
+        <field name="name">Login Issues</field>
+        <field name="icon">log-in</field>
+        <field name="sequence">10</field>
+        <field name="tag_id" ref="tag_login_issues"/>
+        <field name="sub_issues">Login Issues
+Unable to Login
+Account Locked
+OTP Not Received</field>
+        <field name="tips_title">Quick Solutions</field>
+        <field name="tips">Reset password using registered email
+Check internet connection
+Verify username and role</field>
+        <field name="submit_label">Submit Login Issue</field>
+    </record>
+    <record id="support_topic_attendance_reports" model="bxi.support.topic">
+        <field name="key">attendance_reports</field>
+        <field name="name">Attendance &amp; Reports</field>
+        <field name="icon">clipboard-check</field>
+        <field name="sequence">20</field>
+        <field name="tag_id" ref="tag_attendance_reports"/>
+        <field name="issue_types">Attendance Missing
+Wrong Attendance Marked
+Report Not Loading
+Report Download</field>
+        <field name="tips_title">Possible Reasons</field>
+        <field name="tips">Attendance not submitted
+Network interruption
+Class not scheduled</field>
+        <field name="submit_label">Submit Attendance Issue</field>
+        <field name="ask_priority" eval="True"/>
+        <field name="ask_date" eval="True"/>
+    </record>
+    <record id="support_topic_assignments_evaluation" model="bxi.support.topic">
+        <field name="key">assignments_evaluation</field>
+        <field name="name">Assignments &amp; Evaluation</field>
+        <field name="icon">file-check</field>
+        <field name="sequence">30</field>
+        <field name="tag_id" ref="tag_assignments_evaluation"/>
+        <field name="issue_types">Submission Failed
+Marks Not Updated
+Evaluation Pending
+Deadline Issue</field>
+        <field name="tips_title">Possible Reasons</field>
+        <field name="tips">Assignment deadline expired
+Class or subject mismatch
+Evaluation pending</field>
+        <field name="submit_label">Submit Assessment Issue</field>
+        <field name="ask_assessment" eval="True"/>
+    </record>
+    <record id="support_topic_timetable_calendar" model="bxi.support.topic">
+        <field name="key">timetable_calendar</field>
+        <field name="name">Timetable &amp; Calendar</field>
+        <field name="icon">calendar</field>
+        <field name="sequence">40</field>
+        <field name="tag_id" ref="tag_timetable_calendar"/>
+        <field name="issue_types">Wrong Timetable
+Missing Class
+Holiday Not Shown
+Event Missing</field>
+        <field name="tips_title">Possible Causes</field>
+        <field name="tips">Schedule updated by admin
+Holiday override applied
+Sync delay</field>
+        <field name="describe_title">Explain the Issue</field>
+        <field name="submit_label">Submit Timetable Issue</field>
+        <field name="ask_date" eval="True"/>
+    </record>
+    <record id="support_topic_technical_errors" model="bxi.support.topic">
+        <field name="key">technical_errors</field>
+        <field name="name">Technical Errors</field>
+        <field name="icon">alert-triangle</field>
+        <field name="sequence">50</field>
+        <field name="tag_id" ref="tag_technical_errors"/>
+        <field name="sub_issues">Page Not Loading
+App Crash
+File Upload Failed
+Slow Performance</field>
+        <field name="tips_title" eval="False"/>
+        <field name="describe_title">Describe the Error</field>
+        <field name="describe_placeholder">Describe the error</field>
+        <field name="submit_label">Submit Technical Issue</field>
+    </record>
+    <record id="support_topic_account_profile" model="bxi.support.topic">
+        <field name="key">account_profile</field>
+        <field name="name">Account &amp; Profile</field>
+        <field name="icon">user</field>
+        <field name="sequence">60</field>
+        <field name="tag_id" ref="tag_account_profile"/>
+        <field name="sub_issues">Profile Info Incorrect
+Unable to Edit Profile
+Password Change Issue
+Role Access Issue</field>
+        <field name="tips_title" eval="False"/>
+        <field name="describe_title">Explain the Issue</field>
+        <field name="submit_label">Submit Account Issue</field>
+    </record>
+</odoo>

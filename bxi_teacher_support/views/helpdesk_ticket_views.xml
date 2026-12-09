@@ -7,6 +7,12 @@
         <field name="arch" type="xml">
             <field name="tag_ids" position="after">
                 <field name="bxi_channel"/>
+                <field name="bxi_topic_id"/>
+                <field name="bxi_issue_type"/>
+                <field name="bxi_sub_issues"/>
+                <field name="bxi_related_module"/>
+                <field name="bxi_issue_date"/>
+                <field name="bxi_assessment"/>
             </field>
         </field>
     </record>
