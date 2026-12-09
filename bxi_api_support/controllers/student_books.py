@@ -45,6 +45,9 @@ def can_read_book(env, media):
     user = env.user
     if _is_library_staff(user) or any(user.has_group(group) for group in STUDENT_STAFF_GROUPS):
         return True
+    # An approved Request Book Access, until its access ends.
+    if 'bxi.library.book.request' in env and env['bxi.library.book.request'].sudo()._bxi_active_access(user, media):
+        return True
     context = school_context(env)
     if context['faculty']:
         mapped = env['bxi.subject.mapping'].sudo().search([('teacher_id', '=', context['faculty'].id)]).class_id

@@ -3,7 +3,7 @@
     <record id="seq_bxi_library_book_request" model="ir.sequence">
         <field name="name">Library Book Request</field>
         <field name="code">bxi.library.book.request</field>
-        <field name="prefix">BR/%(year)s/</field>
-        <field name="padding">4</field>
+        <field name="prefix">REQ-LIB-%(year)s-</field>
+        <field name="padding">5</field>
     </record>
 </odoo>

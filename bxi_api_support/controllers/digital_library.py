@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
 # Copyright (c) 2026 BXI Technology Pvt. Ltd. All Rights Reserved.
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
-"""The student app's Digital Library: reading stats and streak, books per
+"""The app's Digital Library: reading stats and streak, books per
 category, Continue Reading, Trending This Week and recommendations, plus
 reading progress and the reading list (bxi_student_learning). A book is
 "digital" when its catalogue entry carries a file. Recommendations are
-rules over the school's own data - nothing goes to an outside service."""
+rules over the school's own data - nothing goes to an outside service.
+
+The reader is a student (a student login, a parent's child, or
+?student_id=), or - for a teacher or staff login with no student of its
+own - the login itself."""
 from collections import Counter
 from datetime import timedelta
 
@@ -14,9 +18,12 @@ from odoo.http import request
 
 from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, api_response, parse_int, require_auth
 
-from .common import date_str, get_app_student, json_body, ref, running_enrollment
+from odoo.addons.bxi_student_learning.models.reading import reader_field
+
+from .common import date_str, get_app_student, json_body, ref, running_enrollment, school_context
 from .library import _media_dict
 from .student_books import can_read_book
+from .teacher_insights import teaching_pairs
 
 TRENDING_DAYS = 7
 TOP = 6
@@ -38,8 +45,30 @@ def _book_dict(media, progress=None, listed=None):
 
 class BxiApiSupportDigitalLibraryController(http.Controller):
 
-    def _student(self, student_id=None):
-        return get_app_student(request.env, student_id)
+    def _reader(self, student_id=None):
+        """(reader, None) or (None, error): the student the screen is about,
+        or the teacher's / staff member's own login."""
+        env = request.env
+        if not student_id:
+            context = school_context(env)
+            if not context['students'] and (context['faculty'] or env.user._bxi_is_staff(context)):
+                return env.user, None
+        return get_app_student(env, student_id)
+
+    @staticmethod
+    def _reader_domain(reader):
+        return [(reader_field(reader), '=', reader.id)]
+
+    @staticmethod
+    def _reader_subjects(env, reader):
+        """The subjects to recommend books for: a student's class subjects,
+        a teacher's own subjects."""
+        if reader._name == 'op.student':
+            enrollment = running_enrollment(reader)
+            return enrollment.course_id.subject_ids if enrollment else env['op.subject']
+        faculty = school_context(env)['faculty']
+        subjects = env['op.subject'].sudo().browse({subject.id for _b, subject in teaching_pairs(env, faculty)})
+        return subjects | faculty.faculty_subject_ids
 
     @http.route('/api/v1/library/digital', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -48,14 +77,16 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         reading now, day streak), `categories` (books per genre),
         `continue_reading`, `trending` (most issued and read in the last 7
         days) and `recommendations` (books for the student's class subjects
-        or the genres they read, not yet started)."""
+        or the genres they read, not yet started). A teacher gets books
+        for the subjects they teach."""
         env = request.env
-        student, error = self._student(student_id)
+        reader, error = self._reader(student_id)
         if error:
             return error
+        mine = self._reader_domain(reader)
         Media = env['op.media'].sudo()
-        progress = env['bxi.reading.progress'].sudo().search([('student_id', '=', student.id)])
-        listed = env['bxi.reading.list.item'].sudo().search([('student_id', '=', student.id)]).media_id
+        progress = env['bxi.reading.progress'].sudo().search(mine)
+        listed = env['bxi.reading.list.item'].sudo().search(mine).media_id
         today = fields.Date.context_today(Media)
 
         # Counted record by record: mapped() would de-duplicate.
@@ -66,8 +97,7 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         popularity.update(p.media_id for p in env['bxi.reading.progress'].sudo().search([('last_read', '>=', since)]))
         trending = [media for media, _count in popularity.most_common(TOP)]
 
-        enrollment = running_enrollment(student)
-        class_subjects = enrollment.course_id.subject_ids if enrollment else env['op.subject']
+        class_subjects = self._reader_subjects(env, reader)
         read_genres = progress.media_id.genre_id
         started = progress.media_id
         candidates = Media.search(['|', ('subject_ids', 'in', class_subjects.ids), ('genre_id', 'in', read_genres.ids),
@@ -75,7 +105,8 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         recommendations = []
         for media in candidates:
             subject = (media.subject_ids & class_subjects)[:1]
-            reason = ('For your %s class' % subject.name) if subject else (
+            reason = (('For your %s class' if reader._name == 'op.student' else 'For your %s lessons')
+                      % subject.name) if subject else (
                 'Because you read %s books' % media.genre_id.name if media.genre_id else 'Recommended for you')
             recommendations.append(dict(_book_dict(media, listed=media in listed), reason=reason))
             if len(recommendations) >= 3:
@@ -87,7 +118,7 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
                 'total_books': Media.search_count([]),
                 'completed': len(progress.filtered('completed')),
                 'reading_now': len(reading_now),
-                'day_streak': env['bxi.reading.day'].sudo()._bxi_streak(student, today),
+                'day_streak': env['bxi.reading.day'].sudo()._bxi_streak(reader, today),
             },
             'categories': [{'id': genre.id, 'name': genre.name, 'count': count}
                            for genre, count in sorted(genres.items(), key=lambda kv: kv[0].name or '') if genre],
@@ -101,10 +132,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
                 csrf=False)
     @require_auth
     def save_progress(self, media_id, **kwargs):
-        """The student's own place in a book: {"percent"} or {"current_page",
+        """The reader's own place in a book: {"percent"} or {"current_page",
         "total_pages"}, plus "chapter"? Counts today towards the streak."""
         env = request.env
-        student, error = self._student(kwargs.get('student_id'))
+        reader, error = self._reader(kwargs.get('student_id'))
         if error:
             return error
         media = env['op.media'].sudo().browse(media_id).exists()
@@ -135,24 +166,25 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         if 'chapter' in payload:
             vals['chapter'] = str(payload['chapter'] or '')[:200] or False
         Progress = env['bxi.reading.progress'].sudo()
-        progress = Progress.search([('student_id', '=', student.id), ('media_id', '=', media.id)], limit=1)
+        progress = Progress.search(self._reader_domain(reader) + [('media_id', '=', media.id)], limit=1)
         if progress:
             progress.write(vals)
         else:
-            progress = Progress.create(dict(vals, student_id=student.id, media_id=media.id))
-        env['bxi.reading.day']._bxi_mark(student, fields.Date.context_today(progress))
+            progress = Progress.create(dict(vals, media_id=media.id, **{reader_field(reader): reader.id}))
+        env['bxi.reading.day']._bxi_mark(reader, fields.Date.context_today(progress))
         return api_response(_book_dict(media, progress=progress))
 
     @http.route('/api/v1/library/reading-list', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def reading_list(self, student_id=None, **kwargs):
-        student, error = self._student(student_id)
+        reader, error = self._reader(student_id)
         if error:
             return error
         env = request.env
-        items = env['bxi.reading.list.item'].sudo().search([('student_id', '=', student.id)])
+        mine = self._reader_domain(reader)
+        items = env['bxi.reading.list.item'].sudo().search(mine)
         progress = {p.media_id.id: p for p in env['bxi.reading.progress'].sudo().search(
-            [('student_id', '=', student.id), ('media_id', 'in', items.media_id.ids)])}
+            mine + [('media_id', 'in', items.media_id.ids)])}
         return api_response({'books': [
             _book_dict(item.media_id, progress=progress.get(item.media_id.id, env['bxi.reading.progress']),
                        listed=True) for item in items]})
@@ -162,7 +194,7 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
     @require_auth
     def toggle_reading_list(self, media_id, **kwargs):
         """{"add": true|false}; without it, toggles."""
-        student, error = self._student(kwargs.get('student_id'))
+        reader, error = self._reader(kwargs.get('student_id'))
         if error:
             return error
         env = request.env
@@ -170,11 +202,11 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         if not media:
             return api_error('Book not found.', status=404, code='not_found')
         Item = env['bxi.reading.list.item'].sudo()
-        item = Item.search([('student_id', '=', student.id), ('media_id', '=', media.id)], limit=1)
+        item = Item.search(self._reader_domain(reader) + [('media_id', '=', media.id)], limit=1)
         payload = json_body() or {}
         add = payload['add'] if 'add' in payload else not item
         if add and not item:
-            Item.create({'student_id': student.id, 'media_id': media.id})
+            Item.create({reader_field(reader): reader.id, 'media_id': media.id})
         elif not add and item:
             item.unlink()
         return api_response({'id': media.id, 'in_reading_list': bool(add)})

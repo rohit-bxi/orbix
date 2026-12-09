@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Library Book Requests',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.2.0',
     'category': 'Education',
     'summary': 'Draft/pending/approved/rejected book request workflow on top of openeducat_library, via the Orbix API',
     'description': """
@@ -28,6 +28,7 @@
         'base',
         'mail',
         'bxi_api',
+        'bxi_notification_gateway',
         'openeducat_library',
         'openeducat_core',
     ],
