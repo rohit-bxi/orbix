@@ -108,7 +108,11 @@ class BxiApiSupportProfileController(http.Controller):
                 'relationship': ref(context['parent'].relationship_id),
                 'mobile': context['parent'].mobile or None,
             } if context['parent'] else None,
-            'teacher': {'id': context['faculty'].id, 'name': context['faculty'].name} if context['faculty'] else None,
+            'teacher': {
+                'id': context['faculty'].id, 'name': context['faculty'].name,
+                'teacher_code': context['faculty'].sudo().teacher_code or None,
+                'designation': ref(context['faculty'].sudo().designation_id),
+            } if context['faculty'] else None,
         })
 
     @http.route('/api/v1/me/profile/update', type='http', auth='public', methods=['POST'], csrf=False)

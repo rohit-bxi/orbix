@@ -11,6 +11,7 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_response, json_b
 
 from ..models.book_request import ACCESS_DAYS, DEFAULT_ACCESS_DAYS, FORMATS, PURPOSES
 
+
 LIBRARIAN_GROUP = 'bxi_library_book_request.group_book_request_librarian'
 PROCESSING_TIME_PARAM = 'bxi_library_book_request.processing_time'
 DEFAULT_PROCESSING_TIME = '12-24 hours'
@@ -25,6 +26,18 @@ IMPORTANT_INFO = (
 )
 TERMS = ('I agree to the digital library terms and conditions, and understand that misuse of library '
          'resources may result in access suspension.')
+
+
+def _book_formats(media):
+    """The digital formats a book's files come in: pdf, epub (sorted)."""
+    found = set()
+    for attachment in media.sudo().attachment_ids:
+        name = (attachment.name or '').lower()
+        if attachment.mimetype == 'application/pdf' or name.endswith('.pdf'):
+            found.add('pdf')
+        elif attachment.mimetype == 'application/epub+zip' or name.endswith('.epub'):
+            found.add('epub')
+    return sorted(found)
 
 
 def _ref(record):
@@ -226,6 +239,14 @@ class BxiLibraryBookRequestController(http.Controller):
         vals, error = self._form_values(env, payload)
         if error:
             return error
+        formats = _book_formats(media)
+        if not formats:
+            return api_error('%s has no digital copy to read. Borrow the printed book from the library.' % media.name,
+                             status=400, code='no_digital_copy')
+        wanted = {'both': {'pdf', 'epub'}}.get(vals.get('book_format'), {vals.get('book_format')})
+        if not wanted <= set(formats):
+            return api_error('%s is available as %s only.' % (media.name, ' and '.join(f.upper() for f in formats)),
+                             status=400, code='format_unavailable')
         user = env.user
         Request = env['bxi.library.book.request'].sudo()
         open_request = Request.search([

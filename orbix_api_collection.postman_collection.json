@@ -5161,6 +5161,45 @@
                 "description": "The digital copy (first PDF file of the catalogue entry); 404 no_file when there is none."
               },
               "response": []
+            },
+            {
+              "name": "Available Books (cards)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/catalog?q=&digital=1&sort=title&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "catalog"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "digital",
+                      "value": "1"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "title"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Each item: description, pages, tags, formats (pdf/epub), can_read, file_url, my_request {id, number, status, access_end, access_active} and action = read | request | pending | no_digital_copy. sort = title | newest; digital=1 keeps books with a PDF/EPUB."
+              },
+              "response": []
             }
           ]
         },
@@ -25268,6 +25307,45 @@
                   ]
                 },
                 "description": "Requires auth. Allowed while an approved book request's access window is open."
+              },
+              "response": []
+            },
+            {
+              "name": "Available Books (cards)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/catalog?q=&digital=1&sort=title&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "catalog"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "digital",
+                      "value": "1"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "title"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Each item: description, pages, tags, formats (pdf/epub), can_read, file_url, my_request {id, number, status, access_end, access_active} and action = read | request | pending | no_digital_copy. sort = title | newest; digital=1 keeps books with a PDF/EPUB."
               },
               "response": []
             }

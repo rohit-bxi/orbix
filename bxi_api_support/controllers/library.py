@@ -52,6 +52,63 @@ def _media_dict(media, detail=False):
     return data
 
 
+EPUB = 'application/epub+zip'
+
+
+def book_formats(media):
+    """The digital formats a book's files come in: pdf, epub (sorted)."""
+    found = set()
+    for attachment in media.sudo().attachment_ids:
+        name = (attachment.name or '').lower()
+        if attachment.mimetype == 'application/pdf' or name.endswith('.pdf'):
+            found.add('pdf')
+        elif attachment.mimetype == EPUB or name.endswith('.epub'):
+            found.add('epub')
+    return sorted(found)
+
+
+def _card_extras(env, media):
+    """The Available Books card for the caller: description, pages, tags,
+    formats, whether they can read it now and their latest book request
+    (Request Access / Pending / Read)."""
+    from .student_books import can_read_book
+    latest = {}
+    if 'bxi.library.book.request' in env and media:
+        for req in env['bxi.library.book.request'].sudo().search(
+                [('requester_user_id', '=', env.uid), ('media_id', 'in', media.ids)], order='create_date desc, id desc'):
+            latest.setdefault(req.media_id.id, req)
+    now = fields.Datetime.now()
+    extras = {}
+    for book in media:
+        formats = book_formats(book)
+        req = latest.get(book.id)
+        can_read = bool(formats) and can_read_book(env, book)
+        if not formats:
+            action = 'no_digital_copy'
+        elif can_read:
+            action = 'read'
+        elif req and req.status == 'pending':
+            action = 'pending'
+        else:
+            action = 'request'
+        extras[book.id] = {
+            'description': book.description or None,
+            'pages': book.number_of_pages or None,
+            'tags': [t.name for t in book.tags],
+            'formats': formats,
+            'has_file': bool(formats),
+            'can_read': can_read,
+            'file_url': '/api/v1/library/catalog/%s/file' % book.id if can_read else None,
+            'my_request': {
+                'id': req.id, 'number': req.name, 'status': req.status,
+                'access_end': date_str(req.access_end) if req.access_end else None,
+                'access_active': req.status == 'approved' and bool(req.access_end) and req.access_end > now,
+            } if req else None,
+            'action': action,
+        }
+    return extras
+
+
 def _loan_dict(movement):
     today = fields.Date.context_today(movement)
     overdue_days = (today - movement.return_date).days if movement.return_date and movement.state == 'issue' else 0
@@ -87,7 +144,12 @@ class BxiApiSupportLibraryController(http.Controller):
 
     @http.route('/api/v1/library/catalog', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
-    def catalog(self, q=None, genre_id=None, course_id=None, available=None, **kwargs):
+    def catalog(self, q=None, genre_id=None, course_id=None, available=None, sort=None, digital=None, **kwargs):
+        """Search the catalogue: q, genre_id, course_id, available=1 (a
+        copy on the shelf), digital=1 (has a PDF/EPUB), sort = title
+        (default) or newest. Each item carries the caller's card: formats,
+        can_read, my_request and action (read / request / pending /
+        no_digital_copy)."""
         limit, offset, error = parse_pagination(kwargs)
         if error:
             return error
@@ -103,10 +165,16 @@ class BxiApiSupportLibraryController(http.Controller):
                 domain.append((field, 'in' if field.endswith('_ids') else '=', value))
         if available in ('1', 'true', 'True'):
             domain.append(('available_copies', '>', 0))
+        if digital in ('1', 'true', 'True'):
+            domain.append(('attachment_ids', '!=', False))
+        orders = {'title': 'name, id', 'newest': 'create_date desc, id desc'}
+        if (sort or 'title') not in orders:
+            return api_error('sort must be one of: %s.' % ', '.join(orders), status=400, code='invalid_sort')
         Media = request.env['op.media'].sudo()
         total = Media.search_count(domain)
-        media = Media.search(domain, limit=limit, offset=offset, order='name')
-        return api_response({'items': [_media_dict(m) for m in media]},
+        media = Media.search(domain, limit=limit, offset=offset, order=orders[sort or 'title'])
+        extras = _card_extras(request.env, media)
+        return api_response({'items': [dict(_media_dict(m), **extras[m.id]) for m in media]},
                             meta={'total': total, 'limit': limit, 'offset': offset})
 
     @http.route('/api/v1/library/catalog/<int:media_id>', type='http', auth='public', methods=['GET'], csrf=False)
@@ -115,7 +183,7 @@ class BxiApiSupportLibraryController(http.Controller):
         media = request.env['op.media'].sudo().browse(media_id)
         if not media.exists():
             return api_error('Book not found.', status=404, code='not_found')
-        return api_response(_media_dict(media, detail=True))
+        return api_response(dict(_media_dict(media, detail=True), **_card_extras(request.env, media)[media.id]))
 
     @http.route('/api/v1/library/my-loans', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth

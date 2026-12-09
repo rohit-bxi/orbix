@@ -36,6 +36,11 @@ class TestRequestBookAccess(HttpCase):
             'name': 'Introduction to Quantum Physics', 'genre_id': genre.id,
             'author_ids': [(6, 0, cls.env['op.author'].create({'name': 'Rba Author'}).ids)],
             'publisher_ids': [(6, 0, cls.env['op.publisher'].create({'name': 'Rba Pub'}).ids)],
+            'attachment_ids': [(0, 0, {'name': 'quantum.pdf', 'raw': b'%PDF-1.4 test', 'mimetype': 'application/pdf'})],
+        })
+        cls.print_only = cls.env['op.media'].create({
+            'name': 'Printed Atlas', 'genre_id': genre.id,
+            'author_ids': [(0, 0, {'name': 'Rba Atlas Author'})], 'publisher_ids': [(0, 0, {'name': 'Rba Atlas Pub'})],
         })
 
     def _headers(self, login, password):
@@ -139,3 +144,13 @@ class TestRequestBookAccess(HttpCase):
         self._error(self._send(subject_id='abc'), 400, 'invalid_subject_id')
         self._error(self._send(terms_accepted=False), 400, 'terms_required')
         self.assertEqual(self._send(access_days='90').json()['data']['access_days'], 90)
+
+    def test_needs_a_digital_copy(self):
+        self._error(self._send(media_id=self.print_only.id), 400, 'no_digital_copy')
+        self._error(self._send(book_format='epub'), 400, 'format_unavailable')
+        self._error(self._send(book_format='both'), 400, 'format_unavailable')
+        self.media.attachment_ids = [(0, 0, {'name': 'quantum.epub', 'raw': b'PK epub',
+                                             'mimetype': 'application/epub+zip'})]
+        resp = self._send(book_format='both')
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()['data']['book_format'], 'both')

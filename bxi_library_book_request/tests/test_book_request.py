@@ -29,6 +29,7 @@ class TestBxiLibraryBookRequest(HttpCase):
         cls.media = cls.env['op.media'].create({
             'name': 'Sample Book', 'author_ids': [(6, 0, [author.id])],
             'publisher_ids': [(6, 0, [publisher.id])], 'genre_id': genre.id,
+            'attachment_ids': [(0, 0, {'name': 'sample.pdf', 'raw': b'%PDF-1.4 test', 'mimetype': 'application/pdf'})],
         })
 
     def _headers(self, login, password):
