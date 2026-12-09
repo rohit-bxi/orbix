@@ -27,6 +27,24 @@ def _session_owned_by(user, session):
     return _is_coordinator_or_manager(user) or session.faculty_id.user_id.id == user.id
 
 
+def write_period_marks(session, rows):
+    """Save [(student, status, remark)] on one period: update the
+    student's mark for it, or add one. The students have an attendance
+    employee (op.student._ensure_attendance_employee)."""
+    Attendance = request.env['hr.attendance'].sudo()
+    existing = {a.student_id.id: a for a in Attendance.search([
+        ('session_id', '=', session.id), ('student_id', 'in', [s.id for s, _st, _r in rows]),
+    ])}
+    create_vals = []
+    for student, status, remark in rows:
+        vals = {'status': status, 'remark': remark or False}
+        if student.id in existing:
+            existing[student.id].write(vals)
+        else:
+            create_vals.append(dict(vals, employee_id=student.employee_id.id, session_id=session.id))
+    Attendance.create(create_vals)
+
+
 def _attendance_dict(attendance):
     return {
         'id': attendance.id,
@@ -210,18 +228,7 @@ class BxiApiSupportAttendanceController(http.Controller):
                 student._ensure_attendance_employee()
             rows.append((student, entry['status'], entry.get('remark')))
 
-        Attendance = request.env['hr.attendance'].sudo()
-        existing = {a.student_id.id: a for a in Attendance.search([
-            ('session_id', '=', session.id), ('student_id', 'in', [s.id for s, _st, _r in rows]),
-        ])}
-        create_vals = []
-        for student, status, remark in rows:
-            vals = {'status': status, 'remark': remark or False}
-            if student.id in existing:
-                existing[student.id].write(vals)
-            else:
-                create_vals.append(dict(vals, employee_id=student.employee_id.id, session_id=session.id))
-        Attendance.create(create_vals)
+        write_period_marks(session, rows)
         return self.roster(session_id)
 
     @http.route('/api/v1/attendance/students/<int:student_id>/summary', type='http', auth='public', methods=['GET'], csrf=False)

@@ -67,3 +67,4 @@ from . import test_account_privacy_api
 from . import test_scholarship_application_form_api
 from . import test_planner_api
 from . import test_teacher_screens_api
+from . import test_teacher_attendance_api
