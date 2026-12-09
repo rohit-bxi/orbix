@@ -2447,9 +2447,52 @@
                     }
                   ]
                 },
-                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks."
+                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks. `files` and `resources` split the same section: files (documents, pictures; download `url` with the login header) and resources (links - a video, a site; open `url` directly). `attachments` stays the whole list. The school office adds them in Odoo on the homework's Attachments & Resources tab; teachers send `attachments` (files) and `links` on Create / Update Homework."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "Task Details with a file and a video link",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{base_url}}/api/v1/assignments/:assignment_id?student_id={{student_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "assignments",
+                        ":assignment_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "assignment_id",
+                          "value": "{{assignment_id}}"
+                        }
+                      ],
+                      "query": [
+                        {
+                          "key": "student_id",
+                          "value": "{{student_id}}"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": 42,\n    \"name\": \"Quadratic Equations\",\n    \"subject\": {\n      \"id\": 4,\n      \"name\": \"Mathematics\"\n    },\n    \"class\": {\n      \"id\": 1,\n      \"name\": \"11th\"\n    },\n    \"section\": {\n      \"id\": 1,\n      \"name\": \"B1\"\n    },\n    \"teacher\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\"\n    },\n    \"type\": {\n      \"id\": 1,\n      \"name\": \"Homework\"\n    },\n    \"issued_date\": \"2026-12-03 03:30:00\",\n    \"submission_date\": \"2026-12-12 12:30:00\",\n    \"marks\": 20.0,\n    \"points\": null,\n    \"state\": \"publish\",\n    \"is_overdue\": false,\n    \"is_project\": false,\n    \"description\": \"Solve exercise 4.2 (questions 1-15) by factorisation and by the quadratic formula.\",\n    \"attachments\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      },\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"files\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      }\n    ],\n    \"resources\": [\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"chapter\": \"Chapter 4: Quadratic Equations\",\n    \"difficulty\": \"medium\",\n    \"learning_objectives\": [\n      \"Solve quadratics by factorisation\",\n      \"Use the quadratic formula\"\n    ],\n    \"requirements\": [\n      \"Show all working\"\n    ],\n    \"instructions\": \"Submit your solutions as a PDF.\",\n    \"my_submission\": null,\n    \"task_status\": \"upcoming\",\n    \"related_tasks\": [],\n    \"teacher_contact\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\",\n      \"title\": \"Mathematics Teacher\",\n      \"ask_question\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/doubts\",\n        \"body\": {\n          \"assignment_id\": 42\n        }\n      },\n      \"send_message\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/messages/threads\",\n        \"body\": {\n          \"teacher_id\": 3\n        }\n      }\n    }\n  }\n}"
+                }
+              ]
             },
             {
               "name": "My Submission",
@@ -11794,9 +11837,52 @@
                     }
                   ]
                 },
-                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks."
+                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks. `files` and `resources` split the same section: files (documents, pictures; download `url` with the login header) and resources (links - a video, a site; open `url` directly). `attachments` stays the whole list. The school office adds them in Odoo on the homework's Attachments & Resources tab; teachers send `attachments` (files) and `links` on Create / Update Homework."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "Task Details with a file and a video link",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{base_url}}/api/v1/assignments/:assignment_id?student_id={{student_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "assignments",
+                        ":assignment_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "assignment_id",
+                          "value": "{{assignment_id}}"
+                        }
+                      ],
+                      "query": [
+                        {
+                          "key": "student_id",
+                          "value": "{{student_id}}"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": 42,\n    \"name\": \"Quadratic Equations\",\n    \"subject\": {\n      \"id\": 4,\n      \"name\": \"Mathematics\"\n    },\n    \"class\": {\n      \"id\": 1,\n      \"name\": \"11th\"\n    },\n    \"section\": {\n      \"id\": 1,\n      \"name\": \"B1\"\n    },\n    \"teacher\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\"\n    },\n    \"type\": {\n      \"id\": 1,\n      \"name\": \"Homework\"\n    },\n    \"issued_date\": \"2026-12-03 03:30:00\",\n    \"submission_date\": \"2026-12-12 12:30:00\",\n    \"marks\": 20.0,\n    \"points\": null,\n    \"state\": \"publish\",\n    \"is_overdue\": false,\n    \"is_project\": false,\n    \"description\": \"Solve exercise 4.2 (questions 1-15) by factorisation and by the quadratic formula.\",\n    \"attachments\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      },\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"files\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      }\n    ],\n    \"resources\": [\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"chapter\": \"Chapter 4: Quadratic Equations\",\n    \"difficulty\": \"medium\",\n    \"learning_objectives\": [\n      \"Solve quadratics by factorisation\",\n      \"Use the quadratic formula\"\n    ],\n    \"requirements\": [\n      \"Show all working\"\n    ],\n    \"instructions\": \"Submit your solutions as a PDF.\",\n    \"my_submission\": null,\n    \"task_status\": \"upcoming\",\n    \"related_tasks\": [],\n    \"teacher_contact\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\",\n      \"title\": \"Mathematics Teacher\",\n      \"ask_question\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/doubts\",\n        \"body\": {\n          \"assignment_id\": 42\n        }\n      },\n      \"send_message\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/messages/threads\",\n        \"body\": {\n          \"teacher_id\": 3\n        }\n      }\n    }\n  }\n}"
+                }
+              ]
             },
             {
               "name": "Download Homework File",
@@ -18232,9 +18318,52 @@
                     }
                   ]
                 },
-                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks."
+                "description": " Task Details: description, instructions, learning_objectives, requirements, chapter, difficulty, points, issued_date (Assigned), submission_date (Due). `attachments` = Attachments & Resources: files and links, each with kind (pdf / image / video / audio / document / link), is_link, description (the label: \"Worksheet\", \"15:30 Explanation\"), url (a file: the download route with the login header; a link: the address). `teacher_contact`: the Teacher card - title (\"Mathematics Teacher\"), ask_question (POST /api/v1/doubts with assignment_id) and send_message (POST /api/v1/messages/threads with teacher_id; null when the teacher does not teach the class). related_tasks. `files` and `resources` split the same section: files (documents, pictures; download `url` with the login header) and resources (links - a video, a site; open `url` directly). `attachments` stays the whole list. The school office adds them in Odoo on the homework's Attachments & Resources tab; teachers send `attachments` (files) and `links` on Create / Update Homework."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "Task Details with a file and a video link",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{base_url}}/api/v1/assignments/:assignment_id?student_id={{student_id}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "assignments",
+                        ":assignment_id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "assignment_id",
+                          "value": "{{assignment_id}}"
+                        }
+                      ],
+                      "query": [
+                        {
+                          "key": "student_id",
+                          "value": "{{student_id}}"
+                        }
+                      ]
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": 42,\n    \"name\": \"Quadratic Equations\",\n    \"subject\": {\n      \"id\": 4,\n      \"name\": \"Mathematics\"\n    },\n    \"class\": {\n      \"id\": 1,\n      \"name\": \"11th\"\n    },\n    \"section\": {\n      \"id\": 1,\n      \"name\": \"B1\"\n    },\n    \"teacher\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\"\n    },\n    \"type\": {\n      \"id\": 1,\n      \"name\": \"Homework\"\n    },\n    \"issued_date\": \"2026-12-03 03:30:00\",\n    \"submission_date\": \"2026-12-12 12:30:00\",\n    \"marks\": 20.0,\n    \"points\": null,\n    \"state\": \"publish\",\n    \"is_overdue\": false,\n    \"is_project\": false,\n    \"description\": \"Solve exercise 4.2 (questions 1-15) by factorisation and by the quadratic formula.\",\n    \"attachments\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      },\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"files\": [\n      {\n        \"id\": 2313,\n        \"name\": \"Quadratics Worksheet.pdf\",\n        \"kind\": \"pdf\",\n        \"is_link\": false,\n        \"mimetype\": \"application/pdf\",\n        \"size\": 48213,\n        \"description\": \"Worksheet\",\n        \"url\": \"/api/v1/assignments/attachments/2313\"\n      }\n    ],\n    \"resources\": [\n      {\n        \"id\": 2314,\n        \"name\": \"Factorisation Video\",\n        \"kind\": \"video\",\n        \"is_link\": true,\n        \"mimetype\": null,\n        \"size\": null,\n        \"description\": \"10:00 Explanation\",\n        \"url\": \"https://www.youtube.com/watch?v=xyz\"\n      }\n    ],\n    \"chapter\": \"Chapter 4: Quadratic Equations\",\n    \"difficulty\": \"medium\",\n    \"learning_objectives\": [\n      \"Solve quadratics by factorisation\",\n      \"Use the quadratic formula\"\n    ],\n    \"requirements\": [\n      \"Show all working\"\n    ],\n    \"instructions\": \"Submit your solutions as a PDF.\",\n    \"my_submission\": null,\n    \"task_status\": \"upcoming\",\n    \"related_tasks\": [],\n    \"teacher_contact\": {\n      \"id\": 3,\n      \"name\": \"Rajesh Verma\",\n      \"title\": \"Mathematics Teacher\",\n      \"ask_question\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/doubts\",\n        \"body\": {\n          \"assignment_id\": 42\n        }\n      },\n      \"send_message\": {\n        \"method\": \"POST\",\n        \"url\": \"/api/v1/messages/threads\",\n        \"body\": {\n          \"teacher_id\": 3\n        }\n      }\n    }\n  }\n}"
+                }
+              ]
             },
             {
               "name": "Download Homework File",
