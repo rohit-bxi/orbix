@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_bxi_faq_user,faq.user,model_bxi_faq,base.group_user,1,1,1,1
 access_bxi_help_category_user,help.category.user,model_bxi_help_category,base.group_user,1,1,1,1
+access_bxi_support_topic_user,support.topic.user,model_bxi_support_topic,base.group_user,1,0,0,0
+access_bxi_support_topic_manager,support.topic.manager,model_bxi_support_topic,helpdesk.group_helpdesk_manager,1,1,1,1

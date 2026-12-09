@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="view_bxi_support_topic_list" model="ir.ui.view">
+        <field name="name">bxi.support.topic.list</field>
+        <field name="model">bxi.support.topic</field>
+        <field name="arch" type="xml">
+            <list string="Support Topics">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="key"/>
+                <field name="audience"/>
+                <field name="tag_id"/>
+                <field name="ticket_count"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_bxi_support_topic_form" model="ir.ui.view">
+        <field name="name">bxi.support.topic.form</field>
+        <field name="model">bxi.support.topic</field>
+        <field name="arch" type="xml">
+            <form string="Support Topic">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="key"/>
+                            <field name="icon"/>
+                            <field name="audience"/>
+                            <field name="tag_id"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Ticket form asks for">
+                            <field name="ask_priority"/>
+                            <field name="ask_date"/>
+                            <field name="ask_assessment"/>
+                            <field name="submit_label"/>
+                            <field name="describe_title"/>
+                            <field name="describe_placeholder"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Tick boxes (one per line)">
+                            <field name="sub_issues" nolabel="1" colspan="2"/>
+                        </group>
+                        <group string="Issue types (one per line)">
+                            <field name="issue_types" nolabel="1" colspan="2"/>
+                        </group>
+                    </group>
+                    <group string="Tips">
+                        <field name="tips_title"/>
+                        <field name="tips" placeholder="One per line"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_bxi_support_topic" model="ir.actions.act_window">
+        <field name="name">Support Topics</field>
+        <field name="res_model">bxi.support.topic</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_support_topic" name="Support Topics" parent="bxi_api.menu_api_root"
+              action="action_bxi_support_topic" sequence="42"/>
+</odoo>

@@ -32,7 +32,7 @@ FAMILY_VISIBLE_STATES = ('publish', 'finish')
 SUBMITTABLE_STATES = (False, 'draft', 'change')
 CREATE_FIELDS = ('name', 'description', 'marks')
 # Optional Task Details on create: body key -> field.
-DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'difficulty': 'bxi_difficulty',
+DETAIL_FIELDS = {'chapter': 'bxi_chapter', 'exercise': 'bxi_exercise', 'difficulty': 'bxi_difficulty',
                  'learning_objectives': 'bxi_learning_objectives', 'requirements': 'bxi_requirements',
                  'instructions': 'bxi_instructions'}
 # Task Details' "Attachments & Resources": links (a video, an online tool)
@@ -224,6 +224,11 @@ def _submission_dict(sub):
     }
 
 
+def chapter_label(assignment):
+    """"Chapter 4 · Exercise 4.2", either part alone, or None."""
+    return ' · '.join(part for part in (assignment.bxi_chapter, assignment.bxi_exercise) if part) or None
+
+
 def _assignment_dict(assignment, submission=None, detail=False):
     data = {
         'id': assignment.id,
@@ -240,6 +245,10 @@ def _assignment_dict(assignment, submission=None, detail=False):
         'state': assignment.state,
         'is_overdue': bool(assignment.submission_date and assignment.submission_date < fields.Datetime.now()),
         'is_project': assignment.bxi_is_project,
+        # "Chapter 4 · Exercise 4.2" under the title in the lists.
+        'chapter': assignment.bxi_chapter or None,
+        'exercise': assignment.bxi_exercise or None,
+        'chapter_label': chapter_label(assignment),
     }
     if submission is not None:
         data['my_submission'] = _submission_dict(submission)

@@ -37,6 +37,7 @@ class OpAssignment(models.Model):
     bxi_is_project = fields.Boolean(related='assignment_type.bxi_is_project', store=True, string='Project')
 
     bxi_chapter = fields.Char('Chapter')
+    bxi_exercise = fields.Char('Exercise', help='The book exercise it covers, e.g. "Exercise 4.2".')
     bxi_difficulty = fields.Selection(DIFFICULTIES, string='Difficulty')
     bxi_learning_objectives = fields.Text('Learning Objectives', help='One objective per line.')
     bxi_requirements = fields.Text('Requirements', help='One requirement per line, e.g. "Submit in PDF format".')

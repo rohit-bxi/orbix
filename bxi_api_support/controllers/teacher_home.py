@@ -12,6 +12,7 @@ from odoo.http import request
 from odoo.addons.bxi_api.controllers.auth import api_error, api_response, require_auth
 
 from .common import date_str, parse_date, parse_pagination, ref, running_enrollments
+from .assignment import chapter_label
 from .planner import _calendar_items
 from .teacher_insights import (
     attendance_counts, attendance_rate, forbidden, grade_of, homework_stats, mean, overall_attendance, pct,
@@ -383,6 +384,8 @@ class BxiApiSupportTeacherHomeController(http.Controller):
                 'id': assignment.id,
                 'name': assignment.name,
                 'chapter': assignment.bxi_chapter or None,
+                'exercise': assignment.bxi_exercise or None,
+                'chapter_label': chapter_label(assignment),
                 'subject': ref(assignment.subject_id),
                 'is_project': assignment.bxi_is_project,
                 'due': date_str(assignment.submission_date),

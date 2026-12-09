@@ -160,6 +160,7 @@ def _detail(student, assignment, submission):
         'student_id': student.id,
         'description': assignment.description or None,
         'chapter': assignment.bxi_chapter or None,
+        'exercise': assignment.bxi_exercise or None,
         'difficulty': assignment.bxi_difficulty or None,
         'learning_objectives': lines(assignment.bxi_learning_objectives),
         'requirements': lines(assignment.bxi_requirements),

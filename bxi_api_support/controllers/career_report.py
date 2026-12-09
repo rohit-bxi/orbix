@@ -28,10 +28,11 @@ from odoo.addons.bxi_student_learning.models.device_usage import (
     INTEREST_LABELS, MAX_DAY_MINUTES, PRODUCTIVE_CATEGORIES, USAGE_CATEGORIES,
 )
 
-# Usage data is private: the family and office staff only, not every
+# Usage data is private: the family and office staff, and - read only,
+# while the parent's consent is on - the student's class teacher; not every
 # teacher of the section.
 from .career_assessment import _family_or_office, assessment_status
-from .common import STUDENT_STAFF_GROUPS, date_str, get_app_student, json_body
+from .common import STUDENT_STAFF_GROUPS, date_str, get_app_student, get_viewable_student, json_body, school_context
 from .student_report_card import _current_year, _header
 
 CATEGORY_LABELS = dict(USAGE_CATEGORIES)
@@ -215,8 +216,31 @@ def _report(env, student, days):
     }
 
 
+def _class_teacher_of(env, student):
+    faculty = school_context(env)['faculty']
+    return bool(faculty) and any(line.batch_id.class_teacher_id == faculty
+                                 for line in student.sudo().course_detail_ids if line.state == 'running')
+
+
+def _report_student(env, student_id):
+    """(student, error): the family and the office; the class teacher (read
+    only) when the parent's consent is on - 403 parent_consent_required
+    while it is off."""
+    if not student_id:
+        return get_app_student(env, student_id, allow=_family_or_office)
+    student, error = get_viewable_student(env, student_id, allow=lambda _env, _student: True)
+    if error or _family_or_office(env, student):
+        return student, error
+    if not _class_teacher_of(env, student):
+        return None, api_error('Not authorized for this student.', status=403, code='forbidden')
+    if not student.bxi_usage_consent:
+        return None, api_error("The parent has not agreed to share this student's career report.", status=403,
+                               code='parent_consent_required')
+    return student, None
+
+
 def _report_args(env, student_id, days):
-    student, error = get_app_student(env, student_id, allow=_family_or_office)
+    student, error = _report_student(env, student_id)
     if error:
         return None, None, error
     days, error = parse_int(days or 7, 'days')
@@ -237,7 +261,9 @@ class BxiApiSupportCareerReportController(http.Controller):
         (overall score, career matches, skill areas, grade level), skill
         bars, top careers with skills and interest match, Skill
         Development tips, and opt-in app usage. `days` (1-30, default 7)
-        is the usage period. Without consent `usage` is null."""
+        is the usage period. Without consent `usage` is null. The class
+        teacher may read it (with ?student_id) while the parent's consent is
+        on."""
         student, days, error = _report_args(request.env, student_id, days)
         if error:
             return error

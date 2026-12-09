@@ -8,6 +8,9 @@
                 <field name="name"/>
                 <field name="requester_user_id"/>
                 <field name="media_id"/>
+                <field name="book_format" optional="show"/>
+                <field name="access_days" optional="show"/>
+                <field name="access_end" optional="show"/>
                 <field name="status" widget="badge"
                        decoration-success="status == 'approved'"
                        decoration-warning="status == 'pending'"
@@ -42,14 +45,24 @@
                         <group>
                             <field name="requester_user_id" readonly="1"/>
                             <field name="teacher_id" readonly="status != 'pending'"/>
+                            <field name="student_id" readonly="1" invisible="not student_id"/>
                             <field name="media_id" readonly="status != 'pending'"/>
+                            <field name="course_id" readonly="status != 'pending'"/>
+                            <field name="subject_id" readonly="status != 'pending'"/>
+                            <field name="purpose" readonly="status != 'pending'"/>
                         </group>
                         <group>
+                            <field name="book_format" readonly="status != 'pending'"/>
+                            <field name="access_days" readonly="status != 'pending'"/>
+                            <field name="terms_accepted" readonly="1"/>
                             <field name="reviewed_by" readonly="1"/>
                             <field name="reviewed_at" readonly="1"/>
+                            <field name="access_start" readonly="1"/>
+                            <field name="access_end" readonly="1"/>
                         </group>
                     </group>
                     <group>
+                        <field name="notes" readonly="status != 'pending'"/>
                         <field name="reason" readonly="status != 'pending'"/>
                         <field name="review_notes" readonly="1"/>
                     </group>

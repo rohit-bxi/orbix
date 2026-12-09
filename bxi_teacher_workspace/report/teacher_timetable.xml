@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Export Schedule: the API passes the days and periods. -->
+    <template id="report_teacher_timetable">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <h2>Timetable</h2>
+                    <p>
+                        <t t-esc="report['teacher']"/> ·
+                        <t t-esc="report['date_from']"/> to <t t-esc="report['date_to']"/>
+                        <br/>Generated on <t t-esc="report['generated_on']"/>
+                    </p>
+                    <t t-foreach="report['days']" t-as="day">
+                        <h5 class="mt-3">
+                            <t t-esc="day['weekday']"/>, <t t-esc="day['date']"/>
+                            <t t-if="day['holiday']"> · Holiday: <t t-esc="day['holiday']"/></t>
+                        </h5>
+                        <table class="table table-sm" t-if="day['periods']">
+                            <thead>
+                                <tr><th>Time</th><th>Subject</th><th>Class</th><th>Room</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="day['periods']" t-as="period">
+                                    <td t-esc="period['time']"/>
+                                    <td t-esc="period['subject']"/>
+                                    <td t-esc="period['section']"/>
+                                    <td t-esc="period['room']"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p t-else="" class="text-muted">No periods.</p>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -35,6 +35,7 @@ COLORS = {
     'event': 'blue',
     'ptm': 'orange',
     'orientation': 'indigo',
+    'period': 'teal',
 }
 
 # Event audiences a student's calendar shows; a parent looking at their

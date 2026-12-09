@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Orientation & Classroom Lectures',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Education',
     'summary': 'The student app\'s Orientation Program and Classroom Lectures screens',
     'description': """

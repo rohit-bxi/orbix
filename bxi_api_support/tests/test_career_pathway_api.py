@@ -190,6 +190,19 @@ class TestCareerPathwayApi(ApiSupportHttpCase):
                     'forbidden')
         self._error(self._get(REPORT + '?days=40'), 400, 'invalid_days')
 
+        # The class teacher reads it only while the parent's consent is on;
+        # the consent stays the family's and the office's to change.
+        teacher = self.env['op.faculty'].search([('user_id', '=', self.teacher_user.id)])
+        self.section.class_teacher_id = teacher
+        url = REPORT + '?student_id=%s' % self.student.id
+        self._error(self._get(url, 'cp_teacher', 'TeacherPass1!'), 403, 'parent_consent_required')
+        self.student._bxi_set_usage_consent(True, self.parent_user)
+        self.assertEqual(self._data(self._get(url, 'cp_teacher', 'TeacherPass1!'))['summary'], summary)
+        self._error(self._post('/api/v1/student/usage/consent', {'student_id': self.student.id, 'consent': False},
+                               'cp_teacher', 'TeacherPass1!'), 403, 'forbidden')
+        self.student._bxi_set_usage_consent(False, self.parent_user)
+        self.section.class_teacher_id = False
+
         resp = self._get(report['pdf_url'], 'cp_parent', 'ParentPass1!')
         self.assertEqual(resp.status_code, 200, resp.text[:300])
         self.assertIn('.pdf', resp.headers['Content-Disposition'])

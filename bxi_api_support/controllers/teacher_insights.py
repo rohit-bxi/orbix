@@ -72,6 +72,15 @@ def teaching_pairs(env, teacher):
     return sorted(result, key=lambda p: (p[0].course_id.name or '', p[0].name or '', p[1].name or ''))
 
 
+def teacher_sections(env, teacher):
+    """The sections a teacher takes a subject in or is class teacher of."""
+    Batch = env['op.batch'].sudo()
+    if not teacher:
+        return Batch
+    return Batch.browse({batch.id for batch, _subject in teaching_pairs(env, teacher)}) | \
+        Batch.search([('class_teacher_id', '=', teacher.id)])
+
+
 def teaches(env, teacher, batch, subject=None):
     """Whether the teacher takes this section (and subject), or is its class
     teacher."""

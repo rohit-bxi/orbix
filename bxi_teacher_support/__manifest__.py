@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Help & Support',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Education',
     'summary': 'Student/Parent/Teacher support tickets (via the generic helpdesk app) and a simple FAQ list, via the Orbix API',
     'description': """
@@ -27,6 +27,10 @@
         - Help categories (the Help screen's cards), featured FAQs with
           video guides, and Live Chat on top of a helpdesk ticket: the
           desk's public replies are pushed to the app.
+        - Contact Support's Quick Help topics (`bxi.support.topic`): tick
+          boxes, issue types, tips and the extra fields each one asks for;
+          tickets keep the topic, issue type, ticked issues, priority,
+          related module, date, assessment and screenshots.
     """,
     'author': 'BXI Technology Pvt. Ltd.',
     'maintainer': 'BXI Technology Pvt. Ltd.',
@@ -43,8 +47,10 @@
         'security/ir.model.access.csv',
         'data/helpdesk_team_data.xml',
         'data/help_data.xml',
+        'data/support_topic_data.xml',
         'views/faq_views.xml',
         'views/help_category_views.xml',
+        'views/support_topic_views.xml',
         'views/helpdesk_ticket_views.xml',
         'views/res_company_views.xml',
     ],
