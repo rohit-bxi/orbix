@@ -723,6 +723,15 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
         listed = self._ok(self._get('%s?batch_id=%d&subject_id=%d' % (
             view_all['path'], view_all['query']['batch_id'], view_all['query']['subject_id'])))
         self.assertEqual([a['id'] for a in listed['assignments']], [hw.id])
+        self.assertEqual(listed['assignments'][0]['chapter_label'], 'Chapter 4 - Exercise 4.2')
+        # The exercise apart from the chapter: "Chapter 4 · Exercise 4.2".
+        hw.write({'bxi_chapter': 'Chapter 4', 'bxi_exercise': 'Exercise 4.2'})
+        detail = self._ok(self._get('/api/v1/teacher/my-classes/%d?subject_id=%d' % (self.batch.id, self.maths.id)))
+        recent = detail['recent_assignments'][0]
+        self.assertEqual((recent['exercise'], recent['chapter_label']), ('Exercise 4.2', 'Chapter 4 · Exercise 4.2'))
+        resp = self._post('/api/v1/assignments/%d/update' % hw.id, {'exercise': 'Exercise 4.3'})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(hw.bxi_exercise, 'Exercise 4.3')
         self.assertEqual(self._ok(self._get('/api/v1/assignments?section_id=%d' % upcoming.id))['assignments'], [])
 
         url = '/api/v1/teacher/my-classes/%d/students' % self.batch.id
