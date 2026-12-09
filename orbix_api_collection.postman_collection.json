@@ -569,6 +569,59 @@
                 "description": "Librarians any request; others their own (404 otherwise)."
               },
               "response": []
+            },
+            {
+              "name": "Book Request Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests",
+                    "options"
+                  ]
+                },
+                "description": "Requires auth. Request Book Access form choices: formats (pdf/epub/both), access_days (15/30/90, default 30), purposes, the caller's classes and subjects."
+              },
+              "response": []
+            },
+            {
+              "name": "List Book Requests (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests?status=approved&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "approved"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status filter; meta.total."
+              },
+              "response": []
             }
           ]
         },
@@ -1321,6 +1374,131 @@
                   "mode": "raw",
                   "raw": "{\n  \"body\": \"Hello, I need help with my homework upload.\"\n}"
                 }
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics?q=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topic Detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics",
+                    "login"
+                  ]
+                },
+                "description": "Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/ticket-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "ticket-options"
+                  ]
+                },
+                "description": "Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
+              },
+              "response": []
+            },
+            {
+              "name": "List My Tickets (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets?status=open&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Screenshot",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/files/:file_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":ticket_id",
+                    "files",
+                    ":file_id"
+                  ]
+                },
+                "description": "Requires auth. Downloads a screenshot attached to one of the caller's tickets."
               },
               "response": []
             }
@@ -9994,6 +10172,131 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "Support Topics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics?q=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topic Detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics",
+                    "login"
+                  ]
+                },
+                "description": "Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/ticket-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "ticket-options"
+                  ]
+                },
+                "description": "Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
+              },
+              "response": []
+            },
+            {
+              "name": "List My Tickets (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets?status=open&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Screenshot",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/files/:file_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":ticket_id",
+                    "files",
+                    ":file_id"
+                  ]
+                },
+                "description": "Requires auth. Downloads a screenshot attached to one of the caller's tickets."
+              },
+              "response": []
             }
           ]
         },
@@ -15007,6 +15310,59 @@
                 "description": "Librarians any request; others their own (404 otherwise)."
               },
               "response": []
+            },
+            {
+              "name": "Book Request Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests",
+                    "options"
+                  ]
+                },
+                "description": "Requires auth. Request Book Access form choices: formats (pdf/epub/both), access_days (15/30/90, default 30), purposes, the caller's classes and subjects."
+              },
+              "response": []
+            },
+            {
+              "name": "List Book Requests (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests?status=approved&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "approved"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status filter; meta.total."
+              },
+              "response": []
             }
           ]
         },
@@ -15727,6 +16083,131 @@
                 }
               },
               "response": []
+            },
+            {
+              "name": "Support Topics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics?q=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topic Detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics",
+                    "login"
+                  ]
+                },
+                "description": "Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/ticket-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "ticket-options"
+                  ]
+                },
+                "description": "Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
+              },
+              "response": []
+            },
+            {
+              "name": "List My Tickets (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets?status=open&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Screenshot",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/files/:file_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":ticket_id",
+                    "files",
+                    ":file_id"
+                  ]
+                },
+                "description": "Requires auth. Downloads a screenshot attached to one of the caller's tickets."
+              },
+              "response": []
             }
           ]
         },
@@ -15933,6 +16414,139 @@
                   ]
                 },
                 "description": "Same numbers the parent app shows (hr.attendance): counts, %, daily roll-up, periods."
+              },
+              "response": []
+            },
+            {
+              "name": "Class Day Attendance (Student tab)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/attendance?section_id=1&date=2026-12-08&q=&threshold=75",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "attendance"
+                  ],
+                  "query": [
+                    {
+                      "key": "section_id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-12-08"
+                    },
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "threshold",
+                      "value": "75"
+                    }
+                  ]
+                },
+                "description": "Requires auth (teacher; staff may pass teacher_id). Roster with day status (worst mark of the day's periods), ✓/✗ on the caller's own periods, periods list, counts. ?subject_id optional."
+              },
+              "response": []
+            },
+            {
+              "name": "Mark Attendance (✓ / ✗)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/attendance/mark",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "attendance",
+                    "mark"
+                  ]
+                },
+                "description": "Requires auth. Marks the caller's periods in the section that day (or one session_id). status = present|absent|late|excused. Errors: future_date, holiday. Answers the Student tab again.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"section_id\": 1,\n  \"date\": \"2026-12-08\",\n  \"marks\": [\n    {\n      \"student_id\": 1,\n      \"status\": \"present\"\n    },\n    {\n      \"student_id\": 2,\n      \"status\": \"absent\",\n      \"remark\": \"Sick\"\n    }\n  ]\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Attendance Month Grid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/attendance/grid?section_id=1&month=2026-12&q=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "attendance",
+                    "grid"
+                  ],
+                  "query": [
+                    {
+                      "key": "section_id",
+                      "value": "1"
+                    },
+                    {
+                      "key": "month",
+                      "value": "2026-12"
+                    },
+                    {
+                      "key": "q",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Students x days with day statuses, holidays and per-student rates for the month."
+              },
+              "response": []
+            },
+            {
+              "name": "My Attendance (teacher)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/my-attendance?month=2026-12",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "my-attendance"
+                  ],
+                  "query": [
+                    {
+                      "key": "month",
+                      "value": "2026-12"
+                    }
+                  ]
+                },
+                "description": "Requires auth. The teacher's own month: check-ins + approved leave; a working day with neither is absent. Leave cards (Sick/Casual/Earned) with balance."
               },
               "response": []
             }
@@ -19279,6 +19893,33 @@
                 "description": "Today's Events: date_from = date_to = today (the response's `today`). Show start_local - end_local."
               },
               "response": []
+            },
+            {
+              "name": "Teacher Smart Calendar",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/calendar?month=2026-12",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "calendar"
+                  ],
+                  "query": [
+                    {
+                      "key": "month",
+                      "value": "2026-12"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Or date_from/date_to; include_periods=1 adds periods; staff may pass teacher_id. Items: holidays, section exams, own homework due, assessments, labs, PTMs, events, orientation days. Also today_items, banner (urgent announcement within 14 days) and work_areas."
+              },
+              "response": []
             }
           ]
         },
@@ -19384,6 +20025,109 @@
                   ]
                 },
                 "description": ""
+              },
+              "response": []
+            },
+            {
+              "name": "Export Schedule (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/timetable/export?format=pdf&date_from=2026-12-07&date_to=2026-12-12",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "timetable",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "format",
+                      "value": "pdf"
+                    },
+                    {
+                      "key": "date_from",
+                      "value": "2026-12-07"
+                    },
+                    {
+                      "key": "date_to",
+                      "value": "2026-12-12"
+                    }
+                  ]
+                },
+                "description": "Requires auth. format=pdf|ics; 92 days at most."
+              },
+              "response": []
+            },
+            {
+              "name": "Export Schedule (ICS)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/timetable/export?format=ics&date_from=2026-12-07&date_to=2027-01-31",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "timetable",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "format",
+                      "value": "ics"
+                    },
+                    {
+                      "key": "date_from",
+                      "value": "2026-12-07"
+                    },
+                    {
+                      "key": "date_to",
+                      "value": "2027-01-31"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Calendar file for phone calendars."
+              },
+              "response": []
+            },
+            {
+              "name": "Timetable with holidays",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/timetable?date_from=2026-12-07&date_to=2026-12-13",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "timetable"
+                  ],
+                  "query": [
+                    {
+                      "key": "date_from",
+                      "value": "2026-12-07"
+                    },
+                    {
+                      "key": "date_to",
+                      "value": "2026-12-13"
+                    }
+                  ]
+                },
+                "description": "Requires auth. days[] with on_holiday and cancelled_periods."
               },
               "response": []
             }
@@ -24395,6 +25139,359 @@
             }
           ],
           "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, or 504 ai_timeout when it is too slow to answer within the request time limit (suggest fewer questions or a shorter text), and nothing is kept then."
+        },
+        {
+          "name": "Digital Library",
+          "item": [
+            {
+              "name": "Digital Library (teacher)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/digital",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "digital"
+                  ]
+                },
+                "description": "Requires auth. A teacher reads as themselves: progress, reading list and streak are kept on the user; recommendations \"For your X lessons\"."
+              },
+              "response": []
+            },
+            {
+              "name": "Save Reading Progress",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/catalog/:media_id/progress",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "catalog",
+                    ":media_id",
+                    "progress"
+                  ]
+                },
+                "description": "Requires auth.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"page\": 12,\n  \"total_pages\": 120\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reading List",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/reading-list",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "reading-list"
+                  ]
+                },
+                "description": "Requires auth."
+              },
+              "response": []
+            },
+            {
+              "name": "Add to Reading List",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/reading-list/:media_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "reading-list",
+                    ":media_id"
+                  ]
+                },
+                "description": "Requires auth.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Open Book File",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/catalog/:media_id/file",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "catalog",
+                    ":media_id",
+                    "file"
+                  ]
+                },
+                "description": "Requires auth. Allowed while an approved book request's access window is open."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Orientation Program",
+          "item": [
+            {
+              "name": "Orientation Programs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/orientation?class_id=&academic_year_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "orientation"
+                  ],
+                  "query": [
+                    {
+                      "key": "class_id",
+                      "value": ""
+                    },
+                    {
+                      "key": "academic_year_id",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Programs for the teacher's sections with badge and progress summary."
+              },
+              "response": []
+            },
+            {
+              "name": "Orientation Program Students",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/orientation/:program_id?section_id=&q=&status=&page=1&limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "orientation",
+                    ":program_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "section_id",
+                      "value": ""
+                    },
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "status",
+                      "value": ""
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Students with progress, attendance and average; days, materials, schedule_pdf_url."
+              },
+              "response": []
+            },
+            {
+              "name": "Orientation Schedule PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/orientation/:program_id/schedule/pdf",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "orientation",
+                    ":program_id",
+                    "schedule",
+                    "pdf"
+                  ]
+                },
+                "description": "Requires auth."
+              },
+              "response": []
+            },
+            {
+              "name": "Orientation Material File",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/orientation/:program_id/files/:material_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "orientation",
+                    ":program_id",
+                    "files",
+                    ":material_id"
+                  ]
+                },
+                "description": "Requires auth."
+              },
+              "response": []
+            },
+            {
+              "name": "Notify Students & Parents",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teacher/orientation/:program_id/notify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teacher",
+                    "orientation",
+                    ":program_id",
+                    "notify"
+                  ]
+                },
+                "description": "Requires auth. audience = students|parents|both. In-app + push + email. 429 already_notified once a day per program and sender.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"audience\": \"both\",\n  \"message\": \"Orientation starts Monday at 9:00 in the main hall.\"\n}"
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Career Report",
+          "item": [
+            {
+              "name": "Career Report (class teacher)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-report?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-report"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Read-only for the class teacher of the student's section when the parent has given consent; 403 parent_consent_required otherwise."
+              },
+              "response": []
+            },
+            {
+              "name": "Career Report PDF (class teacher)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/career-report/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "career-report",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Requires auth. Same rule as above."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -24921,6 +26018,55 @@
                   ]
                 },
                 "description": "Requires auth + librarian group."
+              },
+              "response": []
+            },
+            {
+              "name": "List Book Requests (to review)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests?status=pending",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "pending"
+                    }
+                  ]
+                },
+                "description": "Requires librarian/staff. Approve sets the access window (access_start/access_end)."
+              },
+              "response": []
+            },
+            {
+              "name": "Book Request Detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/book-requests/{{book_request_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "book-requests",
+                    "{{book_request_id}}"
+                  ]
+                },
+                "description": "Detail with timeline and access."
               },
               "response": []
             }
@@ -25680,6 +26826,131 @@
                   "mode": "raw",
                   "raw": "{\n  \"body\": \"Hello, I need help with my homework upload.\"\n}"
                 }
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topics",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics?q=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
+              },
+              "response": []
+            },
+            {
+              "name": "Support Topic Detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/topics/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "topics",
+                    "login"
+                  ]
+                },
+                "description": "Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/ticket-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "ticket-options"
+                  ]
+                },
+                "description": "Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
+              },
+              "response": []
+            },
+            {
+              "name": "List My Tickets (filtered)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets?status=open&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                },
+                "description": "Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
+              },
+              "response": []
+            },
+            {
+              "name": "Ticket Screenshot",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/files/:file_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "support",
+                    "tickets",
+                    ":ticket_id",
+                    "files",
+                    ":file_id"
+                  ]
+                },
+                "description": "Requires auth. Downloads a screenshot attached to one of the caller's tickets."
               },
               "response": []
             }
