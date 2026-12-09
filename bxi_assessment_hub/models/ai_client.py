@@ -15,6 +15,9 @@ from odoo.tools import config as odoo_config
 
 _logger = logging.getLogger(__name__)
 
+# A valid JSON escape (group 1), else a lone backslash. \f and \b before a
+# letter are LaTeX (\frac, \beta, \boxed), never a form feed or backspace.
+_JSON_ESCAPE = re.compile(r'\\(["\\/nrt]|[bf](?![A-Za-z])|u[0-9a-fA-F]{4})|\\')
 OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'
 DEFAULT_MODEL = 'anthropic/claude-sonnet-5'
 QUESTION_TYPES = ('mcq', 'short_answer', 'long_answer')
@@ -235,8 +238,16 @@ class BxiAiClient(models.AbstractModel):
         return False
 
     @staticmethod
+    def _repair_escapes(text):
+        """`text` with each backslash that starts no valid JSON escape
+        doubled: maths written as LaTeX ("\\(x^2\\)", "\\sqrt{2}") inside a
+        JSON string made the whole reply unreadable. Valid escapes (\\n, \\",
+        \\\\, \\u00e9...) are read as pairs, left to right, and kept."""
+        return _JSON_ESCAPE.sub(lambda m: m.group(0) if m.group(1) else '\\\\', text)
+
+    @staticmethod
     def _extract_json(text):
-        text = text.strip()
+        text = BxiAiClient._repair_escapes(text.strip())
 
         candidates = [text]
         # Every fenced block, the last first: a model that thinks aloud writes
