@@ -100,6 +100,18 @@ class TestStudentAppApi(ApiSupportHttpCase):
         self.assertEqual([a['id'] for a in overdue_only], overdue.ids)
         self._error(self._get('/api/v1/assignments?status=late'), 400, 'invalid_status')
 
+        # The header counts follow the subject and due filters (the dropdown
+        # still lists every subject), but not the status tab.
+        art = self._data(self._get('/api/v1/assignments?subject_id=%s' % self.art.id))
+        self.assertEqual({k: art['counts'][k] for k in ('total', 'completed', 'pending', 'overdue', 'upcoming')},
+                         {'total': 1, 'completed': 1, 'pending': 0, 'overdue': 0, 'upcoming': 0})
+        self.assertEqual(len(art['subjects']), 2)
+        maths = self._data(self._get('/api/v1/assignments?subject_id=%s' % self.maths.id))['counts']
+        self.assertEqual((maths['total'], maths['overdue'], maths['upcoming']), (2, 1, 1))
+        self.assertEqual(self._data(self._get('/api/v1/assignments?status=overdue'))['counts']['total'], 3)
+        week = self._data(self._get('/api/v1/assignments?due=today'))
+        self.assertEqual((week['counts']['total'], len(week['assignments'])), (0, 0))
+
         detail = self._data(self._get('/api/v1/assignments/%s' % overdue.id))
         self.assertEqual((detail['chapter'], detail['difficulty'], detail['points']), ('Algebra', 'medium', 25.0))
         self.assertEqual(detail['learning_objectives'], ['Solve', 'Graph'])
@@ -108,6 +120,39 @@ class TestStudentAppApi(ApiSupportHttpCase):
         calendar = self._data(self._get('/api/v1/calendar?date_from=%s&date_to=%s' % (
             (now - timedelta(days=2)).date(), (now + timedelta(days=10)).date())))['items']
         self.assertEqual(len([i for i in calendar if i['type'] == 'assignment']), 3)
+
+    def test_task_status_uses_the_latest_submission(self):
+        homework = self._homework('SA Two Tries', fields.Datetime.now() + timedelta(days=5))
+        Line = self.env['op.assignment.sub.line']
+        Line.create({'assignment_id': homework.id, 'student_id': self.student.id, 'description': 'first',
+                     'state': 'draft'})
+        latest = Line.create({'assignment_id': homework.id, 'student_id': self.student.id,
+                              'description': 'second', 'state': 'submit'})
+        row = next(a for a in self._data(self._get('/api/v1/assignments'))['assignments'] if a['id'] == homework.id)
+        self.assertEqual((row['task_status'], row['my_submission']['id']), ('completed', latest.id))
+        detail = self._data(self._get('/api/v1/assignments/%s' % homework.id))
+        self.assertEqual((detail['task_status'], detail['my_submission']['id']), ('completed', latest.id))
+
+    def test_teacher_list_counts_each_homework_on_its_own(self):
+        """OpenEduCat put the whole list's submission total on every row."""
+        set_both = self._homework('SA Both', fields.Datetime.now() + timedelta(days=5))
+        set_both.allocation_ids = [(6, 0, (self.student | self.other).ids)]
+        none_in = self._homework('SA None Yet', fields.Datetime.now() + timedelta(days=6))
+        Line = self.env['op.assignment.sub.line']
+        Line.create({'assignment_id': set_both.id, 'student_id': self.student.id, 'description': 'a',
+                     'state': 'submit'})
+        Line.create({'assignment_id': set_both.id, 'student_id': self.other.id, 'description': 'b',
+                     'state': 'accept'})
+        rows = {a['id']: a for a in self._data(self._get('/api/v1/assignments?limit=50', 'sa_teacher',
+                                                         'TeacherPass1!'))['assignments']}
+        self.assertEqual({k: rows[set_both.id][k] for k in ('submission_count', 'submitted', 'total', 'to_review')},
+                         {'submission_count': 2, 'submitted': 2, 'total': 2, 'to_review': 1})
+        self.assertEqual({k: rows[none_in.id][k] for k in ('submission_count', 'submitted', 'total', 'to_review')},
+                         {'submission_count': 0, 'submitted': 0, 'total': 1, 'to_review': 0})
+        # The field itself, read on several homework at once.
+        both = (set_both | none_in).with_context(prefetch_fields=True)
+        both.invalidate_recordset(['assignment_sub_line_count'])
+        self.assertEqual(both.mapped('assignment_sub_line_count'), [2, 0])
 
     def test_notification_tabs_and_exam_alert(self):
         Notification = self.env['bxi.notification']

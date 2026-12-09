@@ -2414,7 +2414,7 @@
                     }
                   ]
                 },
-                "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row also has `excerpt` (the description, at most 300 characters, for the task card); `subjects` = the \"All Subjects\" dropdown (the subjects of the student's tasks). Filters: subject_id, status=overdue|due_today|upcoming|completed, due=today|week; counts for the header."
+                "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row also has `excerpt` (the description, at most 300 characters, for the task card); `subjects` = the \"All Subjects\" dropdown (the subjects of the student's tasks). Filters: subject_id, status=overdue|due_today|upcoming|completed, due=today|week; counts for the header. `counts` (the Tasks tab badges: overdue / due_today / upcoming / completed / pending / total) follow subject_id, due and kind, but not status - picking a tab does not zero the others. `subjects` (the dropdown) always lists every subject of the student's homework."
               },
               "response": []
             },
@@ -11804,7 +11804,7 @@
                     }
                   ]
                 },
-                "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row also has `excerpt` (the description, at most 300 characters, for the task card); `subjects` = the \"All Subjects\" dropdown (the subjects of the student's tasks). Filters: subject_id, status=overdue|due_today|upcoming|completed, due=today|week; counts for the header."
+                "description": "Published homework for the student, each with my_submission. state=pending: not yet submitted. Student app: a student login (or one-child parent) may leave student_id out; each task has task_status (overdue, due_today, upcoming, completed) and the response has counts {total, completed, pending, overdue, due_today, upcoming}; filters subject_id, due=today|week, status=. ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row also has `excerpt` (the description, at most 300 characters, for the task card); `subjects` = the \"All Subjects\" dropdown (the subjects of the student's tasks). Filters: subject_id, status=overdue|due_today|upcoming|completed, due=today|week; counts for the header. `counts` (the Tasks tab badges: overdue / due_today / upcoming / completed / pending / total) follow subject_id, due and kind, but not status - picking a tab does not zero the others. `subjects` (the dropdown) always lists every subject of the student's homework."
               },
               "response": []
             },
@@ -18285,7 +18285,7 @@
                     }
                   ]
                 },
-                "description": "Without student_id: the teacher's own (managers: all). ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project."
+                "description": "Without student_id: the teacher's own (managers: all). ?kind=project|homework filters projects (homework whose type is marked Project); each row has is_project. Each row has `submitted` (students who handed in) of `total` (students it is set for), `to_review` (handed in, not marked yet) and `submission_count` (every submission line, drafts included)."
               },
               "response": []
             },
@@ -22032,7 +22032,7 @@
                     }
                   ]
                 },
-                "description": "Teacher view of /assignments: the teacher's own homework, narrowed to a section (batch_id or section_id), subject and title (?q)."
+                "description": "Teacher view of /assignments: the teacher's own homework, narrowed to a section (batch_id or section_id), subject and title (?q). Each row has `submitted` (students who handed in) of `total` (students it is set for), `to_review` (handed in, not marked yet) and `submission_count` (every submission line, drafts included)."
               },
               "response": []
             }

@@ -53,3 +53,10 @@ class OpAssignment(models.Model):
         'ir.attachment', 'res_id', string='Resources',
         domain=[('res_model', '=', 'op.assignment'), ('type', '=', 'url')],
         context={'default_res_model': 'op.assignment', 'default_type': 'url'})
+
+    def _compute_assignment_count_compute(self):
+        # OpenEduCat sets the count of the whole recordset on every record
+        # (`self.x = len(self.lines)`), so a list read showed the batch total
+        # (14 on each homework instead of 0-2). Count each homework's own.
+        for assignment in self:
+            assignment.assignment_sub_line_count = len(assignment.assignment_sub_line)
