@@ -15,7 +15,7 @@ from odoo.addons.bxi_api.controllers.auth import (
 )
 
 from .academic_admin import _school_tz
-from .assignment import _attachments, _own_submission, _student_tasks
+from .assignment import _attachments, _own_submission, _student_tasks, file_link
 from .common import date_str, get_app_student, parse_pagination, ref, safe_create, school_context
 
 BASE = '/api/v1/student/projects'
@@ -64,10 +64,15 @@ def _grade(assignment, submission):
 
 
 def _files(record):
-    return [{'id': a.id, 'name': a.name, 'mimetype': a.mimetype, 'size': a.file_size,
-             'uploaded_at': date_str(a.create_date),
-             'download_url': '/api/v1/assignments/attachments/%s' % a.id}
-            for a in _attachments(record).sorted('id')]  # in upload order
+    # download_url: a signed link that opens without the login header;
+    # view_url shows a PDF or picture in the browser / viewer instead.
+    files = []
+    for a in _attachments(record).sorted('id'):  # in upload order
+        link = file_link(a)
+        files.append({'id': a.id, 'name': a.name, 'mimetype': a.mimetype, 'size': a.file_size,
+                      'uploaded_at': date_str(a.create_date), 'view_url': link['url'],
+                      'download_url': link['download_url'], 'expires_at': link['expires_at']})
+    return files
 
 
 def _days_left(assignment, today, tz):

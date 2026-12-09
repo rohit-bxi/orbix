@@ -38,6 +38,39 @@ def signed_link(scope, path, student, record_id, file_id):
     }
 
 
+def signed_file_link(scope, path, file_id):
+    """signed_link for files whose access is not about one student (a
+    homework's worksheet, a hand-in): the link carries the caller, and the
+    route that opens it checks that login's access to the file again."""
+    uid, expires = request.env.uid, int(time.time()) + LINK_TTL
+    token = '%s.%s.%s' % (uid, expires, _sign(scope, uid, file_id, expires))
+    url = '%s%s?token=%s' % (request.httprequest.url_root, path, token)
+    return {
+        'view_url': url,
+        'download_url': url + '&download=1',
+        'expires_at': date_str(datetime.fromtimestamp(expires, timezone.utc).replace(tzinfo=None)),
+    }
+
+
+def open_file_link(scope, token, file_id):
+    """(user, None) for a valid signed_file_link token, or (None, error):
+    403 invalid_link / link_expired, 401 when that login is gone."""
+    invalid = api_error('This link is not valid.', status=403, code='invalid_link')
+    try:
+        uid, expires, signature = (token or '').split('.')
+        uid, expires = int(uid), int(expires)
+    except ValueError:
+        return None, invalid
+    if not consteq(signature, _sign(scope, uid, file_id, expires)):
+        return None, invalid
+    if expires < time.time():
+        return None, api_error('This link has expired: ask for a new one.', status=403, code='link_expired')
+    user = request.env['res.users'].sudo().browse(uid).exists()
+    if not user.active:
+        return None, api_error('This login is no longer active.', status=401, code='unauthorized')
+    return user, None
+
+
 def open_link(scope, token, record_id, file_id, gone, allow=None):
     """(student, None), or (None, error); `allow(env, student)` replaces
     can_view_student for records fewer people may see:
