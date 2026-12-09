@@ -64,14 +64,20 @@ def _grade(assignment, submission):
 
 
 def _files(record):
-    # download_url: a signed link that opens without the login header;
-    # view_url shows a PDF or picture in the browser / viewer instead.
+    # A file: download_url is a signed link that opens without the login
+    # header; view_url shows a PDF or picture in the browser / viewer
+    # instead. A web link (a video, a site; is_link): view_url is the
+    # address itself and there is nothing to download.
     files = []
     for a in _attachments(record).sorted('id'):  # in upload order
-        link = file_link(a)
-        files.append({'id': a.id, 'name': a.name, 'mimetype': a.mimetype, 'size': a.file_size,
-                      'uploaded_at': date_str(a.create_date), 'view_url': link['url'],
-                      'download_url': link['download_url'], 'expires_at': link['expires_at']})
+        item = {'id': a.id, 'name': a.name, 'is_link': a.type == 'url', 'uploaded_at': date_str(a.create_date)}
+        if a.type == 'url':
+            item.update(mimetype=None, size=None, view_url=a.url, download_url=None, expires_at=None)
+        else:
+            link = file_link(a)
+            item.update(mimetype=a.mimetype, size=a.file_size, view_url=link['url'],
+                        download_url=link['download_url'], expires_at=link['expires_at'])
+        files.append(item)
     return files
 
 

@@ -130,6 +130,12 @@ class TestStudentProjectsApi(ApiSupportHttpCase):
         self.assertEqual((detail['status']['key'], detail['can_upload'], detail['can_submit']),
                          ('not_started', True, False))
         self.assertEqual(detail['requirements'], ['Submit the source as a ZIP', 'Include a README'])
+        # The brief's web link (a video, a site) opens at its own address.
+        self.env['ir.attachment'].create({'name': 'Tutorial', 'type': 'url', 'url': 'https://example.com/tutorial',
+                                          'res_model': 'op.assignment', 'res_id': project.id})
+        brief = self._data(self._get(url))['brief_files']
+        self.assertEqual([(f['is_link'], f['view_url'], f['download_url']) for f in brief],
+                         [(True, 'https://example.com/tutorial', None)])
         self._error(self._post(url + '/submit', {}), 400, 'missing_content')
         self._error(self._post(url + '/draft', {}), 400, 'missing_content')
 
