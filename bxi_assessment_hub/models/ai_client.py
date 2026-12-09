@@ -246,9 +246,40 @@ class BxiAiClient(models.AbstractModel):
         return _JSON_ESCAPE.sub(lambda m: m.group(0) if m.group(1) else '\\\\', text)
 
     @staticmethod
-    def _extract_json(text):
-        text = BxiAiClient._repair_escapes(text.strip())
+    def _relax_json(text):
+        """`text` with the slips some models make outside JSON strings
+        mended: a comma before a closing bracket is dropped, and Python's
+        True / False / None become true / false / null. Text inside
+        strings is left as it is."""
+        out, i, in_string, length = [], 0, False, len(text)
+        while i < length:
+            char = text[i]
+            if in_string:
+                out.append(char)
+                if char == '\\' and i + 1 < length:
+                    out.append(text[i + 1])
+                    i += 1
+                elif char == '"':
+                    in_string = False
+            elif char == '"':
+                in_string = True
+                out.append(char)
+            elif char == ',' and re.match(r'\s*[\]}]', text[i + 1:]):
+                pass
+            else:
+                word = re.match(r'(True|False|None)\b', text[i:])
+                if word and not (out and (out[-1].isalnum() or out[-1] == '_')):
+                    out.append({'True': 'true', 'False': 'false', 'None': 'null'}[word.group(1)])
+                    i += len(word.group(1))
+                    continue
+                out.append(char)
+            i += 1
+        return ''.join(out)
 
+    @staticmethod
+    def _parse_whole(text):
+        """The JSON value `text` holds as a whole, in a fence or as its
+        outermost span, or raise ValueError."""
         candidates = [text]
         # Every fenced block, the last first: a model that thinks aloud writes
         # drafts in fences and may be cut off before its final answer, and
@@ -271,9 +302,28 @@ class BxiAiClient(models.AbstractModel):
 
         for candidate in candidates:
             try:
-                return json.loads(candidate)
+                # strict=False: a line break or tab written raw inside a
+                # string (a multi-line answer) is read, not refused.
+                return json.loads(candidate, strict=False)
             except ValueError:
                 continue
+        raise ValueError('no JSON')
+
+    @staticmethod
+    def _extract_json(text):
+        text = BxiAiClient._repair_escapes(text.strip())
+        try:
+            return BxiAiClient._parse_whole(text)
+        except ValueError:
+            pass
+        relaxed = BxiAiClient._relax_json(text)
+        if relaxed != text:
+            try:
+                value = BxiAiClient._parse_whole(relaxed)
+                _logger.warning('AI response had trailing commas or Python literals; read it after mending them.')
+                return value
+            except ValueError:
+                text = relaxed
 
         # The model may have been cut off mid-response (hit its output-length
         # limit) before finishing. Rather than discard everything, recover
@@ -305,7 +355,7 @@ class BxiAiClient(models.AbstractModel):
         write its drafts unfenced between its thoughts and run out of room
         before a clean final answer; its latest complete draft is its best.
         Values nested inside a decoded one are not considered on their own."""
-        decoder = json.JSONDecoder()
+        decoder = json.JSONDecoder(strict=False)
         found, position = None, 0
         while True:
             starts = [i for i in (text.find('{', position), text.find('[', position)) if i != -1]
@@ -357,7 +407,7 @@ class BxiAiClient(models.AbstractModel):
         if last_complete_end is None:
             return None
         try:
-            return json.loads(text[:last_complete_end + 1] + ']')
+            return json.loads(text[:last_complete_end + 1] + ']', strict=False)
         except ValueError:
             return None
 
@@ -407,7 +457,7 @@ class BxiAiClient(models.AbstractModel):
             return None
         repaired = text + ('"' if in_string else '') + ''.join(reversed(stack))
         try:
-            return json.loads(repaired)
+            return json.loads(repaired, strict=False)
         except ValueError:
             return None
 
