@@ -6,3 +6,4 @@ access_orientation_day_officer,bxi.orientation.day.officer,model_bxi_orientation
 access_orientation_session_officer,bxi.orientation.session.officer,model_bxi_orientation_session,website_slides.group_website_slides_officer,1,1,1,1
 access_orientation_item_officer,bxi.orientation.item.officer,model_bxi_orientation_item,website_slides.group_website_slides_officer,1,1,1,1
 access_orientation_contact_officer,bxi.orientation.contact.officer,model_bxi_orientation_contact,website_slides.group_website_slides_officer,1,1,1,1
+access_orientation_notice_officer,bxi.orientation.notice.officer,model_bxi_orientation_notice,website_slides.group_website_slides_officer,1,0,0,0

@@ -8,3 +8,4 @@ from . import files
 from . import calendar
 from . import teacher_lectures
 from . import orientation_admin
+from . import teacher_orientation
