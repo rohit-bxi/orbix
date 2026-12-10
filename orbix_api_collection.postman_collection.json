@@ -4451,7 +4451,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -4479,7 +4479,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -4508,11 +4508,11 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     },
                     {
                       "key": "attachment_id",
-                      "value": "{{note_file_id}}"
+                      "value": "{{student_note_file_id}}"
                     }
                   ]
                 },
@@ -4545,7 +4545,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -4577,7 +4577,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -4610,7 +4610,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -5665,7 +5665,7 @@
                     },
                     {
                       "key": "chapter",
-                      "value": "Chapter 1",
+                      "value": "Trigonometry",
                       "disabled": true
                     },
                     {
@@ -5695,7 +5695,7 @@
                     },
                     {
                       "key": "q",
-                      "value": "algebra",
+                      "value": "atom",
                       "disabled": true
                     },
                     {
@@ -5784,7 +5784,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -5813,7 +5813,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -5861,7 +5861,7 @@
                     },
                     {
                       "key": "file_id",
-                      "value": "{{note_file_id}}"
+                      "value": "{{student_note_file_id}}"
                     }
                   ]
                 },
@@ -13535,7 +13535,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -13563,7 +13563,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -13592,11 +13592,11 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     },
                     {
                       "key": "attachment_id",
-                      "value": "{{note_file_id}}"
+                      "value": "{{student_note_file_id}}"
                     }
                   ]
                 },
@@ -13836,7 +13836,7 @@
                     },
                     {
                       "key": "chapter",
-                      "value": "Chapter 1",
+                      "value": "Trigonometry",
                       "disabled": true
                     },
                     {
@@ -13866,7 +13866,7 @@
                     },
                     {
                       "key": "q",
-                      "value": "algebra",
+                      "value": "atom",
                       "disabled": true
                     },
                     {
@@ -13955,7 +13955,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{student_note_id}}"
                     }
                   ]
                 },
@@ -14003,7 +14003,7 @@
                     },
                     {
                       "key": "file_id",
-                      "value": "{{note_file_id}}"
+                      "value": "{{student_note_file_id}}"
                     }
                   ]
                 },
@@ -43225,7 +43225,8 @@
     },
     {
       "key": "note_id",
-      "value": "3"
+      "value": "3",
+      "description": "Teacher Manish's own note (11th Hindi): update, delete and publish need the author."
     },
     {
       "key": "comment_id",
@@ -43417,7 +43418,7 @@
     },
     {
       "key": "file_note_id",
-      "value": "3"
+      "value": "11"
     },
     {
       "key": "note_file_id",
@@ -43472,6 +43473,16 @@
     {
       "key": "password",
       "value": ""
+    },
+    {
+      "key": "student_note_id",
+      "value": "11",
+      "description": "A published note of the student's class (11th Maths, has a PDF)."
+    },
+    {
+      "key": "student_note_file_id",
+      "value": "3270",
+      "description": "The PDF on student_note_id; also saved from Note Details."
     }
   ],
   "event": [
@@ -43482,7 +43493,7 @@
         "exec": [
           "// Signed file links expire, so they are not stored in the collection:",
           "// pick them out of any response and keep them for the file requests.",
-          "var RULES = [[\"/api/v1/student/books/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_book_id\", \"book_file_id\", \"book_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"note_file_id\", \"note_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/pdf\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"note_pdf_token\"]], [\"/api/v1/me/data-export/file\\\\?token=([^&\\\"\\\\s]+)\", [\"data_export_token\"]], [\"/api/v1/student/scholarships/files/document/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"scholarship_document_id\", \"file_token\"]], [\"/api/v1/student/documents/(\\\\d+)/file\\\\?token=([^&\\\"\\\\s]+)\", [\"student_document_file_id\", \"student_document_token\"]], [\"/api/v1/student/learning/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_material_id\", \"learning_file_token\"]], [\"/api/v1/student/learning/images/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_image_lecture_id\", \"learning_image_token\"]], [\"/api/v1/student/documents/shared/([A-Za-z0-9_\\\\-.]+)\", [\"share_token\"]], [\"\\\"mfa_token\\\":\\\\s*\\\"([^\\\"]+)\\\"\", [\"mfa_token\"]]];",
+          "var RULES = [[\"/api/v1/student/books/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_book_id\", \"book_file_id\", \"book_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"student_note_file_id\", \"note_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/pdf\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"note_pdf_token\"]], [\"/api/v1/me/data-export/file\\\\?token=([^&\\\"\\\\s]+)\", [\"data_export_token\"]], [\"/api/v1/student/scholarships/files/document/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"scholarship_document_id\", \"file_token\"]], [\"/api/v1/student/documents/(\\\\d+)/file\\\\?token=([^&\\\"\\\\s]+)\", [\"student_document_file_id\", \"student_document_token\"]], [\"/api/v1/student/learning/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_material_id\", \"learning_file_token\"]], [\"/api/v1/student/learning/images/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_image_lecture_id\", \"learning_image_token\"]], [\"/api/v1/student/documents/shared/([A-Za-z0-9_\\\\-.]+)\", [\"share_token\"]], [\"\\\"mfa_token\\\":\\\\s*\\\"([^\\\"]+)\\\"\", [\"mfa_token\"]]];",
           "var text = pm.response.text();",
           "RULES.forEach(function (rule) {",
           "    var m = new RegExp(rule[0]).exec(text);",
