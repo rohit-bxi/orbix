@@ -3975,7 +3975,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/elearning/courses/1",
+                  "raw": "{{base_url}}/api/v1/elearning/courses/{{elearning_course_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -3984,7 +3984,7 @@
                     "v1",
                     "elearning",
                     "courses",
-                    "1"
+                    "{{elearning_course_id}}"
                   ]
                 },
                 "description": "Lessons grouped by section, with the user's progress."
@@ -4002,7 +4002,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/elearning/courses/1/join",
+                  "raw": "{{base_url}}/api/v1/elearning/courses/{{elearning_course_id}}/join",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -4011,7 +4011,7 @@
                     "v1",
                     "elearning",
                     "courses",
-                    "1",
+                    "{{elearning_course_id}}",
                     "join"
                   ]
                 },
@@ -4029,7 +4029,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/elearning/lessons/1",
+                  "raw": "{{base_url}}/api/v1/elearning/lessons/{{slide_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -4038,7 +4038,7 @@
                     "v1",
                     "elearning",
                     "lessons",
-                    "1"
+                    "{{slide_id}}"
                   ]
                 },
                 "description": "Lesson content (members, or a preview lesson). Records it as viewed."
@@ -4051,7 +4051,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/elearning/lessons/1/file",
+                  "raw": "{{base_url}}/api/v1/elearning/lessons/{{slide_id}}/file",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -4060,7 +4060,7 @@
                     "v1",
                     "elearning",
                     "lessons",
-                    "1",
+                    "{{slide_id}}",
                     "file"
                   ]
                 },
@@ -4079,7 +4079,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/elearning/lessons/1/complete",
+                  "raw": "{{base_url}}/api/v1/elearning/lessons/{{slide_id}}/complete",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -4088,7 +4088,7 @@
                     "v1",
                     "elearning",
                     "lessons",
-                    "1",
+                    "{{slide_id}}",
                     "complete"
                   ]
                 },
@@ -5593,11 +5593,11 @@
                   "variable": [
                     {
                       "key": "book_id",
-                      "value": "{{smart_book_id}}"
+                      "value": "{{file_book_id}}"
                     },
                     {
                       "key": "file_id",
-                      "value": "1"
+                      "value": "{{book_file_id}}"
                     }
                   ]
                 },
@@ -5857,11 +5857,11 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{file_note_id}}"
                     },
                     {
                       "key": "file_id",
-                      "value": "1"
+                      "value": "{{note_file_id}}"
                     }
                   ]
                 },
@@ -5878,7 +5878,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/pdf?token={{note_file_token}}",
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/pdf?token={{note_pdf_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -5893,7 +5893,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "{{note_file_token}}"
+                      "value": "{{note_pdf_token}}"
                     },
                     {
                       "key": "download",
@@ -5904,7 +5904,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{file_note_id}}"
                     }
                   ]
                 },
@@ -6292,7 +6292,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export/file?token=:token",
+                  "raw": "{{base_url}}/api/v1/me/data-export/file?token={{data_export_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -6306,7 +6306,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "",
+                      "value": "{{data_export_token}}",
                       "description": "From download_url"
                     }
                   ]
@@ -6670,7 +6670,7 @@
                   "variable": [
                     {
                       "key": "document_id",
-                      "value": "{{document_id}}"
+                      "value": "{{scholarship_document_id}}"
                     }
                   ]
                 },
@@ -7302,7 +7302,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/file?token=",
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/file?token={{student_document_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -7324,7 +7324,7 @@
                   "variable": [
                     {
                       "key": "document_id",
-                      "value": "{{document_id}}"
+                      "value": "{{student_document_file_id}}"
                     }
                   ]
                 },
@@ -8199,7 +8199,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/learning/files/:material_id?token=",
+                  "raw": "{{base_url}}/api/v1/student/learning/files/:material_id?token={{learning_file_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -8221,7 +8221,7 @@
                   "variable": [
                     {
                       "key": "material_id",
-                      "value": "{{material_id}}"
+                      "value": "{{learning_material_id}}"
                     }
                   ]
                 },
@@ -8235,7 +8235,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/learning/images/:lecture_id?token=",
+                  "raw": "{{base_url}}/api/v1/student/learning/images/:lecture_id?token={{learning_image_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -8257,7 +8257,7 @@
                   "variable": [
                     {
                       "key": "lecture_id",
-                      "value": "{{lecture_id}}"
+                      "value": "{{learning_image_lecture_id}}"
                     }
                   ]
                 },
@@ -13764,11 +13764,11 @@
                   "variable": [
                     {
                       "key": "book_id",
-                      "value": "{{smart_book_id}}"
+                      "value": "{{file_book_id}}"
                     },
                     {
                       "key": "file_id",
-                      "value": "1"
+                      "value": "{{book_file_id}}"
                     }
                   ]
                 },
@@ -13999,11 +13999,11 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{file_note_id}}"
                     },
                     {
                       "key": "file_id",
-                      "value": "1"
+                      "value": "{{note_file_id}}"
                     }
                   ]
                 },
@@ -14020,7 +14020,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/pdf?token={{note_file_token}}",
+                  "raw": "{{base_url}}/api/v1/student/notes/:note_id/pdf?token={{note_pdf_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -14035,7 +14035,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "{{note_file_token}}"
+                      "value": "{{note_pdf_token}}"
                     },
                     {
                       "key": "download",
@@ -14046,7 +14046,7 @@
                   "variable": [
                     {
                       "key": "note_id",
-                      "value": "{{note_id}}"
+                      "value": "{{file_note_id}}"
                     }
                   ]
                 },
@@ -14172,7 +14172,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export/file?token=:token",
+                  "raw": "{{base_url}}/api/v1/me/data-export/file?token={{data_export_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -14186,7 +14186,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "",
+                      "value": "{{data_export_token}}",
                       "description": "From download_url"
                     }
                   ]
@@ -14573,7 +14573,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/file?token=",
+                  "raw": "{{base_url}}/api/v1/student/documents/:document_id/file?token={{student_document_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -14595,7 +14595,7 @@
                   "variable": [
                     {
                       "key": "document_id",
-                      "value": "{{document_id}}"
+                      "value": "{{student_document_file_id}}"
                     }
                   ]
                 },
@@ -16462,7 +16462,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/teacher/attendance?section_id=1&date=2026-12-08&q=&threshold=75",
+                  "raw": "{{base_url}}/api/v1/teacher/attendance?section_id={{section_id}}&date=2026-12-08&q=&threshold=75",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -16475,7 +16475,7 @@
                   "query": [
                     {
                       "key": "section_id",
-                      "value": "1"
+                      "value": "{{section_id}}"
                     },
                     {
                       "key": "date",
@@ -16532,7 +16532,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/teacher/attendance/grid?section_id=1&month=2026-12&q=",
+                  "raw": "{{base_url}}/api/v1/teacher/attendance/grid?section_id={{section_id}}&month=2026-12&q=",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -16546,7 +16546,7 @@
                   "query": [
                     {
                       "key": "section_id",
-                      "value": "1"
+                      "value": "{{section_id}}"
                     },
                     {
                       "key": "month",
@@ -18289,7 +18289,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/lab/sessions/1/attendance",
+                  "raw": "{{base_url}}/api/v1/lab/sessions/{{lab_session_id}}/attendance",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -18298,7 +18298,7 @@
                     "v1",
                     "lab",
                     "sessions",
-                    "1",
+                    "{{lab_session_id}}",
                     "attendance"
                   ]
                 },
@@ -18317,7 +18317,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/lab/sessions/1/attendance",
+                  "raw": "{{base_url}}/api/v1/lab/sessions/{{lab_session_id}}/attendance",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -18326,7 +18326,7 @@
                     "v1",
                     "lab",
                     "sessions",
-                    "1",
+                    "{{lab_session_id}}",
                     "attendance"
                   ]
                 },
@@ -18344,7 +18344,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/lab/sessions/1/results?experiment_id=",
+                  "raw": "{{base_url}}/api/v1/lab/sessions/{{lab_session_id}}/results?experiment_id=",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -18353,7 +18353,7 @@
                     "v1",
                     "lab",
                     "sessions",
-                    "1",
+                    "{{lab_session_id}}",
                     "results"
                   ],
                   "query": [
@@ -18378,7 +18378,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/lab/sessions/1/results",
+                  "raw": "{{base_url}}/api/v1/lab/sessions/{{lab_session_id}}/results",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -18387,7 +18387,7 @@
                     "v1",
                     "lab",
                     "sessions",
-                    "1",
+                    "{{lab_session_id}}",
                     "results"
                   ]
                 },
@@ -21662,7 +21662,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export/file?token=:token",
+                  "raw": "{{base_url}}/api/v1/me/data-export/file?token={{data_export_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -21676,7 +21676,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "",
+                      "value": "{{data_export_token}}",
                       "description": "From download_url"
                     }
                   ]
@@ -25423,6 +25423,12 @@
                       "key": "limit",
                       "value": "10"
                     }
+                  ],
+                  "variable": [
+                    {
+                      "key": "program_id",
+                      "value": "{{orientation_program_id}}"
+                    }
                   ]
                 },
                 "description": "Requires auth. Students with progress, attendance and average; days, materials, schedule_pdf_url."
@@ -25447,6 +25453,12 @@
                     ":program_id",
                     "schedule",
                     "pdf"
+                  ],
+                  "variable": [
+                    {
+                      "key": "program_id",
+                      "value": "{{orientation_program_id}}"
+                    }
                   ]
                 },
                 "description": "Requires auth."
@@ -25471,6 +25483,12 @@
                     ":program_id",
                     "files",
                     ":material_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "program_id",
+                      "value": "{{orientation_program_id}}"
+                    }
                   ]
                 },
                 "description": "Requires auth."
@@ -25499,6 +25517,12 @@
                     "orientation",
                     ":program_id",
                     "notify"
+                  ],
+                  "variable": [
+                    {
+                      "key": "program_id",
+                      "value": "{{orientation_program_id}}"
+                    }
                   ]
                 },
                 "description": "Requires auth. audience = students|parents|both. In-app + push + email. 429 already_notified once a day per program and sender.",
@@ -26539,7 +26563,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/admin/system-logs?model=op.student&res_id=1&date_from=2026-01-01&date_to=2026-08-31&limit=50&offset=0",
+                  "raw": "{{base_url}}/api/v1/admin/system-logs?model=op.student&res_id={{student_id}}&date_from=2026-01-01&date_to=2026-08-31&limit=50&offset=0",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -26557,7 +26581,7 @@
                     },
                     {
                       "key": "res_id",
-                      "value": "1",
+                      "value": "{{student_id}}",
                       "description": "Optional record id filter"
                     },
                     {
@@ -29784,7 +29808,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/1/update",
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -29793,7 +29817,7 @@
                     "v1",
                     "academic",
                     "ptm-meetings",
-                    "1",
+                    "{{ptm_meeting_id}}",
                     "update"
                   ]
                 },
@@ -29816,7 +29840,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/1/archive",
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/archive",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -29825,7 +29849,7 @@
                     "v1",
                     "academic",
                     "ptm-meetings",
-                    "1",
+                    "{{ptm_meeting_id}}",
                     "archive"
                   ]
                 },
@@ -31946,7 +31970,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/notices/1/archive",
+                  "raw": "{{base_url}}/api/v1/notices/{{notice_id}}/archive",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -31954,7 +31978,7 @@
                     "api",
                     "v1",
                     "notices",
-                    "1",
+                    "{{notice_id}}",
                     "archive"
                   ]
                 },
@@ -33729,7 +33753,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/transport/routes/1/update",
+                  "raw": "{{base_url}}/api/v1/transport/routes/{{transport_route_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -33738,7 +33762,7 @@
                     "v1",
                     "transport",
                     "routes",
-                    "1",
+                    "{{transport_route_id}}",
                     "update"
                   ]
                 },
@@ -33791,7 +33815,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/transport/vehicles/1/update",
+                  "raw": "{{base_url}}/api/v1/transport/vehicles/{{vehicle_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -33800,7 +33824,7 @@
                     "v1",
                     "transport",
                     "vehicles",
-                    "1",
+                    "{{vehicle_id}}",
                     "update"
                   ]
                 },
@@ -33853,7 +33877,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/transport/drivers/1/update",
+                  "raw": "{{base_url}}/api/v1/transport/drivers/{{driver_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -33862,7 +33886,7 @@
                     "v1",
                     "transport",
                     "drivers",
-                    "1",
+                    "{{driver_id}}",
                     "update"
                   ]
                 },
@@ -35940,7 +35964,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/sessions/1",
+                  "raw": "{{base_url}}/api/v1/exams/sessions/{{exam_session_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -35949,7 +35973,7 @@
                     "v1",
                     "exams",
                     "sessions",
-                    "1"
+                    "{{exam_session_id}}"
                   ]
                 },
                 "description": "The session with its papers (attendee count, results entered, responsible teachers) and its result templates. Exam staff, or a teacher of the class."
@@ -35967,7 +35991,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/sessions/1/update",
+                  "raw": "{{base_url}}/api/v1/exams/sessions/{{exam_session_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -35976,7 +36000,7 @@
                     "v1",
                     "exams",
                     "sessions",
-                    "1",
+                    "{{exam_session_id}}",
                     "update"
                   ]
                 },
@@ -35999,7 +36023,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/sessions/1/exams",
+                  "raw": "{{base_url}}/api/v1/exams/sessions/{{exam_session_id}}/exams",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36008,7 +36032,7 @@
                     "v1",
                     "exams",
                     "sessions",
-                    "1",
+                    "{{exam_session_id}}",
                     "exams"
                   ]
                 },
@@ -36031,7 +36055,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/1/update",
+                  "raw": "{{base_url}}/api/v1/exams/{{offline_exam_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36039,7 +36063,7 @@
                     "api",
                     "v1",
                     "exams",
-                    "1",
+                    "{{offline_exam_id}}",
                     "update"
                   ]
                 },
@@ -36062,7 +36086,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/1/assign-attendees",
+                  "raw": "{{base_url}}/api/v1/exams/{{offline_exam_id}}/assign-attendees",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36070,7 +36094,7 @@
                     "api",
                     "v1",
                     "exams",
-                    "1",
+                    "{{offline_exam_id}}",
                     "assign-attendees"
                   ]
                 },
@@ -36196,7 +36220,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/exams/marksheets/1",
+                  "raw": "{{base_url}}/api/v1/exams/marksheets/{{marksheet_register_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36205,7 +36229,7 @@
                     "v1",
                     "exams",
                     "marksheets",
-                    "1"
+                    "{{marksheet_register_id}}"
                   ]
                 },
                 "description": "One line per student with marks per paper. A line id is what /exams/report-card/<id> takes once published."
@@ -36593,7 +36617,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/loans/1/fine-invoice",
+                  "raw": "{{base_url}}/api/v1/library/loans/{{loan_id}}/fine-invoice",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36602,7 +36626,7 @@
                     "v1",
                     "library",
                     "loans",
-                    "1",
+                    "{{loan_id}}",
                     "fine-invoice"
                   ]
                 },
@@ -36625,7 +36649,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/loans/1/settle-fine",
+                  "raw": "{{base_url}}/api/v1/library/loans/{{loan_id}}/settle-fine",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36634,7 +36658,7 @@
                     "v1",
                     "library",
                     "loans",
-                    "1",
+                    "{{loan_id}}",
                     "settle-fine"
                   ]
                 },
@@ -36684,7 +36708,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/purchase-requests/1/accept",
+                  "raw": "{{base_url}}/api/v1/library/purchase-requests/{{purchase_request_id}}/accept",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36693,7 +36717,7 @@
                     "v1",
                     "library",
                     "purchase-requests",
-                    "1",
+                    "{{purchase_request_id}}",
                     "accept"
                   ]
                 },
@@ -36816,7 +36840,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/calendar/holidays/1",
+                  "raw": "{{base_url}}/api/v1/calendar/holidays/{{holiday_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36825,7 +36849,7 @@
                     "v1",
                     "calendar",
                     "holidays",
-                    "1"
+                    "{{holiday_id}}"
                   ]
                 },
                 "description": "Edit Holiday screen pre-fill: id, name, description, start_date, end_date (school days). Anyone signed in, like the list."
@@ -36843,7 +36867,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/calendar/holidays/1/update",
+                  "raw": "{{base_url}}/api/v1/calendar/holidays/{{holiday_id}}/update",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36852,7 +36876,7 @@
                     "v1",
                     "calendar",
                     "holidays",
-                    "1",
+                    "{{holiday_id}}",
                     "update"
                   ]
                 },
@@ -36875,7 +36899,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/calendar/holidays/1/delete",
+                  "raw": "{{base_url}}/api/v1/calendar/holidays/{{holiday_id}}/delete",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -36884,7 +36908,7 @@
                     "v1",
                     "calendar",
                     "holidays",
-                    "1",
+                    "{{holiday_id}}",
                     "delete"
                   ]
                 },
@@ -37633,7 +37657,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "1"
+                      "value": "{{student_attachment_id}}"
                     }
                   ]
                 },
@@ -38192,7 +38216,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "1"
+                      "value": "{{parent_attachment_id}}"
                     }
                   ]
                 },
@@ -38225,7 +38249,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "1"
+                      "value": "{{teacher_attachment_id}}"
                     }
                   ]
                 },
@@ -41451,7 +41475,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export/file?token=:token",
+                  "raw": "{{base_url}}/api/v1/me/data-export/file?token={{data_export_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -41465,7 +41489,7 @@
                   "query": [
                     {
                       "key": "token",
-                      "value": "",
+                      "value": "{{data_export_token}}",
                       "description": "From download_url"
                     }
                   ]
@@ -42845,7 +42869,7 @@
     },
     {
       "key": "parent_id",
-      "value": "1"
+      "value": "7"
     },
     {
       "key": "teacher_id",
@@ -42861,7 +42885,7 @@
     },
     {
       "key": "fees_detail_id",
-      "value": "1"
+      "value": "25"
     },
     {
       "key": "payment_order_id",
@@ -42877,27 +42901,27 @@
     },
     {
       "key": "exam_id",
-      "value": "1"
+      "value": "12"
     },
     {
       "key": "session_id",
-      "value": "1"
+      "value": "13"
     },
     {
       "key": "submission_id",
-      "value": "1"
+      "value": "16"
     },
     {
       "key": "curriculum_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "ptm_meeting_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "lesson_plan_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "timetable_id",
@@ -42909,23 +42933,23 @@
     },
     {
       "key": "grievance_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "lottery_batch_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "claim_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "certificate_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "certificate_type_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "verification_code",
@@ -42933,19 +42957,19 @@
     },
     {
       "key": "announcement_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "notice_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "onboarding_id",
-      "value": "1"
+      "value": "17"
     },
     {
       "key": "canteen_order_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "wallet_id",
@@ -42953,7 +42977,7 @@
     },
     {
       "key": "uniform_order_id",
-      "value": "1"
+      "value": "9"
     },
     {
       "key": "transport_route_id",
@@ -42961,51 +42985,51 @@
     },
     {
       "key": "registration_id",
-      "value": "1"
+      "value": "8"
     },
     {
       "key": "health_visit_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "checkup_id",
-      "value": "1"
+      "value": "9"
     },
     {
       "key": "vaccination_id",
-      "value": "1"
+      "value": "12"
     },
     {
       "key": "lab_session_id",
-      "value": "1"
+      "value": "8"
     },
     {
       "key": "equipment_issue_id",
-      "value": "1"
+      "value": "16"
     },
     {
       "key": "attendance_id",
-      "value": "1"
+      "value": "20"
     },
     {
       "key": "refund_id",
-      "value": "1"
+      "value": "18"
     },
     {
       "key": "exemption_id",
-      "value": "1"
+      "value": "15"
     },
     {
       "key": "exemption_request_id",
-      "value": "1"
+      "value": "8"
     },
     {
       "key": "scholarship_id",
-      "value": "1"
+      "value": "12"
     },
     {
       "key": "structure_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "course_id",
@@ -43025,11 +43049,11 @@
     },
     {
       "key": "line_id",
-      "value": "1"
+      "value": "25"
     },
     {
       "key": "journal_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "academic_year_id",
@@ -43041,11 +43065,11 @@
     },
     {
       "key": "assignment_id",
-      "value": "1"
+      "value": "172"
     },
     {
       "key": "assignment_submission_id",
-      "value": "1"
+      "value": "160"
     },
     {
       "key": "attachment_id",
@@ -43057,7 +43081,7 @@
     },
     {
       "key": "event_id",
-      "value": "1"
+      "value": "10"
     },
     {
       "key": "event_registration_id",
@@ -43065,11 +43089,11 @@
     },
     {
       "key": "exam_session_id",
-      "value": "1"
+      "value": "16"
     },
     {
       "key": "leave_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "leave_type_id",
@@ -43077,15 +43101,15 @@
     },
     {
       "key": "loan_id",
-      "value": "1"
+      "value": "44"
     },
     {
       "key": "marksheet_line_id",
-      "value": "1"
+      "value": "14"
     },
     {
       "key": "marksheet_register_id",
-      "value": "1"
+      "value": "14"
     },
     {
       "key": "master_name",
@@ -43097,15 +43121,15 @@
     },
     {
       "key": "notification_id",
-      "value": "1"
+      "value": "48"
     },
     {
       "key": "offline_exam_id",
-      "value": "1"
+      "value": "24"
     },
     {
       "key": "question_id",
-      "value": "1"
+      "value": "54"
     },
     {
       "key": "register_id",
@@ -43113,15 +43137,15 @@
     },
     {
       "key": "reservation_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "result_template_id",
-      "value": "1"
+      "value": "14"
     },
     {
       "key": "session_token_id",
-      "value": "1"
+      "value": "218"
     },
     {
       "key": "stock_id",
@@ -43133,19 +43157,19 @@
     },
     {
       "key": "subject_registration_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "ticket_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "visit_id",
-      "value": "1"
+      "value": "9"
     },
     {
       "key": "visitor_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "fee_category_id",
@@ -43165,7 +43189,7 @@
     },
     {
       "key": "face_enrolment_id",
-      "value": ""
+      "value": "13"
     },
     {
       "key": "kiosk_id",
@@ -43185,11 +43209,11 @@
     },
     {
       "key": "document_id",
-      "value": "1"
+      "value": "5"
     },
     {
       "key": "smart_book_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "mapping_id",
@@ -43209,31 +43233,32 @@
     },
     {
       "key": "doubt_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "post_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "member_id",
-      "value": "1"
+      "value": "37"
     },
     {
       "key": "slide_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "book_file_token",
-      "value": ""
+      "value": "",
+      "description": "Saved from Book Details (files[].view_url)."
     },
     {
       "key": "state_id",
-      "value": "1"
+      "value": "577"
     },
     {
       "key": "country_id",
-      "value": "1"
+      "value": "104"
     },
     {
       "key": "onboarding_file_id",
@@ -43245,31 +43270,34 @@
     },
     {
       "key": "note_file_token",
-      "value": ""
+      "value": "",
+      "description": "Saved from Note Details (files[].view_url)."
     },
     {
       "key": "program_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "file_token",
-      "value": ""
+      "value": "",
+      "description": "Saved from the scholarship application (documents[].view_url)."
     },
     {
       "key": "share_token",
-      "value": ""
+      "value": "",
+      "description": "Saved from Share Document (url)."
     },
     {
       "key": "module_id",
-      "value": "1"
+      "value": "18"
     },
     {
       "key": "lecture_course_id",
-      "value": "1"
+      "value": "3"
     },
     {
       "key": "lecture_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "material_id",
@@ -43281,7 +43309,7 @@
     },
     {
       "key": "orientation_program_id",
-      "value": "1"
+      "value": "6"
     },
     {
       "key": "vehicle_id",
@@ -43289,11 +43317,11 @@
     },
     {
       "key": "driver_id",
-      "value": "1"
+      "value": "23"
     },
     {
       "key": "reply_id",
-      "value": "1"
+      "value": "4"
     },
     {
       "key": "section_id",
@@ -43309,7 +43337,7 @@
     },
     {
       "key": "holiday_id",
-      "value": "1"
+      "value": "8"
     },
     {
       "key": "ai_conversation_id",
@@ -43329,7 +43357,7 @@
     },
     {
       "key": "generator_draft_id",
-      "value": "1"
+      "value": "12"
     },
     {
       "key": "curriculum_subject_id",
@@ -43341,7 +43369,128 @@
     },
     {
       "key": "quarter_id",
+      "value": "5"
+    },
+    {
+      "key": "elearning_course_id",
+      "value": "2"
+    },
+    {
+      "key": "requirement_id",
       "value": "1"
+    },
+    {
+      "key": "award_id",
+      "value": "9"
+    },
+    {
+      "key": "help_category_id",
+      "value": "1"
+    },
+    {
+      "key": "project_id",
+      "value": "172"
+    },
+    {
+      "key": "purchase_request_id",
+      "value": "7"
+    },
+    {
+      "key": "student_attachment_id",
+      "value": "869"
+    },
+    {
+      "key": "parent_attachment_id",
+      "value": "1088"
+    },
+    {
+      "key": "teacher_attachment_id",
+      "value": "879"
+    },
+    {
+      "key": "file_book_id",
+      "value": "1"
+    },
+    {
+      "key": "book_file_id",
+      "value": "2301"
+    },
+    {
+      "key": "file_note_id",
+      "value": "1"
+    },
+    {
+      "key": "note_file_id",
+      "value": "1"
+    },
+    {
+      "key": "note_pdf_token",
+      "value": "",
+      "description": "Saved from Note Details (pdf.view_url)."
+    },
+    {
+      "key": "data_export_token",
+      "value": "",
+      "description": "Saved from Download My Data status (export.download_url) once ready."
+    },
+    {
+      "key": "scholarship_document_id",
+      "value": "5"
+    },
+    {
+      "key": "student_document_file_id",
+      "value": "5"
+    },
+    {
+      "key": "student_document_token",
+      "value": "",
+      "description": "Saved from My Documents (view_url)."
+    },
+    {
+      "key": "learning_material_id",
+      "value": "1"
+    },
+    {
+      "key": "learning_file_token",
+      "value": "",
+      "description": "Saved from a lecture (materials[].view_url)."
+    },
+    {
+      "key": "learning_image_lecture_id",
+      "value": "6"
+    },
+    {
+      "key": "learning_image_token",
+      "value": "",
+      "description": "Saved from a lecture (image link)."
+    },
+    {
+      "key": "mfa_token",
+      "value": "",
+      "description": "Saved from Login when 2FA is on (mfa_token)."
+    },
+    {
+      "key": "password",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Signed file links expire, so they are not stored in the collection:",
+          "// pick them out of any response and keep them for the file requests.",
+          "var RULES = [[\"/api/v1/student/books/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_book_id\", \"book_file_id\", \"book_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"note_file_id\", \"note_file_token\"]], [\"/api/v1/student/notes/(\\\\d+)/pdf\\\\?token=([^&\\\"\\\\s]+)\", [\"file_note_id\", \"note_pdf_token\"]], [\"/api/v1/me/data-export/file\\\\?token=([^&\\\"\\\\s]+)\", [\"data_export_token\"]], [\"/api/v1/student/scholarships/files/document/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"scholarship_document_id\", \"file_token\"]], [\"/api/v1/student/documents/(\\\\d+)/file\\\\?token=([^&\\\"\\\\s]+)\", [\"student_document_file_id\", \"student_document_token\"]], [\"/api/v1/student/learning/files/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_material_id\", \"learning_file_token\"]], [\"/api/v1/student/learning/images/(\\\\d+)\\\\?token=([^&\\\"\\\\s]+)\", [\"learning_image_lecture_id\", \"learning_image_token\"]], [\"/api/v1/student/documents/shared/([A-Za-z0-9_\\\\-.]+)\", [\"share_token\"]], [\"\\\"mfa_token\\\":\\\\s*\\\"([^\\\"]+)\\\"\", [\"mfa_token\"]]];",
+          "var text = pm.response.text();",
+          "RULES.forEach(function (rule) {",
+          "    var m = new RegExp(rule[0]).exec(text);",
+          "    if (!m) { return; }",
+          "    rule[1].forEach(function (name, i) { pm.collectionVariables.set(name, m[i + 1]); });",
+          "});"
+        ]
+      }
     }
   ]
 }
