@@ -4512,7 +4512,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "{{attachment_id}}"
+                      "value": "{{note_file_id}}"
                     }
                   ]
                 },
@@ -13596,7 +13596,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "{{attachment_id}}"
+                      "value": "{{note_file_id}}"
                     }
                   ]
                 },
@@ -21037,7 +21037,7 @@
                     },
                     {
                       "key": "attachment_id",
-                      "value": "{{attachment_id}}"
+                      "value": "{{note_file_id}}"
                     }
                   ]
                 },
@@ -43225,7 +43225,7 @@
     },
     {
       "key": "note_id",
-      "value": "1"
+      "value": "3"
     },
     {
       "key": "comment_id",
@@ -43233,7 +43233,7 @@
     },
     {
       "key": "doubt_id",
-      "value": "6"
+      "value": "7"
     },
     {
       "key": "post_id",
@@ -43345,7 +43345,7 @@
     },
     {
       "key": "ai_message_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "ai_library_item_id",
@@ -43357,7 +43357,7 @@
     },
     {
       "key": "generator_draft_id",
-      "value": "12"
+      "value": "13"
     },
     {
       "key": "curriculum_subject_id",
@@ -43365,7 +43365,7 @@
     },
     {
       "key": "visual_content_id",
-      "value": "1"
+      "value": "2"
     },
     {
       "key": "quarter_id",
@@ -43405,7 +43405,7 @@
     },
     {
       "key": "teacher_attachment_id",
-      "value": "879"
+      "value": "3266"
     },
     {
       "key": "file_book_id",
@@ -43417,11 +43417,11 @@
     },
     {
       "key": "file_note_id",
-      "value": "1"
+      "value": "3"
     },
     {
       "key": "note_file_id",
-      "value": "1"
+      "value": "3264"
     },
     {
       "key": "note_pdf_token",
