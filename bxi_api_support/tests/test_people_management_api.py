@@ -316,7 +316,7 @@ class TestBxiApiSupportPeopleManagement(ApiSupportHttpCase):
         self.assertEqual(data['nationality']['id'], self.env.ref('base.in').id)
         self.assertEqual(data['address']['state']['id'], state.id)
         self.assertEqual([p['id'] for p in data['parents']], [parent.id])
-        self.assertEqual(data['emergency_contact'], {'name': 'Uncle Raj', 'phone': '9800000002'})
+        self.assertEqual(data['emergency_contact'], {'name': 'Uncle Raj', 'phone': '9800000002', 'relation': None})
         self.assertEqual(data['health'], health)
         self.assertEqual(data['documents']['birth_certificate'][0]['name'], 'birth.png')
         self.assertEqual(len(data['documents']['medical_records']), 1)

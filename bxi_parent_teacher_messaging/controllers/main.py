@@ -24,6 +24,36 @@ def _thread_participant_role(env, thread):
     return None
 
 
+MAX_SUBJECT = 200
+MAX_BODY = 5000
+
+
+def _subject_and_message(payload, body_key):
+    """(subject, body, None) or (None, None, error) from a JSON body."""
+    values = {}
+    for key, limit in (('subject', MAX_SUBJECT), (body_key, MAX_BODY)):
+        value = payload.get(key)
+        if value is not None and not isinstance(value, str):
+            return None, None, api_error('%s must be text.' % key, status=400, code='invalid_%s' % key)
+        value = (value or '').strip()
+        if len(value) > limit:
+            return None, None, api_error('%s can be at most %s characters.' % (key, limit), status=400,
+                                         code='invalid_%s' % key)
+        values[key] = value
+    if values['subject'] and not values[body_key]:
+        return None, None, api_error('Write the message too.', status=400, code='missing_%s' % body_key)
+    return values['subject'] or False, values[body_key], None
+
+
+def _post(thread, subject, body):
+    message = request.env['bxi.message'].sudo().create({
+        'thread_id': thread.id, 'sender_user_id': request.env.user.id, 'subject': subject, 'body': body,
+    })
+    if subject:
+        thread.sudo().subject = subject
+    return message
+
+
 def _own_student(env):
     return env['op.student'].sudo().search([('user_id', '=', env.user.id)], limit=1)
 
@@ -77,6 +107,7 @@ class BxiParentTeacherMessagingController(http.Controller):
                 'parent': thread.parent_id.display_name or None,
                 'teacher': thread.teacher_id.display_name,
                 'teacher_id': thread.teacher_id.id,
+                'subject': thread.subject or None,
                 'last_message': last_message.body if last_message else None,
                 'last_message_at': thread.last_message_at.isoformat() if thread.last_message_at else None,
                 'unread_count': thread._unread_count_for(user),
@@ -116,8 +147,16 @@ class BxiParentTeacherMessagingController(http.Controller):
         if not _teacher_teaches_student(request.env, teacher, student):
             return api_error('This teacher does not teach this student.', status=403, code='forbidden')
 
+        subject, message, error = _subject_and_message(payload, 'message')
+        if error:
+            return error
         thread = request.env['bxi.message.thread']._get_or_create(student, parent, teacher)
-        return api_response({'thread_id': thread.id, 'kind': 'parent' if parent else 'student'})
+        data = {'thread_id': thread.id, 'kind': 'parent' if parent else 'student'}
+        if message:
+            # "Write message to Teacher": the conversation and its first
+            # message (with its subject) in one call.
+            data['message_id'] = _post(thread, subject, message).id
+        return api_response(data)
 
     @http.route('/api/v1/messages/threads/<int:thread_id>/messages', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
@@ -130,6 +169,7 @@ class BxiParentTeacherMessagingController(http.Controller):
                 'id': m.id,
                 'sender_user_id': m.sender_user_id.id,
                 'sender': m.sender_user_id.name,
+                'subject': m.subject or None,
                 'body': m.body,
                 'create_date': m.create_date.isoformat(),
                 'read_at': m.read_at.isoformat() if m.read_at else None,
@@ -143,13 +183,12 @@ class BxiParentTeacherMessagingController(http.Controller):
         if error:
             return error
         payload = json_body()
-        body = (payload.get('body') or '').strip()
+        subject, body, error = _subject_and_message(payload, 'body')
+        if error:
+            return error
         if not body:
             return api_error('body is required.', status=400, code='missing_body')
-
-        message = request.env['bxi.message'].sudo().create({
-            'thread_id': thread.id, 'sender_user_id': request.env.user.id, 'body': body,
-        })
+        message = _post(thread, subject, body)
         return api_response({'id': message.id, 'create_date': message.create_date.isoformat()})
 
     @http.route('/api/v1/messages/threads/<int:thread_id>/read', type='http', auth='public', methods=['POST'], csrf=False)

@@ -20,8 +20,13 @@ class BxiPaymentOrder(models.Model):
     _description = 'Orbix Online Payment Order'
     _order = 'create_date desc'
 
-    purpose = fields.Selection([('fee', 'Fee Payment')], required=True, default='fee', readonly=True)
+    purpose = fields.Selection([('fee', 'Fee Payment'), ('fees', 'Fee Payment (Several Lines)')],
+                               required=True, default='fee', readonly=True)
     fees_detail_id = fields.Many2one('op.student.fees.details', string='Fee Line', index=True)
+    fees_detail_ids = fields.Many2many(
+        'op.student.fees.details', 'bxi_payment_order_fee_line_rel', 'order_id', 'fees_detail_id',
+        string='Fee Lines', readonly=True,
+        help='The months / installments one payment settles in full ("Proceed to Fee Payment"), oldest due first.')
     student_id = fields.Many2one('op.student', string='Student', index=True, readonly=True)
     currency_id = fields.Many2one(
         'res.currency', required=True, readonly=True, default=lambda self: self.env.company.currency_id)
@@ -50,6 +55,26 @@ class BxiPaymentOrder(models.Model):
             'student_id': fees_detail.student_id.id,
             'currency_id': (fees_detail.currency_id or self.env.company.currency_id).id,
             'amount': amount,
+            'user_id': user.id,
+        })
+
+    @api.model
+    def _create_for_fee_lines(self, fees_details, user):
+        """One payment for the whole pending amount of several fee lines
+        of the same student."""
+        if len(fees_details.student_id) != 1:
+            raise UserError(_('All the fee lines must be for the same student.'))
+        if len(fees_details.currency_id) > 1:
+            raise UserError(_('All the fee lines must be in the same currency.'))
+        settled = fees_details.filtered(lambda line: line.amount_pending <= 0.01)
+        if settled:
+            raise UserError(_('Nothing is pending on %s.') % ', '.join(settled.mapped('display_name')))
+        return self._create_with_gateway({
+            'purpose': 'fees',
+            'fees_detail_ids': [(6, 0, fees_details.ids)],
+            'student_id': fees_details.student_id.id,
+            'currency_id': (fees_details.currency_id or self.env.company.currency_id).id,
+            'amount': sum(fees_details.mapped('amount_pending')),
             'user_id': user.id,
         })
 
@@ -89,9 +114,30 @@ class BxiPaymentOrder(models.Model):
         if not journal:
             raise UserError(_('No default online-payment journal is configured (Settings > Orbix Payments).'))
 
+        self._book_fee_line(journal, self.fees_detail_id, self.amount)
+
+    def _reconcile_fees(self):
+        """Several fee lines: the paid amount settles them oldest due
+        first, each through the same wizard as a single line. Money left
+        over (a line was paid at the office meanwhile) stops the booking so
+        the school can sort it out - nothing is half-booked."""
+        journal = self._default_journal()
+        if not journal:
+            raise UserError(_('No default online-payment journal is configured (Settings > Orbix Payments).'))
+        remaining = self.amount
+        for line in self.fees_detail_ids.sorted(lambda l: (l.date or fields.Date.today(), l.id)):
+            share = min(remaining, line.amount_pending)
+            if share > 0.01:
+                self._book_fee_line(journal, line, share)
+                remaining -= share
+        if remaining > 0.01:
+            raise UserError(_('%(amount)s of payment %(payment)s is more than the selected fee lines still owe.',
+                              amount=round(remaining, 2), payment=self.razorpay_payment_id))
+
+    def _book_fee_line(self, journal, fees_detail, amount):
         wizard = self.env['bxi.fee.payment.wizard'].sudo().create({
-            'fees_detail_id': self.fees_detail_id.id,
-            'amount': self.amount,
+            'fees_detail_id': fees_detail.id,
+            'amount': amount,
             'payment_mode': 'online',
             'payment_date': fields.Date.context_today(self),
             'journal_id': journal.id,

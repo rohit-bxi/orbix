@@ -14894,6 +14894,327 @@
             }
           ],
           "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, or 504 ai_timeout when it is too slow to answer within the request time limit (suggest fewer questions or a shorter text), and nothing is kept then."
+        },
+        {
+          "name": "Parent App Screens",
+          "item": [
+            {
+              "name": "Dashboard (home)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/home?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "home"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Parent Dashboard in one call: children (switcher, photo_url, selected), student header (class_label \"8 – A\"), academic_progress {subjects [{subject, percentage, grade}], average_score, teacher_remark}, upcoming_events (next 45 days: event, ptm, exam, holiday; max 6), fees {next_due, total_pending, overdue_amount}, attendance (this month), links {timetable, attendance_calendar, profile}. A one-child parent may leave student_id out; 400 missing_student_id with two or more; 403 forbidden for another family's child."
+              },
+              "response": []
+            },
+            {
+              "name": "Student Profile",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/profile?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "profile"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Student Profile screen: student (admission_number, class_label, roll_number, academic_year, photo_url), basic_details (birth_date, gender {key,label}, blood_group, nationality), school_details (school_name, board, medium - the student's own or the school's, house), parent_guardian (father_name, mother_name, contact_number, email, parents[]), emergency (name, phone, relationship), documents: 4 cards birth_certificate / aadhaar_card (masked number) / id_proof / previous_report_card, each {uploaded, files [{name, source school|id_verification|family, status, url}]}, pdf_url."
+              },
+              "response": []
+            },
+            {
+              "name": "Student Profile PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/profile/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "profile",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Download Profile PDF."
+              },
+              "response": []
+            },
+            {
+              "name": "Profile document file",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/profile/documents/{{attachment_id}}?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "profile",
+                    "documents",
+                    "{{attachment_id}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Opens a school-held file of a Document card (the url in /parent/profile). Family uploads open from /student/documents/<id>/file. 404 not_found when the file is not one of this student's."
+              },
+              "response": []
+            },
+            {
+              "name": "Exam & Result",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/exams?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "exams"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Exam & Result screen: upcoming_exams [{subject, exam_type, date, start_local, end_local, total_marks, syllabus}], marks_overview (newest published exam: session, exam_type, results [{subject, marks, total_marks, percentage, grade, status}]), report_cards {terms [{session, exam_type, status available|pending, pdf_url}], full_year_pdf_url}, academic_progress. ?academic_year_id= (default: running year)."
+              },
+              "response": []
+            },
+            {
+              "name": "Assessment Overview",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/assessments?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "assessments"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Assessment Overview: upcoming [{kind exam|online_test|assignment, type_label (Unit Test, Class Test, Practical Work, Presentation...), title, subject, date, syllabus [chapters], topic}], recent [{title, marks, total_marks, grade, status_label Evaluated}], subject_performance {subjects, remarks (per-subject teacher remarks)}, insight {performance_level, average_score, trend {key improving|declining|steady, change}}."
+              },
+              "response": []
+            },
+            {
+              "name": "Teachers to message",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/teachers?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "teachers"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "\"Select Teacher\": class teacher first, then subject teachers: [{id, name, role \"Class Teacher\" / \"Science Teacher\", subjects, thread_id (existing conversation or null)}]. Send with Parent-Teacher Messaging > Start thread {student_id, teacher_id, subject, message}."
+              },
+              "response": []
+            },
+            {
+              "name": "Parent-Teacher Communication",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/communication?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "communication"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Communication screen: messages_from_teachers [{teacher, role, subject, body, date, read}], ptm {upcoming {date, start_local, end_local, mode {key in_school|online}, venue, meeting_url}, previous {..., remarks [{teacher, remark}]}}, feedback (report-card remarks), status {unread_messages, last_teacher_interaction}."
+              },
+              "response": []
+            },
+            {
+              "name": "Fees & Payments",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/parent/fees?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "parent",
+                    "fees"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}"
+                    }
+                  ]
+                },
+                "description": "Fees & Payments: fee_details {heads [{name, amount}], total}, fee_summary (months / installments: label, due_date, amount, amount_pending, status paid|pending|overdue|partially_paid, selectable, receipt_url), totals, next_due, payment_history (paid rows), online_payments, online_payment {available, key_id (Razorpay public key), create_order_url, verify_url}, receipts_url. ?academic_year_id= optional. Pay ticked rows with Online Fee Payment > Create order (several lines)."
+              },
+              "response": []
+            },
+            {
+              "name": "Create order (several lines)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/payments/create-order",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "payments",
+                    "create-order"
+                  ]
+                },
+                "description": "\"Proceed to Fee Payment\" with several months ticked: one Razorpay order for everything still pending on them, settled oldest due first on verify. 400 invalid_fees_detail_ids / invalid_fee_lines (nothing pending), 403 another family, 404 unknown line, 503 payment_not_configured.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fees_detail_ids\": [\n    \"{{fees_detail_id}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Write message to Teacher",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/messages/threads",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "messages",
+                    "threads"
+                  ]
+                },
+                "description": "Opens (or reuses) the conversation and posts the first message with its subject in one call. subject optional (max 200), message max 5000; 400 missing_message when only a subject is sent. Answer: thread_id, message_id.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"teacher_id\": \"{{teacher_id}}\",\n  \"subject\": \"Numericals practice\",\n  \"message\": \"Please share how we can help at home.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -17557,6 +17878,66 @@
                   ]
                 },
                 "description": "PTMs the caller is expected at (invited, child's class, or a class taught). ?include_past=1."
+              },
+              "response": []
+            },
+            {
+              "name": "PTM remarks (list)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/remarks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "academic",
+                    "ptm-meetings",
+                    "{{ptm_meeting_id}}",
+                    "remarks"
+                  ]
+                },
+                "description": "Remarks written at a PTM: the office sees all, a teacher only their own."
+              },
+              "response": []
+            },
+            {
+              "name": "Write PTM remark",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/remarks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "academic",
+                    "ptm-meetings",
+                    "{{ptm_meeting_id}}",
+                    "remarks"
+                  ]
+                },
+                "description": "A teacher of the student notes how the PTM went; writing again replaces it. Shown to the parent under \"Previous PTM\". 400 missing_remark / not_invited, 403 not their student.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"remark\": \"Good progress shown\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               },
               "response": []
             }
@@ -29891,6 +30272,66 @@
                   ]
                 },
                 "description": "Coordinators. Draft or rejected, not locked (400 curriculum_not_draft), and no subject mapping or book uses it (400 curriculum_in_use)."
+              },
+              "response": []
+            },
+            {
+              "name": "PTM remarks (list)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/remarks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "academic",
+                    "ptm-meetings",
+                    "{{ptm_meeting_id}}",
+                    "remarks"
+                  ]
+                },
+                "description": "Remarks written at a PTM: the office sees all, a teacher only their own."
+              },
+              "response": []
+            },
+            {
+              "name": "Write PTM remark",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/remarks",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "academic",
+                    "ptm-meetings",
+                    "{{ptm_meeting_id}}",
+                    "remarks"
+                  ]
+                },
+                "description": "A teacher of the student notes how the PTM went; writing again replaces it. Shown to the parent under \"Previous PTM\". 400 missing_remark / not_invited, 403 not their student.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"student_id\": \"{{student_id}}\",\n  \"remark\": \"Good progress shown\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
               },
               "response": []
             }

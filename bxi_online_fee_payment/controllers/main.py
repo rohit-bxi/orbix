@@ -64,6 +64,7 @@ class BxiOnlineFeePaymentController(http.Controller):
             'purpose': order.purpose,
             'student_id': order.student_id.id or None,
             'fees_detail_id': order.fees_detail_id.id or None,
+            'fees_detail_ids': order.fees_detail_ids.ids or ([order.fees_detail_id.id] if order.fees_detail_id else []),
             'amount': order.amount,
             'currency': order.currency_id.name,
             'status': order.status,
@@ -75,7 +76,12 @@ class BxiOnlineFeePaymentController(http.Controller):
     @http.route('/api/v1/payments/create-order', type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_order(self, **kwargs):
+        """{"fees_detail_id", "amount"}: one fee line, all or part of it. Or
+        {"fees_detail_ids": [...]}: "Proceed to Fee Payment" with several
+        months ticked - one payment for everything still pending on them."""
         payload = json_body()
+        if payload.get('fees_detail_ids') is not None:
+            return self._create_order_for_lines(payload)
         fees_detail_id = payload.get('fees_detail_id')
         amount = payload.get('amount')
         if not fees_detail_id or not amount:
@@ -107,6 +113,37 @@ class BxiOnlineFeePaymentController(http.Controller):
             'razorpay_order_id': order.razorpay_order_id,
             'amount': order.amount,
             'currency': order.currency_id.name,
+        })
+
+    def _create_order_for_lines(self, payload):
+        ids = payload.get('fees_detail_ids')
+        if not isinstance(ids, list) or not ids:
+            return api_error('fees_detail_ids must be a non-empty list.', status=400, code='invalid_fees_detail_ids')
+        if len(ids) > 24:
+            return api_error('Pay at most 24 fee lines at once.', status=400, code='invalid_fees_detail_ids')
+        if any(isinstance(i, bool) or not isinstance(i, int) for i in ids):
+            return api_error('fees_detail_ids must be numbers.', status=400, code='invalid_fees_detail_ids')
+        details = request.env['op.student.fees.details'].sudo().browse(sorted(set(ids))).exists()
+        if len(details) != len(set(ids)):
+            return api_error('Fee line not found.', status=404, code='not_found')
+        for student in details.student_id:
+            if not _user_can_access_student(request.env, student):
+                return api_error('Not authorized for this student.', status=403, code='forbidden')
+        if not request.env['bxi.razorpay.client'].sudo().is_configured():
+            return api_error('Online payment is not set up yet. Please pay at the school office.',
+                             status=503, code='payment_not_configured')
+        try:
+            order = request.env['bxi.payment.order']._create_for_fee_lines(details, request.env.user)
+        except UserError as exc:
+            return api_error(str(exc), status=400, code='invalid_fee_lines')
+        if not order:
+            return api_error('Could not create the payment order with the gateway.', status=502, code='gateway_error')
+        return api_response({
+            'payment_order_id': order.id,
+            'razorpay_order_id': order.razorpay_order_id,
+            'amount': order.amount,
+            'currency': order.currency_id.name,
+            'fees_detail_ids': order.fees_detail_ids.ids,
         })
 
     @http.route('/api/v1/payments/verify', type='http', auth='public', methods=['POST'], csrf=False)

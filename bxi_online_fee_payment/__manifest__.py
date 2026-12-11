@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Online Fee Payment',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'category': 'Education',
     'summary': 'Razorpay backend integration for parent fee payments via the Orbix mobile app',
     'description': """

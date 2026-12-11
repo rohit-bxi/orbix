@@ -2,7 +2,7 @@
 
 {
     'name': 'Orbix Parent-Teacher Messaging',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.2.0',
     'category': 'Education',
     'summary': 'Direct messaging between a parent and a teacher about a specific student, via the Orbix API',
     'description': """

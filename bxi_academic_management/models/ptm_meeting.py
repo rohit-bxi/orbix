@@ -15,6 +15,10 @@ class BxiPtmMeeting(models.Model):
     start_datetime = fields.Datetime('Starts On', required=True, tracking=True)
     end_datetime = fields.Datetime('Ends On', required=True, tracking=True)
     venue = fields.Char('Venue', required=True, tracking=True)
+    mode = fields.Selection([('in_school', 'In School'), ('online', 'Online')], string='Mode',
+                            default='in_school', required=True, tracking=True)
+    meeting_url = fields.Char('Meeting Link', tracking=True, help='For an online PTM: the video-call link.')
+    remark_ids = fields.One2many('bxi.ptm.remark', 'meeting_id', string='Remarks')
     class_ids = fields.Many2many('op.course', string='Classes', required=True, tracking=True)
     batch_ids = fields.Many2many(
         'op.batch', 'bxi_ptm_meeting_batch_rel', 'meeting_id', 'batch_id', string='Sections', tracking=True,

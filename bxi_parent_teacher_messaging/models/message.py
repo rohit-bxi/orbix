@@ -12,5 +12,6 @@ class BxiMessage(models.Model):
 
     thread_id = fields.Many2one('bxi.message.thread', required=True, index=True, ondelete='cascade')
     sender_user_id = fields.Many2one('res.users', required=True, index=True)
+    subject = fields.Char(help='"Write message to Teacher": the subject line, when one was given.')
     body = fields.Text(required=True)
     read_at = fields.Datetime(readonly=True, copy=False)

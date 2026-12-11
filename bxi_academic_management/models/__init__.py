@@ -10,3 +10,4 @@ from . import subject_mapping
 from . import exam_schedule
 from . import student_remark
 from . import ptm_request
+from . import ptm_remark

@@ -404,6 +404,58 @@ class TestBxiOnlineFeePayment(HttpCase):
                 'bxi_online_fee_payment.default_journal_id', str(self.cash_journal.id))
 
 
+    # -- several fee lines in one payment ----------------------------------------
+
+    def _second_line(self, amount=600.0):
+        line = self.env['op.student.fees.details'].create({
+            'student_id': self.student.id, 'fees_line_id': self.structure.line_ids[0].id,
+            'product_id': self.product.id, 'amount': amount, 'date': fields.Date.today(), 'state': 'draft',
+        })
+        line.get_invoice()
+        line.invoice_id.action_post()
+        return line
+
+    @patch.object(RazorpayClient, 'create_order', _fake_create_order)
+    @patch.object(RazorpayClient, 'verify_payment_signature', lambda self, o, p, s: True)
+    def test_several_lines_one_payment(self):
+        second = self._second_line()
+        headers = {'Authorization': 'Bearer %s' % self._login_token('payer_parent', 'ParentPass1!')}
+        resp = self.url_open('/api/v1/payments/create-order', headers=headers, json={
+            'fees_detail_ids': [self.detail.id, second.id]})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        data = resp.json()['data']
+        self.assertAlmostEqual(data['amount'], self.detail.amount_pending + second.amount_pending)
+        self.assertEqual(sorted(data['fees_detail_ids']), sorted([self.detail.id, second.id]))
+        verify = self.url_open('/api/v1/payments/verify', headers=headers, json={
+            'payment_order_id': data['payment_order_id'], 'razorpay_payment_id': 'pay_multi',
+            'razorpay_signature': 'mocked'})
+        self.assertEqual(verify.status_code, 200, verify.text)
+        self.assertAlmostEqual(self.detail.amount_pending, 0.0)
+        self.assertAlmostEqual(second.amount_pending, 0.0)
+        orders = self.url_open('/api/v1/payments/orders?student_id=%s' % self.student.id, headers=headers)
+        listed = [o for o in orders.json()['data']['orders'] if o['id'] == data['payment_order_id']][0]
+        self.assertEqual(sorted(listed['fees_detail_ids']), sorted([self.detail.id, second.id]))
+
+    @patch.object(RazorpayClient, 'create_order', _fake_create_order)
+    def test_several_lines_rejections(self):
+        headers = {'Authorization': 'Bearer %s' % self._login_token('payer_parent', 'ParentPass1!')}
+        other = {'Authorization': 'Bearer %s' % self._login_token('payer_other', 'OtherPass1!')}
+        url = '/api/v1/payments/create-order'
+        for body in ({'fees_detail_ids': []}, {'fees_detail_ids': 'x'}, {'fees_detail_ids': ['1']},
+                     {'fees_detail_ids': [True]}):
+            resp = self.url_open(url, headers=headers, json=body)
+            self.assertEqual(resp.status_code, 400, body)
+        self.assertEqual(self.url_open(url, headers=headers, json={'fees_detail_ids': [999999999]}).status_code, 404)
+        self.assertEqual(self.url_open(url, headers=other, json={'fees_detail_ids': [self.detail.id]}).status_code,
+                         403)
+        paid = self._second_line(100.0)
+        paid.amount_paid  # computed from the invoice
+        self.env['bxi.payment.order'].sudo()._create_for_fee_lines(paid, self.parent_user)._mark_paid_from_webhook(
+            'pay_settle')
+        resp = self.url_open(url, headers=headers, json={'fees_detail_ids': [paid.id]})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()['error']['code'], 'invalid_fee_lines')
+
 @tagged('post_install', '-at_install')
 class TestBxiRazorpayClient(TransactionCase):
     """Unit tests for bxi.razorpay.client itself - the controller tests above
