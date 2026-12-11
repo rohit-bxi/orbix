@@ -30,6 +30,7 @@ from .common import (
     date_str, get_app_student, json_body, parse_int, ref, running_enrollment, school_context,
 )
 from .profile import student_summary
+from .student_documents import _links as _document_links
 from .student_report_card import _current_year, _remark_dict, _section_teachers, _teaches, _year
 from ..models.report_card import _score_label
 
@@ -232,11 +233,15 @@ def _document_slots(env, student):
                 'source': 'id_verification', 'status': student.id_document_status or None,
                 'url': '/api/v1/parent/profile/documents/%s?student_id=%s' % (attachment.id, student.id),
             } for attachment in id_files]
-        files += [{
-            'id': document.id, 'name': document.name, 'mimetype': document.mimetype or None,
-            'source': 'family', 'status': document.state,
-            'url': '/api/v1/student/documents/%s/file' % document.id,
-        } for document in family_docs if document.doc_type in family_types]
+        for document in family_docs.filtered(lambda d, types=family_types: d.doc_type in types):
+            # The family's uploads open only from a signed link (as on the
+            # Upload Document screen); it lasts LINK_TTL.
+            links = _document_links(document)
+            files.append({
+                'id': document.id, 'name': document.name, 'mimetype': document.mimetype or None,
+                'source': 'family', 'status': document.state, 'url': links['view_url'],
+                'download_url': links['download_url'], 'expires_at': links['expires_at'],
+            })
         slot = {'key': key, 'label': label, 'uploaded': bool(files), 'files': files}
         if key == 'aadhaar_card':
             slot['number'] = student.bxi_aadhaar_masked if 'bxi_aadhaar_masked' in student._fields else None

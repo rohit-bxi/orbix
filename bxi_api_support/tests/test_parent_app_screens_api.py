@@ -137,6 +137,17 @@ class TestParentAppScreensApi(ApiSupportHttpCase):
         resp = self._get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.content, PDF)
+        # A file the family uploaded opens from its signed link, no header.
+        upload = self.env['bxi.student.document'].create({
+            'student_id': self.student.id, 'name': 'id.pdf', 'doc_type': 'id_proof',
+            'file': base64.b64encode(PDF)})
+        data = self._data(self._get('/api/v1/parent/profile?student_id=%s' % self.student.id))
+        family = [f for slot in data['documents'] if slot['key'] == 'id_proof' for f in slot['files']]
+        self.assertEqual([(f['id'], f['source']) for f in family], [(upload.id, 'family')])
+        self.assertIn('token=', family[0]['url'])
+        opened = self.url_open(family[0]['url'])
+        self.assertEqual(opened.status_code, 200, opened.text[:300])
+        self.assertEqual(opened.content, PDF)
         # Another family cannot open it.
         self._error(self._get(url, login='pa_other'), 403, 'forbidden')
         # Not one of the student's files.
