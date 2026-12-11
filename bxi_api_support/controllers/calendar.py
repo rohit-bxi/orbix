@@ -130,6 +130,81 @@ def _student_events_domain(env, enrollment):
     return domain
 
 
+def student_calendar_items(env, student, tz, start, end):
+    """The Smart Calendar's own items of one student between start and
+    end (naive UTC): holidays, exams, PTMs, labs, homework due, online
+    tests and events - unsorted, without other modules' additions."""
+    enrollment = running_enrollment(student)
+    items = []
+    for holiday in _holidays(start, end):
+        # A holiday for some classes only (Academic Planner's "Applicable To").
+        if holiday.bxi_class_ids and not (enrollment and enrollment.course_id in holiday.bxi_class_ids):
+            continue
+        item = _item(tz, 'holiday', holiday.id, holiday.name, holiday.date_from, holiday.date_to,
+                     all_day=True, description=holiday.description or None)
+        items.append(item)
+
+    if enrollment:
+        exams = env['op.exam'].sudo().search([
+            ('session_id.course_id', '=', enrollment.course_id.id),
+            ('session_id.state', 'in', ('schedule', 'held', 'done')),
+            '|', ('session_id.batch_id', '=', False), ('session_id.batch_id', '=', enrollment.batch_id.id),
+            ('start_time', '<=', end), ('end_time', '>=', start), ('state', '!=', 'cancel'),
+        ])
+        items += [_item(tz, 'exam', e.id, f'{e.subject_id.name or e.name} exam', e.start_time, e.end_time,
+                        session_id=e.session_id.id, subject=e.subject_id.name or None)
+                  for e in exams]
+
+        meetings = env['bxi.ptm.meeting'].sudo().search([
+            ('class_ids', 'in', enrollment.course_id.id),
+            ('start_datetime', '<=', end), ('end_datetime', '>=', start),
+        ])
+        meetings = meetings.filtered(lambda m: m._bxi_covers(enrollment.course_id, enrollment.batch_id))
+        items += [_item(tz, 'ptm', m.id, m.name, m.start_datetime, m.end_datetime, venue=m.venue)
+                  for m in meetings]
+
+        # Lab sessions of the section (the Smart Calendar's "Science Lab").
+        local_first, local_last = _local(tz, start).date(), _local(tz, end).date()
+        labs = env['lab.session'].sudo().search([
+            ('batch_id', '=', enrollment.batch_id.id), ('state', 'not in', ('draft', 'cancelled')),
+            ('date', '>=', local_first), ('date', '<=', local_last),
+            '|', ('student_ids', '=', False), ('student_ids', 'in', student.id),
+        ], order='date, start_time')
+        for lab in labs:
+            subject = lab.subject_id.name
+            items.append(_item(
+                tz, 'lab', lab.id, f'{subject} lab' if subject else (lab.experiment_id.name or lab.name),
+                _float_time(lab.date, lab.start_time, tz), _float_time(lab.date, lab.end_time, tz),
+                subject=subject or None, room=lab.room_id.name or None,
+                experiment=lab.experiment_id.name or None))
+
+    # Homework due in the range (the Smart Calendar's "History Essay").
+    assignments = env['op.assignment'].sudo().search([
+        ('allocation_ids', 'in', student.id), ('state', 'in', ('publish', 'finish')),
+        ('submission_date', '>=', start), ('submission_date', '<=', end)])
+    items += [_item(tz, 'assignment', a.id, a.name, a.submission_date, a.submission_date,
+                    subject=a.subject_id.name or None) for a in assignments]
+
+    # Online tests (bxi_assessment_hub) the student is assigned to.
+    if 'bxi.assessment.session' in env:
+        sessions = env['bxi.assessment.session'].sudo().search([
+            ('student_ids', 'in', student.id), ('state', '!=', 'cancelled'),
+            ('exam_date', '>=', _local(tz, start).date()), ('exam_date', '<=', _local(tz, end).date())])
+        for session in sessions:
+            begin = _float_time(session.exam_date, session.exam_time, tz)
+            items.append(_item(tz, 'assessment', session.id, session.exam_id.name, begin,
+                               begin + timedelta(minutes=session.exam_id.duration or 60),
+                               subject=session.exam_id.subject_id.name or None))
+
+    events = env['event.event'].sudo().search(Domain.AND([
+        _student_events_domain(env, enrollment),
+        Domain('date_begin', '<=', end), Domain('date_end', '>=', start),
+    ]))
+    items += [_item(tz, 'event', e.id, e.name, e.date_begin, e.date_end, category=e.event_category)
+              for e in events]
+    return items
+
+
 class BxiApiSupportCalendarController(http.Controller):
 
     def _bxi_more_items(self, student, enrollment, tz, start, end):
@@ -175,73 +250,7 @@ class BxiApiSupportCalendarController(http.Controller):
             return api_error('date_from/date_to must be YYYY-MM-DD, date_from first.', status=400,
                              code='invalid_date')
         enrollment = running_enrollment(student)
-        items = []
-        for holiday in _holidays(start, end):
-            # A holiday for some classes only (Academic Planner's "Applicable To").
-            if holiday.bxi_class_ids and not (enrollment and enrollment.course_id in holiday.bxi_class_ids):
-                continue
-            item = _item(tz, 'holiday', holiday.id, holiday.name, holiday.date_from, holiday.date_to,
-                         all_day=True, description=holiday.description or None)
-            items.append(item)
-
-        if enrollment:
-            exams = request.env['op.exam'].sudo().search([
-                ('session_id.course_id', '=', enrollment.course_id.id),
-                ('session_id.state', 'in', ('schedule', 'held', 'done')),
-                '|', ('session_id.batch_id', '=', False), ('session_id.batch_id', '=', enrollment.batch_id.id),
-                ('start_time', '<=', end), ('end_time', '>=', start), ('state', '!=', 'cancel'),
-            ])
-            items += [_item(tz, 'exam', e.id, f'{e.subject_id.name or e.name} exam', e.start_time, e.end_time,
-                            session_id=e.session_id.id, subject=e.subject_id.name or None)
-                      for e in exams]
-
-            meetings = request.env['bxi.ptm.meeting'].sudo().search([
-                ('class_ids', 'in', enrollment.course_id.id),
-                ('start_datetime', '<=', end), ('end_datetime', '>=', start),
-            ])
-            meetings = meetings.filtered(lambda m: m._bxi_covers(enrollment.course_id, enrollment.batch_id))
-            items += [_item(tz, 'ptm', m.id, m.name, m.start_datetime, m.end_datetime, venue=m.venue)
-                      for m in meetings]
-
-            # Lab sessions of the section (the Smart Calendar's "Science Lab").
-            local_first, local_last = _local(tz, start).date(), _local(tz, end).date()
-            labs = request.env['lab.session'].sudo().search([
-                ('batch_id', '=', enrollment.batch_id.id), ('state', 'not in', ('draft', 'cancelled')),
-                ('date', '>=', local_first), ('date', '<=', local_last),
-                '|', ('student_ids', '=', False), ('student_ids', 'in', student.id),
-            ], order='date, start_time')
-            for lab in labs:
-                subject = lab.subject_id.name
-                items.append(_item(
-                    tz, 'lab', lab.id, f'{subject} lab' if subject else (lab.experiment_id.name or lab.name),
-                    _float_time(lab.date, lab.start_time, tz), _float_time(lab.date, lab.end_time, tz),
-                    subject=subject or None, room=lab.room_id.name or None,
-                    experiment=lab.experiment_id.name or None))
-
-        # Homework due in the range (the Smart Calendar's "History Essay").
-        assignments = request.env['op.assignment'].sudo().search([
-            ('allocation_ids', 'in', student.id), ('state', 'in', ('publish', 'finish')),
-            ('submission_date', '>=', start), ('submission_date', '<=', end)])
-        items += [_item(tz, 'assignment', a.id, a.name, a.submission_date, a.submission_date,
-                        subject=a.subject_id.name or None) for a in assignments]
-
-        # Online tests (bxi_assessment_hub) the student is assigned to.
-        if 'bxi.assessment.session' in request.env:
-            sessions = request.env['bxi.assessment.session'].sudo().search([
-                ('student_ids', 'in', student.id), ('state', '!=', 'cancelled'),
-                ('exam_date', '>=', _local(tz, start).date()), ('exam_date', '<=', _local(tz, end).date())])
-            for session in sessions:
-                begin = _float_time(session.exam_date, session.exam_time, tz)
-                items.append(_item(tz, 'assessment', session.id, session.exam_id.name, begin,
-                                   begin + timedelta(minutes=session.exam_id.duration or 60),
-                                   subject=session.exam_id.subject_id.name or None))
-
-        events = request.env['event.event'].sudo().search(Domain.AND([
-            _student_events_domain(request.env, enrollment),
-            Domain('date_begin', '<=', end), Domain('date_end', '>=', start),
-        ]))
-        items += [_item(tz, 'event', e.id, e.name, e.date_begin, e.date_end, category=e.event_category)
-                  for e in events]
+        items = student_calendar_items(request.env, student, tz, start, end)
 
         items += self._bxi_more_items(student, enrollment, tz, start, end)
         items.sort(key=lambda item: (item['start'] or '', item['type'], item['id']))

@@ -40,6 +40,12 @@ class OpStudentCourse(models.Model):
 class OpStudent(models.Model):
     _inherit = 'op.student'
 
+    # The parent app's Student Profile: Emergency Information and School Details.
+    emergency_contact_relation = fields.Char(string='Emergency Contact Relation')
+    bxi_house = fields.Char(string='House / Group', help='The school house or group, e.g. "Blue House".')
+    bxi_medium = fields.Char(string='Medium of Instruction',
+                             help="Empty = the school's medium (Settings > Companies).")
+
     bxi_is_draft = fields.Boolean(
         string='Draft', index=True, copy=False, readonly=True,
         help="Saved with \"Save Draft\" on the app's Add New Student screen: kept archived (so it is left out "

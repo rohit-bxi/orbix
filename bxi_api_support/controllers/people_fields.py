@@ -97,6 +97,8 @@ STUDENT_SPEC = _spec(
     mode_of_transport=F('mode_of_transport', SELECTION), trait=F('trait'), other_sibling=F('other_sibling'),
     pickup_person=F('pickup_person'), special_needs_and_abilities=F('special_needs_and_abilities'),
     parent_ids=F('parent_ids', M2M, 'op.parent', out=False),
+    # The parent app's Student Profile > School Details.
+    house=F('bxi_house'), medium=F('bxi_medium'),
 )
 
 TEACHER_SPEC = _spec(

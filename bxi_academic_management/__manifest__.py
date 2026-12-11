@@ -2,7 +2,7 @@
 
 {
     'name': 'Academic Management',
-    'version': '19.0.4.3.0',
+    'version': '19.0.4.4.0',
     'category': 'Education',
     'summary': 'Curriculum boards, class assignment, smart books and subject-teacher mapping',
     'description': """

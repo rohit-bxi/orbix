@@ -27,3 +27,6 @@ access_bxi_student_remark_faculty,bxi.student.remark.faculty,model_bxi_student_r
 access_bxi_ptm_request_coordinator,bxi.ptm.request.coordinator,model_bxi_ptm_request,group_academic_coordinator,1,1,1,0
 access_bxi_ptm_request_manager,bxi.ptm.request.manager,model_bxi_ptm_request,group_academic_manager,1,1,1,1
 access_bxi_ptm_request_faculty,bxi.ptm.request.faculty,model_bxi_ptm_request,openeducat_core.group_op_faculty,1,1,0,0
+access_bxi_ptm_remark_coordinator,bxi.ptm.remark.coordinator,model_bxi_ptm_remark,group_academic_coordinator,1,1,1,0
+access_bxi_ptm_remark_manager,bxi.ptm.remark.manager,model_bxi_ptm_remark,group_academic_manager,1,1,1,1
+access_bxi_ptm_remark_faculty,bxi.ptm.remark.faculty,model_bxi_ptm_remark,openeducat_core.group_op_faculty,1,1,1,0

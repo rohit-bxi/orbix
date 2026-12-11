@@ -42,6 +42,7 @@
                 <field name="start_datetime"/>
                 <field name="end_datetime"/>
                 <field name="venue"/>
+                <field name="mode" optional="show"/>
                 <field name="class_ids" widget="many2many_tags"/>
                 <field name="batch_ids" widget="many2many_tags" optional="show"/>
             </list>
@@ -67,6 +68,9 @@
                         </group>
                         <group>
                             <field name="venue" placeholder="e.g., Main Auditorium"/>
+                            <field name="mode"/>
+                            <field name="meeting_url" widget="url" invisible="mode != 'online'"
+                                   placeholder="https://meet.example.com/..."/>
                         </group>
                     </group>
                     <group>
@@ -80,6 +84,17 @@
                         <field name="parent_ids" widget="many2many_tags" readonly="1"/>
                         <field name="teacher_ids" widget="many2many_tags" readonly="1"/>
                     </group>
+                    <notebook>
+                        <page string="Remarks" name="remarks">
+                            <field name="remark_ids">
+                                <list editable="bottom">
+                                    <field name="student_id" options="{'no_create': True}"/>
+                                    <field name="faculty_id" options="{'no_create': True}"/>
+                                    <field name="remark"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
                 <chatter/>
             </form>

@@ -152,6 +152,18 @@ def _ptm_vals(env, payload, meeting=None):
             return None, api_error('Add at least one class.', status=400, code='missing_class_ids')
         vals['class_ids'] = [Command.set(final_classes.ids)]
         vals['batch_ids'] = [Command.set(final_sections.ids)]
+    # The parent app's PTM Information: "mode" (in_school / online) and
+    # "meeting_url" (the video-call link of an online PTM; null clears it).
+    if 'mode' in payload:
+        if payload['mode'] not in ('in_school', 'online'):
+            return None, api_error('mode must be in_school or online.', status=400, code='invalid_mode')
+        vals['mode'] = payload['mode']
+    if 'meeting_url' in payload:
+        url = payload['meeting_url']
+        if url is not None and (not isinstance(url, str) or len(url) > 500
+                                or (url.strip() and not url.strip().startswith(('https://', 'http://')))):
+            return None, api_error('meeting_url must be an http(s) link.', status=400, code='invalid_meeting_url')
+        vals['meeting_url'] = (url or '').strip() or False
     # Academic Planner: "teaching_during" (blocked / allowed).
     planner, error = ptm_vals(payload)
     if error:

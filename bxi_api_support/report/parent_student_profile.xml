@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rendered by the API only (GET /parent/profile/pdf): it passes the figures. -->
+    <record id="action_report_parent_student_profile" model="ir.actions.report">
+        <field name="name">Student Profile</field>
+        <field name="model">op.student</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_api_support.report_parent_student_profile</field>
+        <field name="report_file">bxi_api_support.report_parent_student_profile</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <template id="report_parent_student_profile">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="profile">
+                    <t t-set="student" t-value="profile['student']"/>
+                    <t t-set="basic" t-value="profile['basic_details']"/>
+                    <t t-set="school" t-value="profile['school_details']"/>
+                    <t t-set="family" t-value="profile['parent_guardian']"/>
+                    <t t-set="emergency" t-value="profile['emergency']"/>
+                    <h2>Student Profile</h2>
+                    <table class="table table-sm">
+                        <tr><td style="width: 35%">Name</td><td><strong t-esc="student['name']"/></td></tr>
+                        <tr><td>Admission No</td><td t-esc="student['admission_number'] or '-'"/></tr>
+                        <tr><td>Class</td><td t-esc="student['class_label'] or '-'"/></tr>
+                        <tr><td>Roll No</td><td t-esc="student['roll_number'] or '-'"/></tr>
+                        <tr><td>Academic Year</td><td t-esc="student['academic_year']['name'] if student['academic_year'] else '-'"/></tr>
+                    </table>
+                    <h4>Basic Details</h4>
+                    <table class="table table-sm">
+                        <tr><td style="width: 35%">Date of Birth</td><td t-esc="basic['birth_date'] or '-'"/></tr>
+                        <tr><td>Gender</td><td t-esc="basic['gender']['label'] if basic['gender'] else '-'"/></tr>
+                        <tr><td>Blood Group</td><td t-esc="basic['blood_group'] or '-'"/></tr>
+                        <tr><td>Nationality</td><td t-esc="basic['nationality']['name'] if basic['nationality'] else '-'"/></tr>
+                    </table>
+                    <h4>School Details</h4>
+                    <table class="table table-sm">
+                        <tr><td style="width: 35%">School Name</td><td t-esc="school['school_name'] or '-'"/></tr>
+                        <tr><td>Board</td><td t-esc="school['board']['name'] if school['board'] else '-'"/></tr>
+                        <tr><td>Medium</td><td t-esc="school['medium'] or '-'"/></tr>
+                        <tr><td>House / Group</td><td t-esc="school['house'] or '-'"/></tr>
+                    </table>
+                    <h4>Parent / Guardian Details</h4>
+                    <table class="table table-sm">
+                        <tr><td style="width: 35%">Father's Name</td><td t-esc="family['father_name'] or '-'"/></tr>
+                        <tr><td>Mother's Name</td><td t-esc="family['mother_name'] or '-'"/></tr>
+                        <tr><td>Contact Number</td><td t-esc="family['contact_number'] or '-'"/></tr>
+                        <tr><td>Email ID</td><td t-esc="family['email'] or '-'"/></tr>
+                    </table>
+                    <h4>Emergency Information</h4>
+                    <table class="table table-sm">
+                        <tr><td style="width: 35%">Emergency Contact</td><td t-esc="(emergency['name'] or '-') + (' (' + emergency['phone'] + ')' if emergency['phone'] else '')"/></tr>
+                        <tr><td>Relationship</td><td t-esc="emergency['relationship'] or '-'"/></tr>
+                    </table>
+                    <h4>Documents</h4>
+                    <table class="table table-sm">
+                        <tr t-foreach="profile['documents']" t-as="slot">
+                            <td style="width: 35%" t-esc="slot['label']"/>
+                            <td t-esc="'Submitted' if slot['uploaded'] else 'Not submitted'"/>
+                        </tr>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

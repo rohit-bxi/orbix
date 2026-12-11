@@ -374,6 +374,8 @@ def _ptm_dict(meeting):
         'start_datetime': meeting.start_datetime and meeting.start_datetime.isoformat(),
         'end_datetime': meeting.end_datetime and meeting.end_datetime.isoformat(),
         'venue': meeting.venue,
+        'mode': meeting.mode,
+        'meeting_url': meeting.meeting_url or None,
         'classes': meeting.class_ids.mapped('display_name'),
         'section_names': meeting.batch_ids.mapped('display_name'),
         **ptm_extra(meeting),

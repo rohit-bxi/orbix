@@ -347,7 +347,9 @@ class BxiParentDataApiController(http.Controller):
         def holiday_of(session):
             return holidays.filtered(lambda h: h.date_from <= session.start_datetime <= h.date_to)[:1]
 
+        now = fields.Datetime.now()
         return api_response({
+            'now': fields.Datetime.to_string(now),
             'sessions': [{
                 'id': s.id,
                 'subject': s.subject_id.display_name,
@@ -359,6 +361,10 @@ class BxiParentDataApiController(http.Controller):
                 'state': s.state,
                 # The timetable greys out a holiday's periods ("Thu 12 Holiday").
                 'is_holiday': bool(holiday_of(s)),
+                # The period running right now ("Live" on the timetable).
+                'is_live': bool(s.start_datetime and s.end_datetime and s.start_datetime <= now < s.end_datetime),
+                'subject_id': s.subject_id.id or None,
+                'teacher_id': s.faculty_id.id or None,
             } for s in sessions],
             'holidays': [{
                 'id': h.id, 'name': h.name,
