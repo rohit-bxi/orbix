@@ -6682,6 +6682,84 @@
               "response": []
             },
             {
+              "name": "Open Scholarship Resource File (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/files/resource/:resource_id?token={{file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "files",
+                    "resource",
+                    ":resource_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{file_token}}"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "resource_id",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "No login header: open a resource's view_url / download_url from GET /student/scholarships/resources. 403 invalid_link / link_expired; 404 once access is gone. Add download=1 to save the file.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Open Scholarship Answer File (from a link)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/scholarships/files/answer/:file_id?token={{file_token}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "scholarships",
+                    "files",
+                    "answer",
+                    ":file_id"
+                  ],
+                  "query": [
+                    {
+                      "key": "token",
+                      "value": "{{file_token}}"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "file_id",
+                      "value": "1"
+                    }
+                  ]
+                },
+                "description": "No login header: open a file uploaded to a file question, from its url in the application form. 403 invalid_link / link_expired; 404 once access is gone. Add download=1 to save the file.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
               "name": "Start Application",
               "request": {
                 "method": "POST",
@@ -30253,6 +30331,38 @@
               "response": []
             },
             {
+              "name": "Coordinator: Restore PTM",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/academic/ptm-meetings/{{ptm_meeting_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "academic",
+                    "ptm-meetings",
+                    "{{ptm_meeting_id}}",
+                    "restore"
+                  ]
+                },
+                "description": "Bring a cancelled (archived) PTM back. Coordinators. 409 locked while the calendar item is locked.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
               "name": "Delete Curriculum",
               "request": {
                 "method": "POST",
@@ -32434,6 +32544,37 @@
                   ]
                 },
                 "description": "Takes the notice off every board. Use /restore to put it back.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notice Manager: Restore Notice",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/notices/{{notice_id}}/restore",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notices",
+                    "{{notice_id}}",
+                    "restore"
+                  ]
+                },
+                "description": "Put an archived notice back on the boards. Notice managers only.",
                 "body": {
                   "mode": "raw",
                   "raw": "{}"
@@ -37173,6 +37314,38 @@
                   ]
                 },
                 "description": "Library staff. Use /reject to refuse.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Librarian: Reject Purchase Request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/library/purchase-requests/{{purchase_request_id}}/reject",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "library",
+                    "purchase-requests",
+                    "{{purchase_request_id}}",
+                    "reject"
+                  ]
+                },
+                "description": "Library staff. Only a submitted request (400 invalid_transition otherwise).",
                 "body": {
                   "mode": "raw",
                   "raw": "{}"
