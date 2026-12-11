@@ -29,6 +29,25 @@ def _require_faculty(env):
     return faculty, None
 
 
+def _scoped_faculty(env, kwargs):
+    """(teacher, error): the caller's own teacher record, or - for
+    coordinators and the office - ?teacher_id (a teacher may pass only
+    their own). Without ?teacher_id a caller with no teacher record gets
+    403 not_a_teacher, as before."""
+    if kwargs.get('teacher_id'):
+        faculty, _staff, error = teacher_scope(env, kwargs)
+        return faculty, error
+    return _require_faculty(env)
+
+
+def _teacher_batches(env, faculty, kwargs):
+    """The sections `faculty` teaches or is class teacher of."""
+    if not kwargs.get('teacher_id'):
+        return school_context(env)['teaching_batches']
+    return env['op.batch'].sudo().browse({b.id for b, _s in teaching_pairs(env, faculty)}) | \
+        env['op.batch'].sudo().search([('class_teacher_id', '=', faculty.id)])
+
+
 def _period_dict(session, marked_count=None):
     data = {
         'id': session.id,
@@ -62,8 +81,9 @@ class BxiApiSupportTeacherController(http.Controller):
     @require_auth
     def today(self, **kwargs):
         """Today's periods (materialised from the weekly timetable by
-        bxi_student_attendance's cron) with how many students are marked."""
-        faculty, error = _require_faculty(request.env)
+        bxi_student_attendance's cron) with how many students are marked.
+        Coordinators and the office pass ?teacher_id to see a teacher's."""
+        faculty, error = _scoped_faculty(request.env, kwargs)
         if error:
             return error
         today = fields.Date.context_today(faculty)
@@ -84,7 +104,9 @@ class BxiApiSupportTeacherController(http.Controller):
     @http.route('/api/v1/teacher/timetable', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def timetable(self, date_from=None, date_to=None, **kwargs):
-        faculty, error = _require_faculty(request.env)
+        """The teacher's periods between date_from and date_to. Coordinators
+        and the office pass ?teacher_id to see a teacher's."""
+        faculty, error = _scoped_faculty(request.env, kwargs)
         if error:
             return error
         try:
@@ -138,17 +160,10 @@ class BxiApiSupportTeacherController(http.Controller):
         Class / Subject dropdowns). Coordinators and the office pass
         ?teacher_id to see a teacher's."""
         env = request.env
-        if kwargs.get('teacher_id'):
-            faculty, _staff, error = teacher_scope(env, kwargs)
-            if error:
-                return error
-            batches = env['op.batch'].sudo().browse({b.id for b, _s in teaching_pairs(env, faculty)}) | \
-                env['op.batch'].sudo().search([('class_teacher_id', '=', faculty.id)])
-        else:
-            faculty, error = _require_faculty(env)
-            if error:
-                return error
-            batches = school_context(env)['teaching_batches']
+        faculty, error = _scoped_faculty(env, kwargs)
+        if error:
+            return error
+        batches = _teacher_batches(env, faculty, kwargs)
         lines = env['bxi.timetable.line'].sudo().search([('teacher_id', '=', faculty.id)])
         result = []
         for batch in batches.sorted(lambda b: (b.course_id.name or '', b.name)):
@@ -166,13 +181,15 @@ class BxiApiSupportTeacherController(http.Controller):
     @http.route('/api/v1/teacher/classes/<int:batch_id>/students', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def class_students(self, batch_id, **kwargs):
-        faculty, error = _require_faculty(request.env)
+        """A section's roster. Coordinators and the office pass ?teacher_id
+        to see a teacher's section."""
+        faculty, error = _scoped_faculty(request.env, kwargs)
         if error:
             return error
         batch = request.env['op.batch'].sudo().browse(batch_id)
         if not batch.exists():
             return api_error('Section not found.', status=404, code='not_found')
-        if batch not in school_context(request.env)['teaching_batches']:
+        if batch not in _teacher_batches(request.env, faculty, kwargs):
             return api_error('You do not teach this section.', status=403, code='forbidden')
         return api_response({'section': ref(batch), 'class': ref(batch.course_id), 'students': [{
             'id': s.id,

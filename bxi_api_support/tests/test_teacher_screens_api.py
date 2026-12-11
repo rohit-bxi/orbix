@@ -238,7 +238,9 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
 
         draft = self._ok(self._post('/api/v1/teacher/submissions/%d/review' % on_time.id,
                                     {'marks': 15, 'comments': 'Good start', 'final': False}))
-        self.assertEqual((draft['review_state'], draft['marks'], draft['grade']), ('draft', 15.0, 'B+'))
+        # 15 of 20 = 75%: the letter follows the school's grade configuration, if any.
+        self.assertEqual((draft['review_state'], draft['marks'], draft['grade']),
+                         ('draft', 15.0, self.env['bxi.grade.scale']._bxi_letter(75.0)))
         self.assertEqual(on_time.state, 'submit')
         self._error(self._post('/api/v1/teacher/submissions/%d/review' % on_time.id, {'grade': 'Z'}), 400,
                     'invalid_grade')
@@ -375,6 +377,22 @@ class TestTeacherScreensApi(ApiSupportHttpCase):
                          [(self.batch.id, [self.maths.id])])
         self._error(self._get('/api/v1/teacher/classes', 'tsc_coord', 'CoordPass1!'), 403, 'not_a_teacher')
         self._error(self._get('/api/v1/teacher/classes?teacher_id=%d' % self.other_faculty.id), 403, 'forbidden')
+        # The roster, timetable and today's periods take ?teacher_id the same way.
+        coord = ('tsc_coord', 'CoordPass1!')
+        roster = self._ok(self._get('/api/v1/teacher/classes/%d/students?teacher_id=%d'
+                                    % (self.batch.id, self.faculty.id), *coord))
+        self.assertEqual(roster['section']['id'], self.batch.id)
+        self.assertEqual(len(roster['students']), 3)
+        self._error(self._get('/api/v1/teacher/classes/%d/students' % self.batch.id, *coord), 403, 'not_a_teacher')
+        self._error(self._get('/api/v1/teacher/classes/%d/students?teacher_id=%d'
+                              % (self.batch.id, self.other_faculty.id), *coord), 403, 'forbidden')
+        self.assertIn('periods', self._ok(self._get('/api/v1/teacher/timetable?teacher_id=%d' % self.faculty.id,
+                                                    *coord)))
+        self.assertIn('periods', self._ok(self._get('/api/v1/teacher/today?teacher_id=%d' % self.faculty.id,
+                                                    *coord)))
+        self._error(self._get('/api/v1/teacher/today', *coord), 403, 'not_a_teacher')
+        self._error(self._get('/api/v1/teacher/timetable?teacher_id=%d' % self.other_faculty.id), 403, 'forbidden')
+        self._error(self._get('/api/v1/teacher/today?teacher_id=abc', *coord), 400, 'invalid_teacher_id')
 
         report = self._ok(self._get('/api/v1/teacher/reports/instant' + query))
         self.assertEqual(report['section_label'], 'Tsc Class 7 Tsc 7 A')
