@@ -26,5 +26,4 @@ class VisitorReport(models.TransientModel):
             'from_date': self.date_from,
             'to_date': self.date_to
         }
-        print("data", datas)
         return self.env.ref('visitor_management.visitor_report_action').report_action(self, data=datas)

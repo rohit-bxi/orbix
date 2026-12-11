@@ -13485,7 +13485,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/notes",
+                  "raw": "{{base_url}}/api/v1/notes?student_id={{student_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -13495,6 +13495,11 @@
                     "notes"
                   ],
                   "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "description": "Needed when the parent has more than one child."
+                    },
                     {
                       "key": "subject_id",
                       "value": "",
@@ -13901,7 +13906,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/student/notes?view=recent&limit=10&offset=0",
+                  "raw": "{{base_url}}/api/v1/student/notes?student_id={{student_id}}&view=recent&limit=10&offset=0",
                   "host": [
                     "{{base_url}}"
                   ],
@@ -13912,6 +13917,11 @@
                     "notes"
                   ],
                   "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "description": "Needed when the parent has more than one child."
+                    },
                     {
                       "key": "view",
                       "value": "recent"
@@ -24749,7 +24759,7 @@
                 "description": "Save to Notes Library: keeps the note as a draft (not shown to students) with the screen settings: {\"visible_to_students\"?, \"session_id\"? / \"lecture_id\"?, \"taught_on\"?, \"download_format\"?, \"format_style\"?}.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{session_id}}\",\n  \"download_format\": \"pdf\"\n}"
+                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{teacher_lecture_id}}\",\n  \"download_format\": \"pdf\"\n}"
                 }
               },
               "response": []
@@ -24824,7 +24834,7 @@
                 "description": "Publish Notes: {\"visible_to_students\"?, \"session_id\"? / \"lecture_id\"? (Attached to), \"taught_on\"?, \"download_format\"? (pdf | online | both)}: approve, keep in the Notes Library and publish; students are told when it is visible to them.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{session_id}}\",\n  \"download_format\": \"both\"\n}"
+                  "raw": "{\n  \"visible_to_students\": true,\n  \"lecture_id\": \"{{teacher_lecture_id}}\",\n  \"download_format\": \"both\"\n}"
                 }
               },
               "response": []
@@ -43483,6 +43493,11 @@
       "key": "student_note_file_id",
       "value": "3270",
       "description": "The PDF on student_note_id; also saved from Note Details."
+    },
+    {
+      "key": "teacher_lecture_id",
+      "value": "970",
+      "description": "Teacher Manish's 11th B1 Hindi period (9 Dec 2026): the lecture of a note."
     }
   ],
   "event": [

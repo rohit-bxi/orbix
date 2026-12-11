@@ -25,28 +25,37 @@ from odoo.http import request
 class OpAttendanceController(http.Controller):
 
     @http.route(['/openeducat-attendance/take-attendance'], type='jsonrpc',
-                auth='none', methods=['POST'], csrf=False)
+                auth='user', methods=['POST'])
     def create_attendance_lines(self, **post):
-        sheet_id = post.get('attendance_sheet_id', False)
-        if sheet_id:
-            attend_lines = request.env['op.attendance.line'].sudo()
-            sheet = request.env['op.attendance.sheet'].sudo().browse(
-                [sheet_id])
-            all_student_search = request.env['op.student'].sudo().search(
-                [('course_detail_ids.course_id', '=',
-                  sheet.register_id.course_id.id),
-                 ('course_detail_ids.batch_id', '=',
-                  sheet.register_id.batch_id.id)])
-            attendance_lines = attend_lines.search(
-                [('attendance_id', '=', sheet.id)])
-            a = [x.id for x in all_student_search]
-            b = [x.student_id.id for x in attendance_lines]
-            remaining_students = set(a).difference(b)
-            for student in remaining_students:
-                attend_lines.create({
-                    'attendance_id': sheet.id,
-                    'student_id': student,
-                    'attendance_date': fields.Date.today(),
-                    'present': True
-                })
+        """Mark every enrolled student without a line on the sheet as
+        present. Runs as the logged-in user, so attendance access rights
+        and record rules decide which sheets they may fill in."""
+        try:
+            sheet_id = int(post.get('attendance_sheet_id') or 0)
+        except (TypeError, ValueError):
+            return False
+        if not sheet_id:
+            return True
+        env = request.env
+        sheet = env['op.attendance.sheet'].browse(sheet_id).exists()
+        if not sheet:
+            return False
+        sheet.check_access('write')
+        attend_lines = env['op.attendance.line']
+        all_student_search = env['op.student'].search(
+            [('course_detail_ids.course_id', '=',
+              sheet.register_id.course_id.id),
+             ('course_detail_ids.batch_id', '=',
+              sheet.register_id.batch_id.id)])
+        attendance_lines = attend_lines.search(
+            [('attendance_id', '=', sheet.id)])
+        remaining_students = set(all_student_search.ids).difference(
+            attendance_lines.student_id.ids)
+        for student in remaining_students:
+            attend_lines.create({
+                'attendance_id': sheet.id,
+                'student_id': student,
+                'attendance_date': fields.Date.today(),
+                'present': True
+            })
         return True

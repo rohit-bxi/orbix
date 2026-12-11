@@ -7,5 +7,4 @@ class VisitorReport(models.AbstractModel):
 
     @api.model
     def _get_report_values(self, docids, data=None):
-        print("entered report successfully")
         return {}
