@@ -143,6 +143,13 @@ class BxiDemoRegistration(models.Model):
             raise UserError(_('Set the sample student in Settings > Demo Access first.'))
         if self.role == 'teacher' and not faculty_tpl:
             raise UserError(_('Set the sample teacher in Settings > Demo Access first.'))
+        if self.role in ('student', 'teacher'):
+            # A student's or teacher's email must be the only one of its kind.
+            holder = self.env['res.partner'].sudo().with_context(active_test=False).search(
+                [('email', '=ilike', self.email)], limit=1)
+            if holder:
+                raise UserError(_('Another contact in this database already uses %(email)s (%(name)s). '
+                                  'Change or clear that email first.', email=self.email, name=holder.display_name))
         login = (username or self.email or '').strip().lower()
         service = self.env['bxi.people.service'].sudo()
         if service._login_taken(login):
@@ -248,11 +255,8 @@ class BxiDemoRegistration(models.Model):
         if 'assigned_batch_ids' in template._fields:
             vals['assigned_batch_ids'] = [Command.set(sections.ids)]
             vals['assigned_course_ids'] = [Command.set((template.assigned_course_ids | sections.course_id).ids)]
-        faculty = env['op.faculty'].sudo().create({k: v for k, v in vals.items() if k in template._fields})
-        if 'bxi.subject.mapping' in env:
-            self._bxi_try('subject mapping', lambda: self._bxi_copy_rows(
-                'bxi.subject.mapping', template, faculty, field='teacher_id'))
-        return faculty
+        # Subject Mapping is not copied: a class's subject has one teacher.
+        return env['op.faculty'].sudo().create({k: v for k, v in vals.items() if k in template._fields})
 
     def _bxi_create_parent(self, child):
         partner = self.env['res.partner'].sudo().create({
@@ -361,6 +365,13 @@ class BxiDemoRegistration(models.Model):
             if record:
                 self._bxi_try('delete %s' % record._name, lambda r=record: r.sudo().with_context(
                     active_test=False).unlink())
+        # The switched-off login stays (its messages refer to it) but lets go
+        # of the email and username, so the person can register again.
+        user = self.user_id.sudo().with_context(active_test=False)
+        if user:
+            self._bxi_try('free login', lambda: (
+                user.write({'login': 'demo-ended-%s-%s' % (self.id, user.id), 'active': False}),
+                user.partner_id.write({'email': False})))
         self.data_purged = True
 
     # -- email --------------------------------------------------------------------------
