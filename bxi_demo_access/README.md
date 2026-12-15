@@ -11,7 +11,7 @@ Self-registration for a time-limited demo login (student, teacher or parent).
    - copies the **sample student** (student demo, or the parent's demo child): section,
      attendance, exam attendance, homework allocation, published results;
    - or creates a teacher with the **sample teacher's** subjects, permissions, sections
-     (assigned, class-teacher and timetable sections) and subject mapping;
+     (assigned, class-teacher and timetable sections); the timetable and Subject Mapping stay the sample's;
    - creates the login (username = email unless the office sets one) and emails a
      one-time password, valid for the whole demo, which must be changed at first sign-in.
 4. The demo runs for 15 days (setting) from approval. A reminder goes 3 days before the end.

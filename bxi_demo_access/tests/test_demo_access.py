@@ -271,7 +271,13 @@ class TestDemoAccess(ApiSupportHttpCase):
         # The email is free to register again (once the resend wait is over).
         self.env.cr.execute("UPDATE bxi_demo_email_code SET create_date = create_date - interval '2 hours'")
         self.env['bxi.demo.email.code'].invalidate_model(['create_date'])
-        self.assertEqual(self._register().state, 'pending')
+        again = self._register()
+        self.assertEqual(again.state, 'pending')
+        self.assertFalse(reg.user_id.partner_id.email)
+        # Its approval is not blocked by the ended demo's login or contact.
+        self._approve(again)
+        self.assertEqual(again.user_id.login, 'learner@demo.test')
+        self.assertNotEqual(again.user_id, reg.user_id)
 
     def test_reminder(self):
         reg = self._register()
@@ -334,6 +340,14 @@ class TestDemoAccess(ApiSupportHttpCase):
         resp = self._post(f'/api/v1/admin/demo-registrations/{reg.id}/approve', {}, headers)
         self.assertEqual(resp.status_code, 400)
         self.assertIn('sample student', resp.json()['error']['message'])
+
+    def test_email_in_use(self):
+        reg = self._register(role='teacher', email='taken@demo.test')
+        self.env['res.partner'].create({'name': 'Someone Else', 'email': 'taken@demo.test'})
+        resp = self._post(f'/api/v1/admin/demo-registrations/{reg.id}/approve', {}, self._office_headers())
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Someone Else', resp.json()['error']['message'])
+        self.assertEqual(reg.state, 'pending')
 
     def test_backend_buttons(self):
         reg = self._register()
