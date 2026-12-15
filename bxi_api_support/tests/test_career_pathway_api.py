@@ -175,6 +175,14 @@ class TestCareerPathwayApi(ApiSupportHttpCase):
         self.assertEqual(report['careers'][1]['name'], 'Mobile App Developer')
         self.assertEqual(report['careers'][1]['match'], 95)  # (90 + 100) / 2
         self.assertEqual(len(report['careers']), 5)
+        # The Careers screen and the dashboard card show the same careers
+        # and match % as the report (the card only the first 4).
+        ranked = [(c['name'], c['match'], c['skills_match'], c['interest_match']) for c in report['careers']]
+        careers = self._data(self._get('/api/v1/student/careers'))['careers']
+        self.assertEqual([(c['name'], c['match'], c['skills_match'], c['interest_match']) for c in careers], ranked)
+        self.assertIn('matched_subjects', careers[0])
+        dashboard = self._data(self._get('/api/v1/student/dashboard'))['careers']
+        self.assertEqual([(c['name'], c['match']) for c in dashboard], [r[:2] for r in ranked[:4]])
         tips = report['skill_development']
         self.assertEqual([(t['skill']['key'], t['priority']) for t in tips],
                          [('leadership', 'high'), ('communication', 'medium'), ('problem_solving', 'low')])

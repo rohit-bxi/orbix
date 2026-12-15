@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Rendered by the API only: it passes the figures (report). -->
+    <record id="action_report_health_report" model="ir.actions.report">
+        <field name="name">Health Report</field>
+        <field name="model">op.student</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">bxi_api_support.report_health_report</field>
+        <field name="report_file">bxi_api_support.report_health_report</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <template id="report_health_report">
+        <t t-call="web.html_container">
+            <t t-call="web.external_layout">
+                <div class="page" t-if="report">
+                    <t t-set="student" t-value="report['student']"/>
+                    <t t-set="history" t-value="report['medical_history']"/>
+                    <h2>Health Report</h2>
+                    <p>
+                        <strong t-esc="student['name']"/>
+                        <t t-if="student['class']"> · <t t-esc="student['class']['name']"/></t>
+                        <t t-if="student['section']"> <t t-esc="student['section']['name']"/></t>
+                        <t t-if="report['last_updated']"> · Last updated <t t-esc="report['last_updated']"/></t>
+                    </p>
+                    <table class="table table-sm">
+                        <tr><td>Health Score</td><td><span t-esc="report['summary']['health_score'] or '-'"/></td></tr>
+                        <tr><td>Health Status</td><td><span t-esc="report['summary']['health_status']['label'] if report['summary']['health_status'] else '-'"/></td></tr>
+                        <tr><td>Assessments</td><td><span t-esc="report['summary']['assessments']"/></td></tr>
+                    </table>
+
+                    <t t-set="m" t-value="report['measurements']"/>
+                    <t t-if="m">
+                        <h4>Measurements (<t t-esc="m['date']"/>)</h4>
+                        <table class="table table-sm">
+                            <tr t-if="m['height_cm']"><td>Height</td><td><t t-esc="m['height_cm']"/> cm</td></tr>
+                            <tr t-if="m['weight_kg']"><td>Weight</td><td><t t-esc="m['weight_kg']"/> kg</td></tr>
+                            <tr t-if="m['bmi']"><td>BMI</td><td><t t-esc="m['bmi']"/><t t-if="m['bmi_category']"> (<t t-esc="m['bmi_category']['label']"/>)</t></td></tr>
+                            <tr t-if="m['body_fat']"><td>Body Fat</td><td><t t-esc="m['body_fat']"/></td></tr>
+                            <tr t-if="m['blood_pressure']"><td>Blood Pressure</td><td><t t-esc="m['blood_pressure']"/></td></tr>
+                            <tr t-if="m['vision_left'] or m['vision_right']"><td>Vision (left / right)</td><td><t t-esc="m['vision_left'] or '-'"/> / <t t-esc="m['vision_right'] or '-'"/></td></tr>
+                            <tr t-if="m['dental_status']"><td>Dental</td><td><t t-esc="m['dental_status']['label']"/></td></tr>
+                        </table>
+                    </t>
+
+                    <t t-set="labs" t-value="report['lab_results']"/>
+                    <t t-if="labs and labs['results']">
+                        <h4>Lab Results (<t t-esc="labs['date']"/>)</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>Test</th><th>Result</th><th>Reference Range</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="labs['results']" t-as="row">
+                                    <td><t t-esc="row['test']"/></td>
+                                    <td><t t-esc="row['result']"/></td>
+                                    <td><t t-esc="row['reference_range'] or '-'"/></td>
+                                    <td><t t-esc="row['status']['label'] if row['status'] else '-'"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+
+                    <t t-if="report['vaccinations']">
+                        <h4>Vaccinations</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>Vaccine</th><th class="text-end">Doses</th><th>Last Dose</th><th>Next Due</th><th>Status</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="report['vaccinations']" t-as="row">
+                                    <td><t t-esc="row['vaccine']['name']"/></td>
+                                    <td class="text-end"><t t-esc="row['doses_given']"/> / <t t-esc="row['doses_required']"/></td>
+                                    <td><t t-esc="row['last_date'] or '-'"/></td>
+                                    <td><t t-esc="row['next_due_date'] or '-'"/></td>
+                                    <td><t t-esc="row['status']['label']"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </t>
+
+                    <h4>Medical History</h4>
+                    <table class="table table-sm">
+                        <tr><td>Blood Group</td><td><t t-esc="history['blood_group'] or '-'"/></td></tr>
+                        <tr><td>Allergies</td><td>
+                            <t t-if="not history['allergies']">None recorded</t>
+                            <div t-foreach="history['allergies']" t-as="item"><t t-esc="item['name']"/><t t-if="item['severity']"> (<t t-esc="item['severity']['label']"/>)</t><t t-if="item['note']">: <t t-esc="item['note']"/></t></div>
+                        </td></tr>
+                        <tr><td>Current Medication</td><td>
+                            <t t-if="not history['medications']">None recorded</t>
+                            <div t-foreach="history['medications']" t-as="item"><t t-esc="item['name']"/><t t-if="item['dosage']">, <t t-esc="item['dosage']"/></t><t t-if="item['since']"> (since <t t-esc="item['since']"/>)</t></div>
+                        </td></tr>
+                        <tr t-if="history['conditions']"><td>Conditions</td><td><div t-foreach="history['conditions']" t-as="line"><t t-esc="line"/></div></td></tr>
+                        <tr t-if="history['disabilities']"><td>Disabilities</td><td><div t-foreach="history['disabilities']" t-as="line"><t t-esc="line"/></div></td></tr>
+                        <tr t-if="history['dietary_restrictions']"><td>Dietary Restrictions</td><td><div t-foreach="history['dietary_restrictions']" t-as="line"><t t-esc="line"/></div></td></tr>
+                    </table>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

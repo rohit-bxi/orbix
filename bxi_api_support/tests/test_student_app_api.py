@@ -292,7 +292,13 @@ class TestStudentAppApi(ApiSupportHttpCase):
         self._exam_result(self.art, 60, 'A')
         careers = self._data(self._get('/api/v1/student/careers'))
         names = [c['name'] for c in careers['careers']]
-        self.assertEqual(names[0], 'Technical / Engineering', 'Mathematics is the strongest subject.')
+        # Mathematics is the strongest subject: the careers it backs lead;
+        # a career none of the student's subjects back (Healthcare: biology)
+        # comes after them, however well the skills fit.
+        self.assertEqual(set(names[:3]), {'Technical / Engineering', 'Chartered Accountant', 'Scientist / Researcher'})
+        self.assertTrue(all(c['matched_subjects'] for c in careers['careers'][:3]))
+        if 'Healthcare / Doctor' in names:
+            self.assertGreater(names.index('Healthcare / Doctor'), 2)
         self.assertIn({'subject': 'SA Art', 'percentage': 60.0}, careers['scores'])
 
         tips = self._data(self._get('/api/v1/student/study-tips'))['tips']
@@ -303,7 +309,7 @@ class TestStudentAppApi(ApiSupportHttpCase):
         dashboard = self._data(self._get('/api/v1/student/dashboard'))
         self.assertEqual(dashboard['student']['section']['id'], self.sec_a.id)
         self.assertEqual(dashboard['homework']['pending'], 1)
-        self.assertEqual(dashboard['careers'][0]['name'], 'Technical / Engineering')
+        self.assertEqual([c['name'] for c in dashboard['careers']], names[:4])
         self.assertEqual([t['percentage'] for t in dashboard['recent_tests']][:2], [60.0, 92.0])
         parent_view = self._get('/api/v1/student/dashboard', 'sa_parent', 'ParentPass1!')
         self.assertEqual(parent_view.json()['data']['student']['id'], self.student.id, 'One child: implied.')

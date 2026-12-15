@@ -178,6 +178,16 @@ class TestStudentSettingsApi(ApiSupportHttpCase):
         # or social time alone does not suggest it.
         self.assertNotIn('Content Creator', [c['name'] for c in careers])
 
+        # The Careers screen scores the same way for the family ...
+        listed = self._data(self._get('/api/v1/student/careers', 'ss_parent', 'ParentPass1!'))['careers']
+        self.assertEqual([(c['name'], c['match']) for c in listed], [(c['name'], c['match']) for c in careers])
+        # ... but app usage never counts for a teacher who is not the class
+        # teacher, even with the parent's consent on.
+        from odoo.addons.bxi_api_support.controllers.career_report import recommend_careers
+        self.assertTrue(self.student.bxi_usage_consent)
+        teacher_view = recommend_careers(self.env(user=self.teacher_user), self.student.sudo())
+        self.assertNotIn('usage', [source for c in teacher_view for source in c['sources']])
+
         # Teachers don't see a student's app usage.
         self._error(self._get('/api/v1/student/career-report?student_id=%s' % self.student.id,
                               'ss_teacher', 'TeacherPass1!'), 403, 'forbidden')

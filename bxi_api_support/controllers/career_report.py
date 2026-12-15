@@ -91,14 +91,16 @@ def _usage_summary(rows, days):
     }
 
 
-def _careers(env, student, total, by_category, skills, assessment):
+def _careers(env, student, total, by_category, skills, assessment, limit=TOP_CAREERS):
     """The top careers, best first. Skills match: the career's skill
     profile against the student's skills, and the school's subject rules
-    against their results. Interest match: their interest answers and,
+    against their results (0 when they have results but none in the
+    career's subjects). Interest match: their interest answers and,
     with consent, the share of screen time in the career's app categories
     (its first category is the main one: without time there, usage does
     not point to it). The match is the average of the two."""
     by_results = {row['career'].id: row for row in env['bxi.career'].sudo()._bxi_recommend(student, limit=100)}
+    has_results = bool(student._bxi_subject_scores())
     percents = {row['skill']: row['percent'] for row in skills if row['percent'] is not None}
     from_answers = {row['skill'] for row in skills if row['self_percent'] is not None}
     from_results = {row['skill'] for row in skills if row['results_percent'] is not None}
@@ -117,6 +119,11 @@ def _careers(env, student, total, by_category, skills, assessment):
             skill_parts.append(rules['match'])
             reasons.append('Your results in %s' % ', '.join(rules['matched_subjects']))
             sources.append('results')
+        elif has_results and career.subject_line_ids:
+            # The student has results, but in none of the subjects this
+            # career leans on: that counts against it, or a skill fit alone
+            # would put it above careers their results do back.
+            skill_parts.append(0)
         if career in interests:
             interest_parts.append(interests[career])
             reasons.append('Your interest answers')
@@ -146,14 +153,38 @@ def _careers(env, student, total, by_category, skills, assessment):
             'match': match, 'skills_match': skills_match, 'interest_match': interest_match,
             'based_on': based_on,
             'match_text': '%s%% match based on your %s' % (match, based_on['label'].lower()),
-            'reason': '; '.join(reasons), 'sources': list(dict.fromkeys(sources)), '_share': share,
+            'reason': '; '.join(reasons), 'sources': list(dict.fromkeys(sources)),
+            'matched_subjects': rules['matched_subjects'] if rules else [], '_share': share,
         })
     # Equal matches (e.g. several capped at 100 %): the larger real share of
     # screen time first.
     result.sort(key=lambda row: (-row['match'], -row['_share'], row['name']))
     for row in result:
         del row['_share']
-    return result[:TOP_CAREERS]
+    return result[:limit]
+
+
+def _usage(env, student, days):
+    """(total minutes, minutes by category, usage summary) over the last
+    `days` days; (0, {}, None) without the parent's consent."""
+    if not student.sudo().bxi_usage_consent:
+        return 0, {}, None
+    today = fields.Date.context_today(student)
+    rows = env['bxi.device.usage'].sudo().search([
+        ('student_id', '=', student.id), ('date', '>', today - timedelta(days=days)), ('date', '<=', today)])
+    return _usage_summary(rows, days)
+
+
+def recommend_careers(env, student, limit=TOP_CAREERS):
+    """The career recommendations every screen shows (Careers, the
+    dashboard card, the Career Pathway report), scored the same way. App
+    usage counts only for callers who may see it: the family, the office
+    and the class teacher, while the parent's consent is on."""
+    total, by_category = 0, {}
+    if _family_or_office(env, student) or _class_teacher_of(env, student):
+        total, by_category, _summary = _usage(env, student, 7)
+    skills, assessment = student._bxi_skill_profile()
+    return _careers(env, student, total, by_category, skills, assessment, limit=limit)
 
 
 def _skill_development(skills):
@@ -173,12 +204,7 @@ def _skill_development(skills):
 
 def _report(env, student, days):
     """The whole Career Pathway report (screen and PDF)."""
-    usage, total, by_category = None, 0, {}
-    if student.sudo().bxi_usage_consent:
-        today = fields.Date.context_today(student)
-        rows = env['bxi.device.usage'].sudo().search([
-            ('student_id', '=', student.id), ('date', '>', today - timedelta(days=days)), ('date', '<=', today)])
-        total, by_category, usage = _usage_summary(rows, days)
+    total, by_category, usage = _usage(env, student, days)
     skills, assessment = student._bxi_skill_profile()
     careers = _careers(env, student, total, by_category, skills, assessment)
     scored = [row for row in skills if row['percent'] is not None]

@@ -178,7 +178,32 @@ class TestStudentHealthApi(ScreensCase):
             self._data(self._get(url, login))
         for login in ('sc_other', 'sc_teacher', 'sc_stranger', 'sc_office'):
             self._error(self._get(url, login), 403, 'forbidden')
+            self._error(self._get(self.URL + '/pdf?student_id=%s' % self.student.id, login), 403, 'forbidden')
         self.assertEqual(self.url_open(url).status_code, 401)
+
+    def test_pdf(self):
+        self._error(self._get(self.URL + '/pdf'), 404, 'no_health_records')
+        self._checkup(height_cm=165, weight_kg=57, health_score=85, general_remarks='private remark')
+        self.env['op.health.allergy'].create({'student_id': self.student.id, 'name': 'Penicillin',
+                                              'severity': 'severe'})
+        data = self._data(self._get(self.URL))
+        self.assertEqual(data['pdf_url'], self.URL + '/pdf?student_id=%s' % self.student.id)
+        for login in ('sc_student', 'sc_parent', 'sc_nurse'):
+            resp = self._get(data['pdf_url'], login)
+            self.assertEqual((resp.status_code, resp.headers['Content-Type']), (200, 'application/pdf'),
+                             resp.text[:300])
+        # Only medical history recorded (no checkup yet) is enough for a PDF.
+        self.env['op.health.checkup'].search([('student_id', '=', self.student.id)]).unlink()
+        self.assertEqual(self._get(self.URL + '/pdf').status_code, 200)
+
+        self._checkup(height_cm=165, weight_kg=57, health_score=85, general_remarks='private remark')
+        from odoo.addons.bxi_api_support.controllers.student_health import _health_report
+        html = self.env['ir.actions.report']._render_qweb_html(
+            'bxi_api_support.action_report_health_report', self.student.ids,
+            data={'report': _health_report(self.student.sudo())})[0].decode()
+        self.assertIn('Penicillin', html)
+        self.assertIn('165', html)
+        self.assertNotIn('private remark', html)
 
 
 @tagged('post_install', '-at_install')
