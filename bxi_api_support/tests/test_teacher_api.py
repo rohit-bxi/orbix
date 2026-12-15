@@ -133,8 +133,22 @@ class TestBxiApiSupportTeacher(ApiSupportHttpCase):
         self.assertEqual(paper['data']['exam']['total_marks'], 3)
         self.assertEqual(self.url_open(f'/api/v1/assessments/exams/{exam_id}/questions',
                                        headers=self._headers('tch_parent', 'ParentPass1!')).status_code, 403)
+        # A question students have answered stays: 400 in_use (checked before
+        # the delete, so the database never refuses it).
+        answered = self.url_open(f'/api/v1/assessments/exams/{exam_id}/questions', headers=self._teacher(), json={
+            'question_type': 'mcq', 'question_text': 'NaCl is?', 'marks': 1,
+            'options': [{'option_text': 'Salt', 'is_correct': True}, {'option_text': 'Sugar'}]}).json()['data']['id']
+        session = self.env['bxi.assessment.session'].create({
+            'exam_id': exam_id, 'class_id': self.course.id, 'teacher_id': self.faculty.id,
+            'student_ids': [(6, 0, self.students[:1].ids)]})
+        self.env['bxi.assessment.submission.answer'].create({
+            'submission_id': session.submission_ids[:1].id, 'question_id': answered})
+        in_use = self.url_open(f'/api/v1/assessments/questions/{answered}/delete', headers=self._teacher(),
+                               method='POST')
+        self.assertEqual((in_use.status_code, in_use.json()['error']['code']), (400, 'in_use'))
+        self.assertTrue(self.env['bxi.exam.question'].browse(answered).exists())
         self.url_open(f'/api/v1/assessments/exams/{exam_id}/publish', headers=self._teacher(), method='POST')
-        locked = self.url_open(f'/api/v1/assessments/questions/{question_id}/delete', headers=self._teacher(),
+        locked =self.url_open(f'/api/v1/assessments/questions/{question_id}/delete', headers=self._teacher(),
                                method='POST')
         self.assertEqual(locked.json()['error']['code'], 'exam_published')
 

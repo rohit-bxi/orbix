@@ -207,6 +207,12 @@ class TestBxiApiSupportHomeworkExam(ApiSupportHttpCase):
         self.assertEqual(self.url_open(f'/api/v1/exams/report-card/{line.id}', headers=staff).status_code, 200)
         self.assertEqual(self.url_open(f'/api/v1/exams/report-card/{line.id}',
                                        headers=self._headers('hw_other_parent', 'OtherPass1!')).status_code, 403)
+        # A second template for the same session: the results exist already,
+        # 400 conflict (checked first, so the database never refuses it).
+        again = self.env['op.result.template'].create({'exam_session_id': session.id, 'name': 'Mid term again'})
+        twice = self.url_open(f'/api/v1/exams/result-templates/{again.id}/generate', headers=staff, method='POST')
+        self.assertEqual((twice.status_code, twice.json()['error']['code']), (400, 'conflict'))
+        self.assertEqual(again.state, 'draft')
 
     def test_my_submission(self):
         assignment_id = self._create_homework().json()['data']['id']
