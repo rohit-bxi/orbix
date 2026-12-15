@@ -148,6 +148,17 @@ class TestStudentNotesApi(ApiSupportHttpCase):
                 ('date_to=9999-12-31', 'invalid_date_to'), ('limit=x', 'invalid_limit')):
             self._error(self._get('%s?%s' % (URL, query)), 400, code)
 
+    def test_blank_values_mean_not_given(self):
+        # Apps send unused filters blank: `?x=` is the same as no `x`.
+        everything = self._ids('')
+        blank = 'subject_id=&teacher_id=&priority=&tag=&q=&date_from=&date_to=&bookmarked=&limit=&offset=&view='
+        self.assertEqual(self._ids(blank), everything)
+        self.assertEqual(self._ids('limit=%20&offset='), everything)
+        # A blank value beside a real one changes nothing either.
+        self.assertEqual(self._ids('subject_id=%s&date_from=' % self.maths.id), self._ids('subject_id=%s' % self.maths.id))
+        # Staff still have to say which student: blank is the same as missing.
+        self._error(self._get(URL + '?student_id=', 'sn_office'), 400, 'missing_student_id')
+
     def test_who_may_ask(self):
         ask = 'student_id=%s' % self.student.id
         self.assertEqual(self.url_open(URL).status_code, 401)

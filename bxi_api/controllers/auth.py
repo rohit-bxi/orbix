@@ -275,6 +275,22 @@ PASSWORD_CHANGE_PENDING_PATHS = frozenset({
 })
 
 
+def drop_blank_query_values(kwargs):
+    """A query value sent blank (`?limit=`, `?date=`, `?q=`) means the
+    filter was not given: apps send unused filters as empty strings. Drop
+    those from the route's kwargs, so every route treats `?x=` exactly
+    like a missing `x` instead of refusing it as invalid. Only query-string
+    values are dropped; form fields and path values are left alone."""
+    args = request.httprequest.args
+    if not args:
+        return kwargs
+    form = request.httprequest.form
+    for key in [k for k, v in kwargs.items() if isinstance(v, str) and not v.strip()]:
+        if key in args and key not in form and not any(v.strip() for v in args.getlist(key)):
+            del kwargs[key]
+    return kwargs
+
+
 def require_auth(func):
     """Validates the `Authorization: Bearer <token>` header against
     bxi.api.token and, on success, runs the wrapped route with
@@ -302,6 +318,7 @@ def require_auth(func):
             return api_error('Change your one-time password to continue.', status=403,
                              code='password_change_required')
         request.update_env(user=token.user_id.id)
+        drop_blank_query_values(kwargs)
         try:
             return func(*args, **kwargs)
         except (UserError, psycopg2.IntegrityError) as exc:
