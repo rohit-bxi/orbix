@@ -8694,6 +8694,136 @@
             }
           ],
           "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, or 504 ai_timeout when it is too slow to answer within the request time limit (suggest fewer questions or a shorter text), and nothing is kept then."
+        },
+        {
+          "name": "Demo Registration",
+          "description": "Public self-registration for a time-limited demo login (demo database only).",
+          "item": [
+            {
+              "name": "Demo Form Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "options"
+                  ]
+                },
+                "description": "Public. Roles, form fields per role, demo length (days) and the terms text for the demo registration form.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Email Code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/otp-request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "otp-request"
+                  ]
+                },
+                "description": "Public, rate limited. Emails a 6-digit code (10 minutes) to prove the address. 409 already_registered when the email has a pending or active demo; 429 otp_throttled within a minute of the last code.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Register for Demo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations"
+                  ]
+                },
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Registration Status",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations",
+                    "status"
+                  ]
+                },
+                "description": "Public, rate limited. Both must match. state: pending | approved | rejected | expired | revoked; login and days_left once approved; rejection_reason when rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"{{demo_reference}}\",\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -15344,6 +15474,136 @@
                       "language": "json"
                     }
                   }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Demo Registration",
+          "description": "Public self-registration for a time-limited demo login (demo database only).",
+          "item": [
+            {
+              "name": "Demo Form Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "options"
+                  ]
+                },
+                "description": "Public. Roles, form fields per role, demo length (days) and the terms text for the demo registration form.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Email Code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/otp-request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "otp-request"
+                  ]
+                },
+                "description": "Public, rate limited. Emails a 6-digit code (10 minutes) to prove the address. 409 already_registered when the email has a pending or active demo; 429 otp_throttled within a minute of the last code.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Register for Demo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations"
+                  ]
+                },
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Registration Status",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations",
+                    "status"
+                  ]
+                },
+                "description": "Public, rate limited. Both must match. state: pending | approved | rejected | expired | revoked; login and days_left once approved; rejection_reason when rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"{{demo_reference}}\",\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "response": []
@@ -26115,6 +26375,136 @@
                   ]
                 },
                 "description": "Requires auth. Same rule as above."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Demo Registration",
+          "description": "Public self-registration for a time-limited demo login (demo database only).",
+          "item": [
+            {
+              "name": "Demo Form Options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "options"
+                  ]
+                },
+                "description": "Public. Roles, form fields per role, demo length (days) and the terms text for the demo registration form.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Email Code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/otp-request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "otp-request"
+                  ]
+                },
+                "description": "Public, rate limited. Emails a 6-digit code (10 minutes) to prove the address. 409 already_registered when the email has a pending or active demo; 429 otp_throttled within a minute of the last code.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Register for Demo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations"
+                  ]
+                },
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Demo Registration Status",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/demo/registrations/status",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "demo",
+                    "registrations",
+                    "status"
+                  ]
+                },
+                "description": "Public, rate limited. Both must match. state: pending | approved | rejected | expired | revoked; login and days_left once approved; rejection_reason when rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reference\": \"{{demo_reference}}\",\n  \"email\": \"asha.verma@example.com\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                }
               },
               "response": []
             }
@@ -43520,6 +43910,257 @@
             }
           ],
           "description": "The teacher app screens (bxi_teacher_workspace): dashboard, my classes, submissions review, instant reports, exam management, performance analytics, the AI assistant (chats, projects, library), the AI assignment generator and templates, curriculum cards, AI auto notes and visual content. The calls that ask the AI use the school's AI connection and are paid; they answer 502 ai_error when the AI fails, or 504 ai_timeout when it is too slow to answer within the request time limit (suggest fewer questions or a shorter text), and nothing is kept then."
+        },
+        {
+          "name": "Demo Access",
+          "description": "Review demo registrations: approve, reject, extend, end; settings. Demo database only.",
+          "item": [
+            {
+              "name": "List Demo Registrations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations?state=pending&role=&q=&limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations"
+                  ],
+                  "query": [
+                    {
+                      "key": "state",
+                      "value": "pending"
+                    },
+                    {
+                      "key": "role",
+                      "value": ""
+                    },
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                },
+                "description": "Office only. Filters: state, role, q (name/email/reference/school), limit, offset. meta.counts gives the number per state."
+              },
+              "response": []
+            },
+            {
+              "name": "Get Demo Registration",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/{{demo_registration_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "{{demo_registration_id}}"
+                  ]
+                },
+                "description": "Office only. Full detail, with the created login and records."
+              },
+              "response": []
+            },
+            {
+              "name": "Approve Demo Registration",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/{{demo_registration_id}}/approve",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "{{demo_registration_id}}",
+                    "approve"
+                  ]
+                },
+                "description": "Office only. Copies the sample student/teacher (parent: a demo child) and creates the login; the one-time password is emailed. days (1-90) defaults to the setting; username defaults to the email.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"days\": 15,\n  \"username\": \"\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Reject Demo Registration",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/{{demo_registration_id}}/reject",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "{{demo_registration_id}}",
+                    "reject"
+                  ]
+                },
+                "description": "Office only. The reason is emailed.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"We could not confirm the school details.\"\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Extend Demo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/{{demo_registration_id}}/extend",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "{{demo_registration_id}}",
+                    "extend"
+                  ]
+                },
+                "description": "Office only. Adds days from now (or from the current end if later); reopens an expired demo whose data is still there.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"days\": 7\n}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "End Demo Now",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/{{demo_registration_id}}/revoke",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "{{demo_registration_id}}",
+                    "revoke"
+                  ]
+                },
+                "description": "Office only. Switches the login off at once; every app session ends.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Demo Settings",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-settings",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-settings"
+                  ]
+                },
+                "description": "Office only. Demo days, purge days, notify emails, sample student/teacher."
+              },
+              "response": []
+            },
+            {
+              "name": "Update Demo Settings",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-settings/update",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-settings",
+                    "update"
+                  ]
+                },
+                "description": "Office only. Any subset of the fields. registration_open switches the public demo form on or off (off by default: the public routes answer 404 demo_closed).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"registration_open\": true,\n  \"demo_days\": 15,\n  \"purge_days\": 30,\n  \"notify_emails\": [\n    \"office@example.com\"\n  ],\n  \"template_student_id\": \"{{student_id}}\",\n  \"template_teacher_id\": \"{{teacher_id}}\"\n}"
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ]
     }
@@ -44168,6 +44809,14 @@
       "key": "teacher_lecture_id",
       "value": "970",
       "description": "Teacher Manish's 11th B1 Hindi period (9 Dec 2026): the lecture of a note."
+    },
+    {
+      "key": "demo_registration_id",
+      "value": "1"
+    },
+    {
+      "key": "demo_reference",
+      "value": "DEMO-00001"
     }
   ],
   "event": [

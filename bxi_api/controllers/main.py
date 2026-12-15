@@ -48,6 +48,9 @@ class BxiApiAuthController(http.Controller):
                 {'interactive': True},
             )
         except AccessDenied:
+            refusal = request.env['res.users'].sudo()._bxi_login_refusal(login, password)
+            if refusal:
+                return api_error(refusal[1], status=403, code=refusal[0])
             return api_error('Invalid login or password.', status=401, code='invalid_credentials')
 
         user = request.env['res.users'].sudo().browse(auth_info['uid'])

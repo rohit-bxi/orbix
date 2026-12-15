@@ -294,6 +294,9 @@ def require_auth(func):
         token = request.env['bxi.api.token'].sudo()._verify_token_record(raw_token)
         if not token:
             return api_error('Invalid or expired token.', status=401, code='unauthorized')
+        refusal = token.user_id.sudo()._bxi_access_refusal()
+        if refusal:
+            return api_error(refusal[1], status=403, code=refusal[0])
         if token.user_id.bxi_must_change_password \
                 and request.httprequest.path.rstrip('/') not in PASSWORD_CHANGE_PENDING_PATHS:
             return api_error('Change your one-time password to continue.', status=403,

@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_bxi_demo_registration_office,bxi.demo.registration office,model_bxi_demo_registration,openeducat_core.group_op_back_office_admin,1,1,0,0
+access_bxi_demo_registration_academic,bxi.demo.registration academic manager,model_bxi_demo_registration,bxi_academic_management.group_academic_manager,1,1,0,0
+access_bxi_demo_registration_system,bxi.demo.registration system,model_bxi_demo_registration,base.group_system,1,1,0,1
+access_bxi_demo_email_code_system,bxi.demo.email.code system,model_bxi_demo_email_code,base.group_system,1,0,0,0
