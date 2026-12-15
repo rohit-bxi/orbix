@@ -48,6 +48,20 @@ class ResUsers(models.Model):
             'two_factor_enabled': self.sudo().totp_enabled,
         }
 
+    def _bxi_access_refusal(self):
+        """(code, message) when this account may no longer use the app API
+        even with a valid session token - checked on every call; None when
+        it may. Modules with time-limited accounts (bxi_demo_access) extend
+        this."""
+        return None
+
+    @api.model
+    def _bxi_login_refusal(self, login, password):
+        """(code, message) explaining a refused password login when the
+        password itself was right (e.g. a demo account that has ended);
+        None to keep the plain "invalid login or password"."""
+        return None
+
     def _bxi_check_step_up(self, payload):
         """Check the confirmation sent to /api/v1/auth/step-up. Returns
         (ok, error_code). Password here; bxi_notification_gateway adds

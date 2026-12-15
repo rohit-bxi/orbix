@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Demo access emails. The school may edit the wording; keep the
+         placeholders. All are sent to the registration's email only. -->
+    <record id="mail_template_demo_code" model="mail.template">
+        <field name="name">Orbix Demo: Email Code</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="subject">Your Orbix demo registration code</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello,</p>
+    <p>Your code to register for the Orbix demo is:</p>
+    <p style="font-size: 24px; font-weight: bold; letter-spacing: 4px;"><t t-out="ctx.get('demo_code') or ''"/></p>
+    <p>It expires in <t t-out="ctx.get('demo_minutes') or 10"/> minutes and can be used once.</p>
+    <p>If you did not ask for it, you can ignore this email.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_new" model="mail.template">
+        <field name="name">Orbix Demo: New Registration (office)</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">New demo registration {{ object.reference }}: {{ object.name }} ({{ object.role }})</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>A new demo registration is waiting for review.</p>
+    <ul>
+        <li>Reference: <t t-out="object.reference"/></li>
+        <li>Role: <t t-out="object.role"/></li>
+        <li>Name: <t t-out="object.name"/></li>
+        <li>Email: <t t-out="object.email"/></li>
+        <li>Mobile: <t t-out="object.phone or '-'"/></li>
+        <li>School / Organisation: <t t-out="object.organisation or '-'"/></li>
+        <li>City: <t t-out="object.city or '-'"/></li>
+        <li>Message: <t t-out="object.message or '-'"/></li>
+    </ul>
+    <p>Approve or reject it under Demo Access in Orbix.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_approved" model="mail.template">
+        <field name="name">Orbix Demo: Approved (login)</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">Your Orbix demo login ({{ object.reference }})</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.name"/>,</p>
+    <p>Your Orbix demo is ready. Sign in to the Orbix app or website with:</p>
+    <ul>
+        <li>Username: <b><t t-out="object.user_id.login"/></b></li>
+        <li>One-time password: <b><t t-out="ctx.get('password') or ''"/></b></li>
+    </ul>
+    <p>You will be asked to choose your own password at the first sign-in.</p>
+    <p>The demo works until <b><t t-out="object.expires_at and format_datetime(object.expires_at, dt_format='d MMM yyyy, HH:mm') or ''"/></b>.
+       It uses sample data only.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_rejected" model="mail.template">
+        <field name="name">Orbix Demo: Rejected</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">Your Orbix demo registration ({{ object.reference }})</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.name"/>,</p>
+    <p>Thank you for your interest in Orbix. We could not approve your demo registration this time.</p>
+    <p t-if="object.rejection_reason">Reason: <t t-out="object.rejection_reason"/></p>
+    <p>Reply to this email if you would like to talk to us.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_reminder" model="mail.template">
+        <field name="name">Orbix Demo: Ending Soon</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">Your Orbix demo ends soon</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.name"/>,</p>
+    <p>Your Orbix demo (username <t t-out="object.user_id.login"/>) ends on
+       <b><t t-out="object.expires_at and format_datetime(object.expires_at, dt_format='d MMM yyyy, HH:mm') or ''"/></b>.</p>
+    <p>Reply to this email if you need more time or would like Orbix for your school.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_extended" model="mail.template">
+        <field name="name">Orbix Demo: Extended</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">Your Orbix demo has been extended</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.name"/>,</p>
+    <p>Your Orbix demo (username <t t-out="object.user_id.login"/>) now works until
+       <b><t t-out="object.expires_at and format_datetime(object.expires_at, dt_format='d MMM yyyy, HH:mm') or ''"/></b>.</p>
+</div>
+        </field>
+    </record>
+
+    <record id="mail_template_demo_ended" model="mail.template">
+        <field name="name">Orbix Demo: Ended</field>
+        <field name="model_id" ref="model_bxi_demo_registration"/>
+        <field name="subject">Your Orbix demo has ended</field>
+        <field name="auto_delete" eval="True"/>
+        <field name="use_default_to" eval="False"/>
+        <field name="body_html" type="html">
+<div style="font-family: Arial, sans-serif; font-size: 14px;">
+    <p>Hello <t t-out="object.name"/>,</p>
+    <p>Your Orbix demo has ended and its login no longer works. Thank you for trying Orbix.</p>
+    <p>Reply to this email if you would like Orbix for your school.</p>
+</div>
+        </field>
+    </record>
+</odoo>

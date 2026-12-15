@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_bxi_demo_registration_list" model="ir.ui.view">
+        <field name="name">bxi.demo.registration.list</field>
+        <field name="model">bxi.demo.registration</field>
+        <field name="arch" type="xml">
+            <list create="false" decoration-info="state == 'pending'" decoration-muted="state in ('rejected', 'expired', 'revoked')">
+                <field name="reference"/>
+                <field name="create_date" string="Registered"/>
+                <field name="name"/>
+                <field name="role"/>
+                <field name="email"/>
+                <field name="organisation" optional="show"/>
+                <field name="city" optional="hide"/>
+                <field name="login" optional="show"/>
+                <field name="expires_at" optional="show"/>
+                <field name="state" widget="badge" decoration-info="state == 'pending'"
+                       decoration-success="state == 'approved'" decoration-danger="state == 'rejected'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_bxi_demo_registration_form" model="ir.ui.view">
+        <field name="name">bxi.demo.registration.form</field>
+        <field name="model">bxi.demo.registration</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <button name="action_approve" type="object" string="Approve" class="btn-primary"
+                            invisible="state != 'pending'"
+                            confirm="Create the demo login and email the one-time password?"/>
+                    <button name="action_open_reject" type="object" string="Reject"
+                            invisible="state != 'pending'"/>
+                    <button name="action_extend" type="object" string="Extend"
+                            invisible="state not in ('approved', 'expired') or data_purged"/>
+                    <button name="action_revoke" type="object" string="End Demo Now"
+                            invisible="state != 'approved'"
+                            confirm="Switch this demo login off now?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending,approved,expired"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference"/></h1>
+                        <h3><field name="name" readonly="state != 'pending'"/></h3>
+                    </div>
+                    <group>
+                        <group string="Registration">
+                            <field name="role" readonly="1"/>
+                            <field name="email" readonly="1"/>
+                            <field name="phone" readonly="1"/>
+                            <field name="organisation" readonly="1"/>
+                            <field name="city" readonly="1"/>
+                            <field name="designation" readonly="1" invisible="role != 'teacher'"/>
+                            <field name="child_name" readonly="state != 'pending'" invisible="role != 'parent'"/>
+                            <field name="child_class" readonly="1" invisible="role != 'parent'"/>
+                            <field name="email_verified_at"/>
+                            <field name="terms_accepted_at"/>
+                            <field name="ip_address" groups="base.group_system"/>
+                        </group>
+                        <group string="Demo">
+                            <field name="login" invisible="not user_id"/>
+                            <field name="user_id" invisible="1"/>
+                            <field name="approved_by" invisible="not approved_by"/>
+                            <field name="approved_at" invisible="not approved_at"/>
+                            <field name="expires_at" invisible="not expires_at"/>
+                            <field name="days_left" invisible="state != 'approved'"/>
+                            <field name="student_id" invisible="not student_id"/>
+                            <field name="faculty_id" invisible="not faculty_id"/>
+                            <field name="parent_id" invisible="not parent_id"/>
+                            <field name="child_id" invisible="not child_id"/>
+                            <field name="data_purged" invisible="not data_purged"/>
+                            <field name="rejection_reason" readonly="state != 'pending'"
+                                   invisible="state not in ('pending', 'rejected')"
+                                   placeholder="Needed to reject; emailed to the person."/>
+                        </group>
+                    </group>
+                    <group string="Message">
+                        <field name="message" nolabel="1" readonly="1" colspan="2"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_bxi_demo_registration_search" model="ir.ui.view">
+        <field name="name">bxi.demo.registration.search</field>
+        <field name="model">bxi.demo.registration</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', '|', '|', ('name', 'ilike', self), ('email', 'ilike', self), ('reference', 'ilike', self), ('organisation', 'ilike', self)]"/>
+                <filter name="pending" string="Pending" domain="[('state', '=', 'pending')]"/>
+                <filter name="approved" string="Active Demos" domain="[('state', '=', 'approved')]"/>
+                <filter name="ended" string="Ended" domain="[('state', 'in', ('expired', 'revoked'))]"/>
+                <filter name="rejected" string="Rejected" domain="[('state', '=', 'rejected')]"/>
+                <separator/>
+                <filter name="student" string="Students" domain="[('role', '=', 'student')]"/>
+                <filter name="teacher" string="Teachers" domain="[('role', '=', 'teacher')]"/>
+                <filter name="parent" string="Parents" domain="[('role', '=', 'parent')]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_role" string="Role" context="{'group_by': 'role'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_bxi_demo_registration" model="ir.actions.act_window">
+        <field name="name">Demo Registrations</field>
+        <field name="res_model">bxi.demo.registration</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No demo registrations yet</p>
+            <p>People register for a demo from the website or the app; they appear here for approval.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_bxi_demo_registration" name="Demo Registrations"
+              parent="openeducat_core.menu_op_school_root" action="action_bxi_demo_registration"
+              sequence="95"
+              groups="openeducat_core.group_op_back_office_admin,bxi_academic_management.group_academic_manager,base.group_system"/>
+</odoo>

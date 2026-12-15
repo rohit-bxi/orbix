@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.bxi.demo.access</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="openeducat_core.res_config_settings_view_form_core"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='openeducat_core']" position="inside">
+                <block title="Demo Access" name="bxi_demo_access">
+                    <setting id="bxi_demo_open" string="Open Demo Registration"
+                             help="Anyone may register for a demo login from the website or app. Turn on only on the demo database, never on a school's live one.">
+                        <field name="bxi_demo_open"/>
+                    </setting>
+                    <setting id="bxi_demo_days" string="Demo Length"
+                             help="Days a demo login works after the office approves it (at most 90), and days after it ends before the copied sample data is deleted.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="bxi_demo_days" class="col-lg-5 o_light_label"/>
+                                <field name="bxi_demo_days"/>
+                            </div>
+                            <div class="row">
+                                <label for="bxi_demo_purge_days" class="col-lg-5 o_light_label"/>
+                                <field name="bxi_demo_purge_days"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="bxi_demo_templates" string="Sample People"
+                             help="Each approved demo gets its own copy of these: a student's section, attendance, homework and published results; a teacher's classes, subjects and permissions.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="bxi_demo_template_student_id" class="col-lg-5 o_light_label"/>
+                                <field name="bxi_demo_template_student_id"/>
+                            </div>
+                            <div class="row">
+                                <label for="bxi_demo_template_teacher_id" class="col-lg-5 o_light_label"/>
+                                <field name="bxi_demo_template_teacher_id"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="bxi_demo_notify" string="New Registration Emails"
+                             help="Comma-separated addresses told about each new demo registration.">
+                        <field name="bxi_demo_notify_emails"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>
