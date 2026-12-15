@@ -141,6 +141,12 @@ class BxiApiSupportAssessmentAuthoringController(http.Controller):
         if exam.state != 'draft':
             return api_error('Questions can only be changed while the exam is a draft.', status=400, code='exam_published')
         if action == 'delete':
+            # Checked here rather than left to the database's refusal, which
+            # would log an SQL error for an ordinary answer.
+            if request.env['bxi.assessment.submission.answer'].sudo().search_count(
+                    [('question_id', '=', question.id)], limit=1):
+                return api_error('Students have already answered this question, so it cannot be deleted.',
+                                 status=400, code='in_use')
             question.unlink()
             return api_response({'deleted': True, 'id': question_id})
         vals, error = _question_vals(json_body() or {})

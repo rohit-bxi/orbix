@@ -278,6 +278,13 @@ class BxiApiSupportExamController(http.Controller):
             return api_error('Result template not found.', status=404, code='not_found')
         if template.state != 'draft':
             return api_error('Results were already generated for this template.', status=400, code='invalid_transition')
+        # A student has one result per exam: checked here rather than left to
+        # the database's refusal, which would log an SQL error.
+        exams = template.exam_session_id.exam_ids
+        if request.env['op.result.line'].sudo().search_count(
+                [('exam_id', 'in', exams.ids), ('student_id', 'in', exams.attendees_line.student_id.ids)], limit=1):
+            return api_error('Results already exist for this exam session (from another result template). '
+                             'Use those results instead of generating them again.', status=400, code='conflict')
         _, error = call_action(template, 'generate_result')
         if error:
             return error
