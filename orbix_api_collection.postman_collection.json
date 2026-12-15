@@ -7185,6 +7185,34 @@
                 "description": "Vital signs, lab results, vaccines, allergies and medicines. Family and health staff only (403 for others)."
               },
               "response": []
+            },
+            {
+              "name": "Health Report PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/health-report/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "health-report",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Download the Health Report as a PDF (pdf_url of the Health Report). Student, their parents and the health staff; 404 no_health_records when nothing is recorded."
+              }
             }
           ]
         },
@@ -14403,6 +14431,34 @@
                 "description": "Vital signs, lab results, vaccines, allergies and medicines. Family and health staff only (403 for others)."
               },
               "response": []
+            },
+            {
+              "name": "Health Report PDF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/student/health-report/pdf?student_id={{student_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "student",
+                    "health-report",
+                    "pdf"
+                  ],
+                  "query": [
+                    {
+                      "key": "student_id",
+                      "value": "{{student_id}}",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Download the Health Report as a PDF (pdf_url of the Health Report). Student, their parents and the health staff; 404 no_health_records when nothing is recorded."
+              }
             }
           ]
         },

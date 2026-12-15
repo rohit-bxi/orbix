@@ -18,10 +18,12 @@ from odoo.addons.bxi_api.controllers.auth import api_error, api_file_response, a
 
 from .academic_admin import _school_tz
 from .assignment import _student_tasks, _task_counts
+from .career_report import TOP_CAREERS, recommend_careers
 from .common import date_str, get_app_student, ref, running_enrollment
 
 WEAK_SUBJECT_BELOW = 75.0
 RECENT_TESTS = 3
+DASHBOARD_CAREERS = 4
 
 
 def _attendance_label(percentage, total):
@@ -79,12 +81,10 @@ def _recent_tests(student, limit=RECENT_TESTS):
     return tests[:limit]
 
 
-def _careers(student):
-    return [{
-        'id': row['career'].id, 'name': row['career'].name, 'description': row['career'].description or None,
-        'icon': row['career'].icon or None, 'demand': row['career'].demand, 'match': row['match'],
-        'matched_subjects': row['matched_subjects'],
-    } for row in request.env['bxi.career'].sudo()._bxi_recommend(student)]
+def _careers(student, limit=DASHBOARD_CAREERS):
+    """Scored like the Career Pathway report, so a career shows the same
+    match % on every screen."""
+    return recommend_careers(request.env, student, limit=limit)
 
 
 class BxiApiSupportStudentAppController(http.Controller):
@@ -164,15 +164,18 @@ class BxiApiSupportStudentAppController(http.Controller):
     @http.route('/api/v1/student/careers', type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def careers(self, student_id=None, **kwargs):
-        """Career recommendations ("View Report"): each match % comes from
-        the student's results in the subjects that career leans on, and
-        `scores` shows those subject averages."""
+        """Career recommendations ("View Report"), the same as the Career
+        Pathway report's careers: `match` is the mean of `skills_match`
+        (career assessment skills and results in the subjects the career
+        leans on, listed in `matched_subjects`) and `interest_match`
+        (interest answers and, with the parent's consent, app usage).
+        `scores` shows the subject averages."""
         student, error = get_app_student(request.env, student_id)
         if error:
             return error
         scores = student._bxi_subject_scores()
         return api_response({
-            'careers': _careers(student),
+            'careers': _careers(student, limit=TOP_CAREERS),
             'scores': [{'subject': name, 'percentage': pct} for name, pct in sorted(scores.items())],
             'method': 'rules',
         })
