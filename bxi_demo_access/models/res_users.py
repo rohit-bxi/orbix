@@ -5,8 +5,15 @@
 (app and web) and on every app call of a session already open."""
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied
+from odoo.http import request
+
+from odoo.addons.bxi_api_support.models.people_service import is_manager
+
+from . import demo_routes
+from .demo_scope import HIDE_KEY, SCOPE_KEY
 
 EXPIRED_CODE = 'demo_expired'
+NOT_AVAILABLE_CODE = 'demo_not_available'
 
 
 class ResUsers(models.Model):
@@ -17,6 +24,38 @@ class ResUsers(models.Model):
     bxi_access_expires_at = fields.Datetime(
         string='Demo Access Ends', copy=False, readonly=True,
         help='After this moment the login is refused everywhere. Set for demo logins only.')
+    # Read by the record rules that keep demo and school records apart in
+    # the backend: a demo login sees demo records only, the school's staff
+    # school records only, and the demo office (managers) both.
+    bxi_see_real = fields.Boolean(compute='_compute_bxi_see', compute_sudo=True)
+    bxi_see_demo = fields.Boolean(compute='_compute_bxi_see', compute_sudo=True)
+
+    @api.depends('bxi_demo_registration_id')
+    @api.depends_context('uid')
+    def _compute_bxi_see(self):
+        for user in self:
+            demo = bool(user.bxi_demo_registration_id)
+            user.bxi_see_real = not demo
+            user.bxi_see_demo = demo or is_manager(user)
+
+    def _bxi_is_demo(self):
+        return bool(self.sudo().bxi_demo_registration_id)
+
+    def _bxi_route_refusal(self, path, method):
+        refusal = super()._bxi_route_refusal(path, method)
+        if refusal or not self._bxi_is_demo():
+            return refusal
+        if demo_routes.allowed(self.sudo().bxi_demo_registration_id.role, path, method):
+            return None
+        return NOT_AVAILABLE_CODE, _('This part of Orbix is not available in the demo.')
+
+    def _bxi_api_context(self):
+        context = dict(super()._bxi_api_context())
+        if self._bxi_is_demo():
+            context[SCOPE_KEY] = self.sudo().bxi_demo_registration_id.id
+        else:
+            context[HIDE_KEY] = True
+        return context
 
     def _bxi_demo_ended(self):
         self.ensure_one()
@@ -52,8 +91,13 @@ class ResUsers(models.Model):
 
     def _check_credentials(self, credential, env):
         auth_info = super()._check_credentials(credential, env)
-        if not self.env.context.get('bxi_demo_skip_expiry') and self.env.user._bxi_demo_ended():
-            raise AccessDenied(self.env.user._bxi_demo_message())
+        user = self.env.user
+        if not self.env.context.get('bxi_demo_skip_expiry') and user._bxi_demo_ended():
+            raise AccessDenied(user._bxi_demo_message())
+        if user._bxi_is_demo() and request and not request.httprequest.path.startswith('/api/'):
+            # A demo login is for the app only: no website, portal or
+            # backend session (they are not limited to the demo's data).
+            raise AccessDenied(_('Demo logins work in the Orbix app only.'))
         return auth_info
 
     def _get_bxi_api_profile(self):

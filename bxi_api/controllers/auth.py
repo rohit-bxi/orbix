@@ -317,7 +317,13 @@ def require_auth(func):
                 and request.httprequest.path.rstrip('/') not in PASSWORD_CHANGE_PENDING_PATHS:
             return api_error('Change your one-time password to continue.', status=403,
                              code='password_change_required')
-        request.update_env(user=token.user_id.id)
+        user = token.user_id.sudo()
+        refusal = user._bxi_route_refusal(request.httprequest.path.rstrip('/'), request.httprequest.method)
+        if refusal:
+            return api_error(refusal[1], status=403, code=refusal[0])
+        extra_context = user._bxi_api_context()
+        request.update_env(user=token.user_id.id,
+                           context=dict(request.env.context, **extra_context) if extra_context else None)
         drop_blank_query_values(kwargs)
         try:
             return func(*args, **kwargs)

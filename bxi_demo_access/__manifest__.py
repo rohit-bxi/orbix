@@ -3,13 +3,15 @@
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 {
     'name': 'Orbix Demo Access',
-    'version': '19.0.1.0.0',
+    'version': '19.0.2.0.0',
     'category': 'Education',
     'summary': 'Self-registration for a time-limited demo login (student, teacher or parent)',
     'description': """
         Orbix Demo Access
         =================
-        For the demo database only - never install it on a school's live database.
+        Demo logins inside the school's own database, kept apart from the school:
+        a demo login sees only the made-up demo class (and its own copies), can call
+        only the screens of the demo, and the school never sees demo records.
 
         - Anyone registers as a student, teacher or parent (email verified by a code)
         - The office approves or rejects each registration in the backend or the API
@@ -37,11 +39,28 @@
         'openeducat_attendance',
         'openeducat_exam',
         'openeducat_assignment',
+        'openeducat_timetable',
+        'hr',
+        'event',
+        'bxi_notification_gateway',
+        'bxi_school_notice',
+        'bxi_school_announcement',
+        'bxi_school_event_management',
+        'bxi_class_timetable_inhencement',
+        'bxi_lesson_plan',
+        'bxi_student_learning',
+        'bxi_parent_teacher_messaging',
+        'bxi_teacher_workspace',
+        'bxi_teacher_support',
+        'bxi_assessment_hub',
+        'bxi_academic_planner',
     ],
     'data': [
         'security/ir.model.access.csv',
+        'security/demo_rules.xml',
         'data/mail_templates.xml',
         'data/ir_cron_data.xml',
+        'data/helpdesk_data.xml',
         'views/demo_registration_views.xml',
         'views/res_config_settings_views.xml',
     ],

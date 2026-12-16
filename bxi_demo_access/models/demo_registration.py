@@ -14,6 +14,8 @@ from odoo.fields import Command
 
 from odoo.addons.bxi_api_support.models.people_service import PeopleError, is_manager
 
+from .demo_scope import HIDE_KEY, PEOPLE_MODELS, SCOPE_KEY, SCOPED_MODELS
+
 _logger = logging.getLogger(__name__)
 
 ROLES = [('student', 'Student'), ('teacher', 'Teacher'), ('parent', 'Parent')]
@@ -22,6 +24,8 @@ STATES = [('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Reject
 PARAM = 'bxi_demo_access.%s'
 DEFAULT_DAYS = 15
 DEFAULT_PURGE_DAYS = 30
+DEFAULT_MAX_ACTIVE = 50
+DEFAULT_MAX_PER_DAY = 20
 MAX_DAYS = 90
 REMIND_DAYS_BEFORE = 3
 # Registrations that still hold an email address: a new one for the same
@@ -39,6 +43,12 @@ def int_param(env, key, default):
     except (TypeError, ValueError):
         return default
     return value if value > 0 else default
+
+
+def plain(records):
+    """`records` outside any demo scope: the office flows and the hourly
+    job look at demo and school records alike."""
+    return records.with_context(**{SCOPE_KEY: False, HIDE_KEY: False})
 
 
 def _split_name(name):
@@ -83,6 +93,8 @@ class BxiDemoRegistration(models.Model):
     rejection_reason = fields.Text()
     reminder_sent = fields.Boolean(readonly=True, copy=False)
     data_purged = fields.Boolean(string='Demo Data Deleted', readonly=True, copy=False)
+    ai_calls_day = fields.Date(readonly=True, copy=False)
+    ai_calls_count = fields.Integer(string='AI Requests Today', readonly=True, copy=False)
 
     @api.depends('expires_at', 'state')
     def _compute_days_left(self):
@@ -110,10 +122,29 @@ class BxiDemoRegistration(models.Model):
     @api.model
     def _bxi_templates(self):
         """The sample student and teacher every demo person is copied from."""
-        Student, Faculty = self.env['op.student'].sudo(), self.env['op.faculty'].sudo()
+        Student, Faculty = plain(self.env['op.student'].sudo()), plain(self.env['op.faculty'].sudo())
         student = Student.browse(int_param(self.env, 'template_student_id', 0)).exists()
         faculty = Faculty.browse(int_param(self.env, 'template_teacher_id', 0)).exists()
+        # Only made-up sample people of the demo class: a school's real
+        # student or teacher is never copied into a demo.
+        student = student.filtered(lambda s: s.is_demo and not s.demo_owner)
+        faculty = faculty.filtered(lambda f: f.is_demo and not f.demo_owner)
         return student, faculty
+
+    @api.model
+    def _bxi_capacity_error(self):
+        """Why no more demos can start now, or None."""
+        Reg = self.sudo()
+        active = Reg.search_count([('state', '=', 'approved')])
+        if active >= int_param(self.env, 'max_active', DEFAULT_MAX_ACTIVE):
+            return _('The demo is full (%s running demos). End or wait for one to finish first.') % active
+        return None
+
+    @api.model
+    def _bxi_daily_limit_reached(self):
+        since = fields.Datetime.now() - timedelta(days=1)
+        return self.sudo().search_count([('create_date', '>=', since)]) >= int_param(
+            self.env, 'max_per_day', DEFAULT_MAX_PER_DAY)
 
     @api.model
     def _bxi_open_for_email(self, email):
@@ -133,16 +164,21 @@ class BxiDemoRegistration(models.Model):
         for reg in self:
             if reg.state != 'pending':
                 raise UserError(_('Only a pending registration can be approved.'))
-            reg.sudo()._bxi_approve(days or self._bxi_days(), username)
+            full = self._bxi_capacity_error()
+            if full:
+                raise UserError(full)
+            plain(reg.sudo())._bxi_approve(days or self._bxi_days(), username)
         return True
 
     def _bxi_approve(self, days, username=None):
         self.ensure_one()
         student_tpl, faculty_tpl = self._bxi_templates()
         if self.role in ('student', 'parent') and not student_tpl:
-            raise UserError(_('Set the sample student in Settings > Demo Access first.'))
+            raise UserError(_('Set the sample student in Settings > Demo Access first: a made-up student of '
+                              'the demo class (marked Demo Record).'))
         if self.role == 'teacher' and not faculty_tpl:
-            raise UserError(_('Set the sample teacher in Settings > Demo Access first.'))
+            raise UserError(_('Set the sample teacher in Settings > Demo Access first: a made-up teacher of '
+                              'the demo class (marked Demo Record).'))
         if self.role in ('student', 'teacher'):
             # A student's or teacher's email must be the only one of its kind.
             holder = self.env['res.partner'].sudo().with_context(active_test=False).search(
@@ -168,6 +204,7 @@ class BxiDemoRegistration(models.Model):
                 user = service._create_login(record, login)
             except PeopleError as exc:
                 raise UserError(exc.to_text()) from None
+            self._bxi_mark_demo()
             password = user._bxi_set_temporary_password()
             user.write({
                 'bxi_demo_registration_id': self.id, 'bxi_access_expires_at': expires,
@@ -181,6 +218,22 @@ class BxiDemoRegistration(models.Model):
         self._bxi_send('mail_template_demo_approved', password=password)
         self.message_post(body=_('Approved for %s days; demo ends %s.') % (days, fields.Datetime.to_string(expires)))
 
+    def _bxi_people(self):
+        """The demo people of this registration and their HR employees."""
+        students = self.student_id | self.child_id
+        people = [students, self.faculty_id, self.parent_id]
+        if 'employee_id' in students._fields:
+            people.append(students.employee_id)
+        if self.faculty_id and 'emp_id' in self.faculty_id._fields:
+            people.append(self.faculty_id.emp_id)
+        return [p for p in people if p]
+
+    def _bxi_mark_demo(self):
+        """Mark this registration's people (and employees) as its own demo
+        records: only its login sees them, and the school never does."""
+        for records in self._bxi_people():
+            records.sudo().write({'is_demo': True, 'demo_owner': self.id})
+
     def _bxi_copy_student(self, template, name, email=None, suffix=''):
         """A new student in the sample student's section, with their own
         copy of the sample's attendance, homework and published results."""
@@ -190,6 +243,7 @@ class BxiDemoRegistration(models.Model):
             'first_name': first, 'last_name': last, 'gender': template.gender or 'o',
             'birth_date': template.birth_date, 'gr_no': 'DEMO-%05d%s' % (self.id, suffix),
             'email': email or False, 'phone': self.phone or False,
+            'is_demo': True, 'demo_owner': self.id,
         })
         for enrollment in template.course_detail_ids.filtered(lambda e: e.state == 'running'):
             self._bxi_try('enrollment', lambda e=enrollment: env['op.student.course'].sudo().create({
@@ -254,6 +308,7 @@ class BxiDemoRegistration(models.Model):
             'birth_date': template.birth_date or '1990-01-01',
             'email': self.email, 'phone': self.phone or False,
             'faculty_subject_ids': [Command.set(template.faculty_subject_ids.ids)],
+            'is_demo': True, 'demo_owner': self.id,
         }
         for field in ('can_create_lesson_plans', 'can_assign_homework', 'can_evaluate_assignments',
                       'can_enter_exam_marks', 'can_access_reports'):
@@ -281,7 +336,7 @@ class BxiDemoRegistration(models.Model):
             or Relationship.search([], limit=1) or Relationship.create({'name': 'Parent'})
         return self.env['op.parent'].sudo().create({
             'name': partner.id, 'relationship_id': relationship.id, 'mobile': self.phone or False,
-            'student_ids': [Command.set(child.ids)],
+            'student_ids': [Command.set(child.ids)], 'is_demo': True, 'demo_owner': self.id,
         })
 
     # -- reject, extend, end ----------------------------------------------------------
@@ -308,6 +363,7 @@ class BxiDemoRegistration(models.Model):
             now = fields.Datetime.now()
             expires = max(now, reg.expires_at or now) + timedelta(days=days)
             reg.sudo().write({'state': 'approved', 'expires_at': expires, 'reminder_sent': False})
+            reg.user_id.sudo().invalidate_recordset(['bxi_see_real', 'bxi_see_demo'])
             reg.user_id.sudo().write({'active': True, 'bxi_access_expires_at': expires})
             reg.message_post(body=_('Extended by %s days; demo now ends %s.') % (
                 days, fields.Datetime.to_string(expires)))
@@ -321,6 +377,17 @@ class BxiDemoRegistration(models.Model):
                 raise UserError(_('Only an approved demo can be ended.'))
             reg.sudo()._bxi_end('revoked')
         return True
+
+    @api.model
+    def action_end_all(self):
+        """Emergency stop: close registration and end every running demo."""
+        self._bxi_check_office()
+        self.env['ir.config_parameter'].sudo().set_param(PARAM % 'open', '')
+        running = self.sudo().search([('state', '=', 'approved')])
+        running._bxi_end('revoked')
+        for reg in running:
+            reg.message_post(body=_('Ended by "End all demos now".'))
+        return len(running)
 
     def action_open_reject(self):
         """Backend button: Reject needs the reason written on the form."""
@@ -363,7 +430,20 @@ class BxiDemoRegistration(models.Model):
         """Delete the copied people and their data; the login stays
         switched off (its messages keep it from being deleted cleanly)."""
         self.ensure_one()
+        self = plain(self.sudo())  # noqa: PLW0642 - demo and school records alike
         env = self.env
+        # First what the demo made (homework, notes, messages...), then the people.
+        # Homework is the child of a grading record (which holds the
+        # teacher): delete those with it. Help tickets stay: they are the
+        # office's leads.
+        if 'grading.assignment' in env:
+            self._bxi_try('delete own grading', lambda: env['op.assignment'].sudo().with_context(
+                active_test=False).search([('is_demo', '=', True), ('demo_owner', '=', self.id)])
+                .grading_assignment_id.unlink())
+        for model in reversed(SCOPED_MODELS):
+            if model in env and model not in PEOPLE_MODELS and model != 'helpdesk.ticket':
+                self._bxi_try('delete own %s' % model, lambda m=model: env[m].sudo().with_context(
+                    active_test=False).search([('is_demo', '=', True), ('demo_owner', '=', self.id)]).unlink())
         students = self.student_id | self.child_id
         if 'employee_id' in students._fields and students.employee_id:
             self._bxi_try('delete hr.attendance', lambda: env['hr.attendance'].sudo().search(
@@ -452,3 +532,4 @@ class BxiDemoRegistration(models.Model):
                 'parent_id': self.parent_id.id or None, 'child_id': self.child_id.id or None,
             })
         return data
+
