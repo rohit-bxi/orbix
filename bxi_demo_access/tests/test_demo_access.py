@@ -279,6 +279,39 @@ class TestDemoAccess(ApiSupportHttpCase):
         self.assertEqual(again.user_id.login, 'learner@demo.test')
         self.assertNotEqual(again.user_id, reg.user_id)
 
+    def test_attendance_copied(self):
+        """The app's attendance (hr.attendance) of the sample student is
+        copied to the demo student, shows on the attendance screen, and
+        goes with the purge; the sample keeps its own rows."""
+        if 'employee_id' not in self.sample._fields:
+            self.skipTest('bxi_student_attendance is not installed')
+        self.sample._ensure_attendance_employee()
+        Attendance = self.env['hr.attendance'].sudo()
+        day = fields.Datetime.now().replace(hour=4, minute=0, second=0, microsecond=0)
+        for offset, status in ((1, 'present'), (2, 'absent'), (3, 'late')):
+            moment = day - timedelta(days=offset)
+            Attendance.create({'employee_id': self.sample.employee_id.id, 'status': status,
+                               'check_in': moment, 'check_out': moment})
+        sample_rows = Attendance.search_count([('employee_id', '=', self.sample.employee_id.id)])
+        reg = self._register()
+        password = self._approve(reg)
+        student = reg.student_id
+        self.assertTrue(student.employee_id)
+        self.assertNotEqual(student.employee_id, self.sample.employee_id)
+        rows = student._get_attendance_rows()
+        self.assertEqual(sorted(r['status'] for r in rows), ['absent', 'late', 'present'])
+        headers = self._sign_in(reg.email, password)
+        resp = self._get(f'/api/v1/parent/attendance?student_id={student.id}', headers)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()['data']['summary']['total'], 3)
+        employee = student.employee_id
+        reg.with_user(self.office).action_revoke()
+        reg.expires_at = fields.Datetime.now() - timedelta(days=31)
+        self.env['bxi.demo.registration']._cron_demo_access()
+        self.assertTrue(reg.data_purged)
+        self.assertFalse(Attendance.search_count([('employee_id', '=', employee.id)]))
+        self.assertEqual(Attendance.search_count([('employee_id', '=', self.sample.employee_id.id)]), sample_rows)
+
     def test_reminder(self):
         reg = self._register()
         self._approve(reg)

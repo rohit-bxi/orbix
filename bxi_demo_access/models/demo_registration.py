@@ -199,6 +199,7 @@ class BxiDemoRegistration(models.Model):
                 'roll_number': 'D%s%s' % (self.id, suffix),
             }))
         self._bxi_try('attendance', lambda: self._bxi_copy_rows('op.attendance.line', template, student))
+        self._bxi_try('app attendance', lambda: self._bxi_copy_attendance(template, student))
         self._bxi_try('exam attendance', lambda: self._bxi_copy_rows('op.exam.attendees', template, student))
         self._bxi_try('homework', lambda: env['op.assignment'].sudo().search(
             [('allocation_ids', 'in', template.id)]).write({'allocation_ids': [Command.link(student.id)]}))
@@ -219,6 +220,20 @@ class BxiDemoRegistration(models.Model):
         rows = Model.search([(field, '=', template.id)])
         if rows:
             Model.create([dict(vals, **{field: person.id}) for vals in rows.copy_data()])
+
+    def _bxi_copy_attendance(self, template, student):
+        """The attendance the app, portal and teacher screens show: the
+        sample's marked hr.attendance rows (bxi_student_attendance), moved
+        onto the new student's own attendance employee."""
+        if 'employee_id' not in template._fields or not template.employee_id:
+            return
+        if not student.employee_id:
+            student._ensure_attendance_employee()
+        Attendance = self.env['hr.attendance'].sudo()
+        rows = Attendance.search([('employee_id', '=', template.employee_id.id), ('status', '!=', False)],
+                                 order='check_in, id')
+        if rows:
+            Attendance.create([dict(vals, employee_id=student.employee_id.id) for vals in rows.copy_data()])
 
     def _bxi_copy_results(self, template, student):
         """Published results: each marksheet line of the sample, with its
@@ -350,6 +365,9 @@ class BxiDemoRegistration(models.Model):
         self.ensure_one()
         env = self.env
         students = self.student_id | self.child_id
+        if 'employee_id' in students._fields and students.employee_id:
+            self._bxi_try('delete hr.attendance', lambda: env['hr.attendance'].sudo().search(
+                [('employee_id', 'in', students.employee_id.ids)]).unlink())
         for model in ('op.attendance.line', 'op.exam.attendees', 'op.result.line', 'op.marksheet.line',
                       'op.student.course'):
             self._bxi_try('delete %s' % model, lambda m=model: env[m].sudo().search(
