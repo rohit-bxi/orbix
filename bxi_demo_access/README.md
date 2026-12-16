@@ -1,7 +1,8 @@
 # Orbix Demo Access
 
-Self-registration for a time-limited demo login (student, teacher or parent).
-**Install it only on the demo database, never on a school's live one.**
+Self-registration for a time-limited demo login (student, teacher or parent), inside
+the school's own database. Demo logins see only a made-up demo class; the school never
+sees the demo. See "How demo and school are kept apart" below.
 
 ## Flow
 
@@ -20,20 +21,40 @@ Self-registration for a time-limited demo login (student, teacher or parent).
 6. 30 days (setting) after the end, the copied people and their data are deleted.
    The same email can then register again.
 
-## Setting up the demo database
+## How demo and school are kept apart
 
-1. Create a separate database (for example `orbix_demo`) with made-up school data only:
-   classes, sections, subjects, one well-filled sample student (attendance, homework,
-   published marksheet) and one sample teacher (subjects, sections or timetable).
-2. Install `bxi_demo_access` on that database only.
-3. Settings > OpenEduCat > Demo Access:
-   - Sample Student and Sample Teacher;
-   - demo length and delete-after days;
+- **Demo records.** People, classes and what is shown per class or person (homework,
+  exams, timetable, notices, notes, messages, tickets... see `SCOPED_MODELS` in
+  `models/demo_scope.py`) carry *Demo Record* and *Demo Registration* (0 = the sample
+  data every demo shares). Anything made inside a demo, or for a demo class/person by a
+  job, is a demo record of that registration.
+- **Below every route.** Each app API call of a demo login runs with
+  `bxi_demo_scope = <registration id>`: every search and every read (even with sudo)
+  sees only shared demo records and its own; reading any other record raises
+  AccessError, and only its own records can change. Calls of everyone else run with
+  `bxi_hide_demo`: school lists leave demo records out.
+- **Allowed routes.** A demo login may call only the routes listed per role in
+  `models/demo_routes.py`; anything else answers 403 `demo_not_available` (new routes
+  stay closed until listed). Demo logins cannot open the website, portal or backend.
+- **Backend.** Record rules: staff see school people/classes only, demo logins demo
+  ones only, the demo office (managers) both.
+- **Side effects.** No email or app notification goes from a demo to a school person or
+  from the school to a demo person; help tickets of demos go to the *Demo Leads* team;
+  AI requests are capped per demo per day.
+
+## Setting up
+
+1. Build the made-up demo class (on a copy first):
+   `SOURCE_COURSE=<class id> DEMO_UNDO=<file> odoo-bin shell ... < scripts/build_demo_class.py`.
+   It takes subjects, timetable times, homework, exams and notes of the source class
+   and makes a new class, section, sample teacher and twelve made-up students (no email,
+   phone or login). `scripts/undo_demo_class.py` deletes it again.
+2. Settings > OpenEduCat > Demo Access:
+   - Sample Student and Sample Teacher (set by the script; only demo records are allowed);
+   - demo length, delete-after days, limits (running demos, registrations a day, AI a day);
    - New Registration Emails (office addresses);
-   - an outgoing mail server and the company email (codes and passwords go by email);
    - **Open Demo Registration** last. Until it is on, the public routes answer 404 `demo_closed`.
-4. Serve the database on its own host name (for example `demo.orbixschools.com`) with
-   `dbfilter` so that host reaches only the demo database.
+3. Emergency stop: *End All Demos Now* (settings) or `POST /api/v1/admin/demo-registrations/end-all`.
 
 ## API
 
@@ -56,9 +77,11 @@ Office (Bearer token of a back-office admin, academic manager or administrator):
 | POST | `/api/v1/admin/demo-registrations/<id>/reject` | `{reason}` |
 | POST | `/api/v1/admin/demo-registrations/<id>/extend` | `{days?}` |
 | POST | `/api/v1/admin/demo-registrations/<id>/revoke` | |
+| POST | `/api/v1/admin/demo-registrations/end-all` | |
 | GET | `/api/v1/admin/demo-settings` | |
-| POST | `/api/v1/admin/demo-settings/update` | `{registration_open?, demo_days?, purge_days?, notify_emails?, template_student_id?, template_teacher_id?}` |
+| POST | `/api/v1/admin/demo-settings/update` | `{registration_open?, demo_days?, purge_days?, max_active?, max_per_day?, ai_calls_per_day?, notify_emails?, template_student_id?, template_teacher_id?}` |
 
 A demo account's `/api/v1/auth/me` (and the login response) carries
 `demo: {expires_at, days_left, reference}`. After the end, every app call and the
 login answer **403 `demo_expired`**. A wrong password still gets the usual 401.
+A route outside the demo answers **403 `demo_not_available`**.
