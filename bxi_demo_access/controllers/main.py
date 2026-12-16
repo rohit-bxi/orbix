@@ -18,8 +18,10 @@ from odoo.addons.bxi_api.controllers.auth import (
 from odoo.addons.bxi_api_support.controllers.common import parse_pagination
 from odoo.addons.bxi_api_support.models.people_service import is_manager
 
+from ..models.demo_guards import DEFAULT_AI_CALLS
 from ..models.demo_registration import (
-    DEFAULT_PURGE_DAYS, MAX_DAYS, OPEN_STATES, ROLES, STATES, get_param, int_param,
+    DEFAULT_MAX_ACTIVE, DEFAULT_MAX_PER_DAY, DEFAULT_PURGE_DAYS, MAX_DAYS, OPEN_STATES, ROLES, STATES, get_param,
+    int_param, plain,
 )
 
 EMAIL_RE = re.compile(r'^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$')
@@ -162,6 +164,9 @@ class BxiDemoAccessController(http.Controller):
         if Reg._bxi_open_for_email(email):
             return api_error('This email already has a demo registration. Check its status instead.',
                              status=409, code='already_registered')
+        if Reg._bxi_daily_limit_reached():
+            return api_error('Too many demo registrations today. Please try again tomorrow.', status=429,
+                             code='demo_busy')
         ok, reason = request.env['bxi.demo.email.code'].sudo()._bxi_verify(email, str(payload['code']).strip())
         if not ok:
             messages = {
@@ -243,7 +248,7 @@ class BxiDemoAccessController(http.Controller):
         error = _office()
         if error:
             return None, error
-        reg = request.env['bxi.demo.registration'].sudo().browse(registration_id).exists()
+        reg = plain(request.env['bxi.demo.registration'].sudo()).browse(registration_id).exists()
         if not reg:
             return None, api_error('Demo registration not found.', status=404, code='not_found')
         return reg, None
@@ -307,16 +312,29 @@ class BxiDemoAccessController(http.Controller):
         """End an approved demo now."""
         return self._act(registration_id, lambda reg: reg.action_revoke())
 
+    @http.route(ADMIN + '/end-all', type='http', auth='public', methods=['POST'], csrf=False)
+    @require_auth
+    def admin_end_all(self, **kwargs):
+        """Emergency stop: closes registration and ends every running demo."""
+        error = _office()
+        if error:
+            return error
+        ended = plain(request.env['bxi.demo.registration']).action_end_all()
+        return api_response({'ended': ended, 'registration_open': False})
+
     # -- settings -----------------------------------------------------------------------
 
     def _settings(self):
         env = request.env
-        student, faculty = env['bxi.demo.registration'].sudo()._bxi_templates()
+        student, faculty = plain(env['bxi.demo.registration'].sudo())._bxi_templates()
         return {
             'registration_open': str(get_param(env, 'open') or '').lower() in ('1', 'true'),
             'demo_days': env['bxi.demo.registration'].sudo()._bxi_days(),
             'purge_days': int_param(env, 'purge_days', DEFAULT_PURGE_DAYS),
             'notify_emails': [e.strip() for e in (get_param(env, 'notify_emails') or '').split(',') if e.strip()],
+            'max_active': int_param(env, 'max_active', DEFAULT_MAX_ACTIVE),
+            'max_per_day': int_param(env, 'max_per_day', DEFAULT_MAX_PER_DAY),
+            'ai_calls_per_day': int_param(env, 'ai_calls_per_day', DEFAULT_AI_CALLS),
             'template_student': {'id': student.id, 'name': student.name} if student else None,
             'template_teacher': {'id': faculty.id, 'name': faculty.name} if faculty else None,
             'open_registrations': env['bxi.demo.registration'].sudo().search_count([('state', 'in', OPEN_STATES)]),
@@ -348,13 +366,16 @@ class BxiDemoAccessController(http.Controller):
             return error
         if days:
             params['days'] = days
-        if payload.get('purge_days') not in (None, ''):
-            purge, error = parse_int(payload['purge_days'], 'purge_days')
+        for key, low, high in (('purge_days', 1, 365), ('max_active', 1, 1000), ('max_per_day', 1, 1000),
+                               ('ai_calls_per_day', 1, 100)):
+            if payload.get(key) in (None, ''):
+                continue
+            number, error = parse_int(payload[key], key)
             if error:
                 return error
-            if not 1 <= purge <= 365:
-                return api_error('purge_days must be between 1 and 365.', status=400, code='invalid_purge_days')
-            params['purge_days'] = purge
+            if not low <= number <= high:
+                return api_error(f'{key} must be between {low} and {high}.', status=400, code=f'invalid_{key}')
+            params[key] = number
         if 'notify_emails' in payload:
             emails = payload['notify_emails'] or []
             if isinstance(emails, str):
@@ -369,8 +390,12 @@ class BxiDemoAccessController(http.Controller):
             record_id, error = parse_int(payload[key], key)
             if error:
                 return error
-            if not env[model].sudo().browse(record_id).exists():
+            record = plain(env[model].sudo()).browse(record_id).exists()
+            if not record:
                 return api_error(f'{key} does not exist.', status=400, code=f'invalid_{key}')
+            if not record.is_demo or record.demo_owner:
+                return api_error(f'{key} must be a made-up sample person of the demo class (a demo record), '
+                                 'never a real student or teacher.', status=400, code=f'not_demo_{key}')
             params[key] = record_id
         Param = env['ir.config_parameter'].sudo()
         for key, value in params.items():

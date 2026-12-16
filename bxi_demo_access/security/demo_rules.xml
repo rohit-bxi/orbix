@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Backend and other non-sudo access: the school's staff see school
+         records only, a demo login demo records only, the demo office
+         (managers) both. The app API keeps them apart itself (demo_scope.py). -->
+    <record id="rule_demo_split_student" model="ir.rule">
+        <field name="name">Demo and school students apart</field>
+        <field name="model_id" ref="openeducat_core.model_op_student"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+    <record id="rule_demo_split_faculty" model="ir.rule">
+        <field name="name">Demo and school teachers apart</field>
+        <field name="model_id" ref="openeducat_core.model_op_faculty"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+    <record id="rule_demo_split_parent" model="ir.rule">
+        <field name="name">Demo and school parents apart</field>
+        <field name="model_id" ref="openeducat_parent.model_op_parent"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+    <record id="rule_demo_split_employee" model="ir.rule">
+        <field name="name">Demo and school employees apart</field>
+        <field name="model_id" ref="hr.model_hr_employee"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+    <record id="rule_demo_split_course" model="ir.rule">
+        <field name="name">Demo and school classes apart</field>
+        <field name="model_id" ref="openeducat_core.model_op_course"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+    <record id="rule_demo_split_batch" model="ir.rule">
+        <field name="name">Demo and school sections apart</field>
+        <field name="model_id" ref="openeducat_core.model_op_batch"/>
+        <field name="domain_force">['|', ('is_demo', '=', not user.bxi_see_real), ('is_demo', '=', user.bxi_see_demo)]</field>
+    </record>
+</odoo>

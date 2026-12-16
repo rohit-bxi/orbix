@@ -5,7 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import AccessDenied, UserError
+from odoo.exceptions import AccessDenied, AccessError, UserError
 from odoo.tests import tagged
 
 from odoo.addons.bxi_api_support.tests.common import ApiSupportHttpCase
@@ -14,8 +14,7 @@ CODE = 123456
 PATCH_CODE = 'odoo.addons.bxi_demo_access.models.demo_email_code.secrets.randbelow'
 
 
-@tagged('post_install', '-at_install')
-class TestDemoAccess(ApiSupportHttpCase):
+class DemoAccessCase(ApiSupportHttpCase):
 
     @classmethod
     def setUpClass(cls):
@@ -30,6 +29,9 @@ class TestDemoAccess(ApiSupportHttpCase):
         cls.sample_teacher = cls._create_faculty(teacher_user, 'Sample', 'Teacher')
         cls.sample_teacher.faculty_subject_ids = [(6, 0, cls.subject.ids)]
         cls.batch.class_teacher_id = cls.sample_teacher
+        # The demo class and its sample people: shared demo records.
+        for record in (cls.course, cls.batch, cls.sample, cls.sample_teacher):
+            record.write({'is_demo': True, 'demo_owner': 0})
         Param = env['ir.config_parameter'].sudo()
         Param.set_param('bxi_demo_access.template_student_id', cls.sample.id)
         Param.set_param('bxi_demo_access.template_teacher_id', cls.sample_teacher.id)
@@ -110,6 +112,11 @@ class TestDemoAccess(ApiSupportHttpCase):
                           headers)
         self.assertEqual(resp.status_code, 200, resp.text)
         return headers
+
+
+
+@tagged('post_install', '-at_install')
+class TestDemoAccess(DemoAccessCase):
 
     # -- public ---------------------------------------------------------------------------
 
@@ -409,3 +416,200 @@ class TestDemoAccess(ApiSupportHttpCase):
             if code:
                 self.assertEqual(resp.json()['error']['code'], code)
         self.assertEqual(self._get('/api/v1/demo/options').json()['data']['demo_days'], 10)
+
+
+@tagged('post_install', '-at_install')
+class TestDemoIsolation(DemoAccessCase):
+    """Demo logins live in the school's database: they see and change only
+    the demo, and the school never sees the demo."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        # A real class with a real student, parent and teacher.
+        cls.real_course, cls.real_batch = cls._create_class('REALT')
+        cls.real_student = cls._create_student('REAL-1', 'Kiran', 'Realname')
+        cls._enroll(cls.real_student, cls.real_course, cls.real_batch)
+        cls.real_student_user = env['res.users'].create({
+            'name': 'Kiran Realname', 'login': 'kiran.real@test', 'password': 'Kiran@12345',
+            'group_ids': [(6, 0, [env.ref('base.group_portal').id])]})
+        cls.real_student.user_id = cls.real_student_user
+        cls.school_admin = env['res.users'].create({
+            'name': 'School Admin', 'login': 'school.admin@test', 'password': 'Admin@12345',
+            'group_ids': [(6, 0, [env.ref('base.group_user').id,
+                                  env.ref('openeducat_core.group_op_back_office_admin').id])]})
+        cls.staff = env['res.users'].create({
+            'name': 'School Staff', 'login': 'school.staff@test', 'password': 'Staff@12345',
+            'group_ids': [(6, 0, [env.ref('base.group_user').id,
+                                  env.ref('openeducat_core.group_op_faculty').id])]})
+
+    def _demo_student(self, email='learner@demo.test'):
+        reg = self._register(email=email)
+        password = self._approve(reg)
+        return reg, self._sign_in(email, password)
+
+    def test_demo_sees_no_school_record(self):
+        reg, headers = self._demo_student()
+        real = self.real_student
+        for url in (f'/api/v1/students/{real.id}/profile', f'/api/v1/attendance/students/{real.id}/summary',
+                    f'/api/v1/parent/attendance?student_id={real.id}', f'/api/v1/parent/dashboard?student_id={real.id}'):
+            resp = self._get(url, headers)
+            self.assertIn(resp.status_code, (400, 403, 404), url)
+            self.assertNotIn('Realname', resp.text, url)
+        # Its own student works.
+        resp = self._get(f'/api/v1/students/{reg.student_id.id}/profile', headers)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        # Below the routes: inside the demo, school records do not exist.
+        scoped = self.env['op.student'].with_context(bxi_demo_scope=reg.id).sudo()
+        self.assertFalse(scoped.search([('id', '=', real.id)]))
+        self.assertIn(reg.student_id, scoped.search([]))
+        self.assertIn(self.sample, scoped.search([]))
+        self.assertFalse(self.env['op.course'].with_context(bxi_demo_scope=reg.id).sudo().search(
+            [('id', '=', self.real_course.id)]))
+        with self.assertRaises(AccessError):
+            scoped.browse(real.id).name  # noqa: B018 - reading is the test
+
+    def test_route_gate(self):
+        reg, headers = self._demo_student()
+        for method, url in (('GET', '/api/v1/admin/demo-settings'), ('GET', '/api/v1/students'),
+                            ('GET', '/api/v1/fees/structures'), ('POST', '/api/v1/community/posts'),
+                            ('POST', '/api/v1/leaves'), ('GET', '/api/v1/teacher/dashboard'),
+                            ('POST', f'/api/v1/students/{reg.student_id.id}/update')):
+            resp = self._get(url, headers) if method == 'GET' else self._post(url, {}, headers)
+            self.assertEqual(resp.status_code, 403, url)
+            self.assertEqual(resp.json()['error']['code'], 'demo_not_available', url)
+        self.assertEqual(self._get('/api/v1/student/dashboard', headers).status_code, 200)
+
+    def test_two_demos_apart(self):
+        first, _h1 = self._demo_student('first@demo.test')
+        second, headers = self._demo_student('second@demo.test')
+        resp = self._get(f'/api/v1/students/{first.student_id.id}/profile', headers)
+        self.assertIn(resp.status_code, (403, 404))
+        scoped = self.env['op.student'].with_context(bxi_demo_scope=second.id).sudo()
+        self.assertFalse(scoped.search([('id', '=', first.student_id.id)]))
+
+    def test_demo_cannot_change_shared_or_school(self):
+        reg, _headers = self._demo_student()
+        scoped = self.env['op.student'].with_context(bxi_demo_scope=reg.id).sudo()
+        with self.assertRaises(AccessError):
+            scoped.browse(self.sample.id).write({'last_name': 'Changed'})
+        with self.assertRaises(AccessError):
+            scoped.browse(self.real_student.id).write({'last_name': 'Changed'})
+        scoped.browse(reg.student_id.id).write({'middle_name': 'Own'})
+        self.assertEqual(reg.student_id.middle_name, 'Own')
+        # Made inside the demo: a demo record of this registration.
+        course = self.env['op.course'].with_context(bxi_demo_scope=reg.id).sudo().create(
+            {'name': 'Demo Made', 'code': 'DMADE', 'evaluation_type': 'normal'})
+        self.assertTrue(course.is_demo)
+        self.assertEqual(course.demo_owner, reg.id)
+
+    def test_school_never_sees_demo(self):
+        reg, _headers = self._demo_student()
+        admin = self._headers('school.admin@test', 'Admin@12345')
+        resp = self._get('/api/v1/students?limit=500', admin)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        ids = [row['id'] for row in resp.json()['data']['students']]
+        self.assertIn(self.real_student.id, ids)
+        self.assertNotIn(reg.student_id.id, ids)
+        self.assertNotIn(self.sample.id, ids)
+        # Backend: staff see school records only; the demo office sees both.
+        Student = self.env['op.student']
+        self.assertFalse(Student.with_user(self.staff).search([('id', '=', reg.student_id.id)]))
+        self.assertTrue(Student.with_user(self.staff).search([('id', '=', self.real_student.id)]))
+        self.assertTrue(Student.with_user(self.office).search([('id', '=', reg.student_id.id)]))
+        self.assertTrue(Student.with_user(self.office).search([('id', '=', self.real_student.id)]))
+        self.assertFalse(Student.with_user(reg.user_id).search([('id', '=', self.real_student.id)]))
+
+    def test_web_login_refused(self):
+        reg = self._register()
+        password = self._approve(reg)
+        self._sign_in(reg.email, password)
+        resp = self.url_open('/web/session/authenticate', json={'jsonrpc': '2.0', 'method': 'call', 'params': {
+            'db': self.env.cr.dbname, 'login': reg.email, 'password': 'MyDemo@2026'}})
+        self.assertIn('error', resp.json())
+
+    def test_mail_kept_apart(self):
+        reg, _headers = self._demo_student()
+        demo_partner = reg.user_id.partner_id
+        real_partner = self.real_student_user.partner_id
+        real_partner.email = 'kiran.real@test.example'
+        Mail = self.env['mail.mail'].sudo()
+        # A school email (about a school record) never reaches the demo person.
+        mail = Mail.create({'subject': 'Fees due', 'body_html': 'x', 'model': 'op.student',
+                            'res_id': self.real_student.id,
+                            'recipient_ids': [(6, 0, [demo_partner.id, real_partner.id])],
+                            'email_to': '%s, other@school.test' % reg.email})
+        self.assertEqual(mail.recipient_ids, real_partner)
+        self.assertEqual(mail.email_to, 'other@school.test')
+        mail = Mail.create({'subject': 'Fees due', 'body_html': 'x', 'model': 'op.student',
+                            'res_id': self.real_student.id, 'recipient_ids': [(6, 0, demo_partner.ids)]})
+        self.assertEqual(mail.state, 'cancel')
+        # From inside the demo: never to a school person.
+        mail = Mail.with_context(bxi_demo_scope=reg.id).create({
+            'subject': 'Hi', 'body_html': 'x', 'recipient_ids': [(6, 0, [demo_partner.id, real_partner.id])]})
+        self.assertEqual(mail.recipient_ids, demo_partner)
+        # The demo's own emails still go.
+        mail = Mail.create({'subject': 'Your demo', 'body_html': 'x', 'model': 'bxi.demo.registration',
+                            'res_id': reg.id, 'email_to': reg.email})
+        self.assertEqual(mail.email_to, reg.email)
+
+    def test_notifications_kept_apart(self):
+        reg, _headers = self._demo_student()
+        Notification = self.env['bxi.notification']
+        users = reg.user_id | self.real_student_user
+        sent = Notification._notify(users, 'School trip', record=self.real_student, category='event')
+        self.assertEqual(sent.user_id, self.real_student_user)
+        sent = Notification.with_context(bxi_demo_scope=reg.id)._notify(users, 'Demo', category='homework')
+        self.assertEqual(sent.user_id, reg.user_id)
+        sent = Notification._notify(users, 'Homework', record=reg.student_id, category='homework')
+        self.assertEqual(sent.user_id, reg.user_id | self.real_student_user)
+
+    def test_ai_limit(self):
+        reg, _headers = self._demo_student()
+        reg.write({'ai_calls_day': fields.Date.today(), 'ai_calls_count': 5})
+        with self.assertRaises(UserError):
+            self.env['bxi.ai.client'].with_context(bxi_demo_scope=reg.id)._request([{'role': 'user', 'content': 'x'}])
+
+    def test_template_must_be_demo(self):
+        headers = self._office_headers()
+        resp = self._post('/api/v1/admin/demo-settings/update', {'template_student_id': self.real_student.id},
+                          headers)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()['error']['code'], 'not_demo_template_student_id')
+        self.env['ir.config_parameter'].sudo().set_param('bxi_demo_access.template_student_id',
+                                                         self.real_student.id)
+        reg = self._register()
+        resp = self._post(f'/api/v1/admin/demo-registrations/{reg.id}/approve', {}, headers)
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(reg.student_id)
+
+    def test_limits_and_end_all(self):
+        Param = self.env['ir.config_parameter'].sudo()
+        reg, _headers = self._demo_student()
+        Param.set_param('bxi_demo_access.max_active', 1)
+        other = self._register(email='other@demo.test')
+        resp = self._post(f'/api/v1/admin/demo-registrations/{other.id}/approve', {}, self._office_headers())
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('full', resp.json()['error']['message'])
+        Param.set_param('bxi_demo_access.max_per_day', 2)
+        with patch(PATCH_CODE, return_value=CODE):
+            self._post('/api/v1/demo/otp-request', {'email': 'third@demo.test'})
+        resp = self._post('/api/v1/demo/registrations', {
+            'role': 'student', 'name': 'T', 'email': 'third@demo.test', 'code': str(CODE), 'terms_accepted': True})
+        self.assertEqual(resp.status_code, 429)
+        self.assertEqual(resp.json()['error']['code'], 'demo_busy')
+        resp = self._post('/api/v1/admin/demo-registrations/end-all', {}, self._office_headers())
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()['data']['ended'], 1)
+        self.assertEqual(reg.state, 'revoked')
+        self.assertFalse(Param.get_param('bxi_demo_access.open'))
+
+    def test_demo_help_ticket_goes_to_leads(self):
+        reg, headers = self._demo_student()
+        resp = self._post('/api/v1/support/tickets', {'subject': 'How do fees work?', 'description': 'Hi'}, headers)
+        self.assertIn(resp.status_code, (200, 201), resp.text)
+        ticket = self.env['helpdesk.ticket'].search([('name', 'ilike', reg.reference)])
+        self.assertTrue(ticket)
+        self.assertEqual(ticket.team_id, self.env.ref('bxi_demo_access.helpdesk_team_demo_leads'))
+        self.assertTrue(ticket.is_demo)

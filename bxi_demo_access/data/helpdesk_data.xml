@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Help tickets and chats from demo logins land here: the office's demo leads. -->
+    <record id="helpdesk_team_demo_leads" model="helpdesk.team">
+        <field name="name">Demo Leads</field>
+    </record>
+</odoo>

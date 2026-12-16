@@ -55,6 +55,18 @@ class ResUsers(models.Model):
         this."""
         return None
 
+    def _bxi_route_refusal(self, path, method):
+        """(code, message) when this account may not call `path` (`method`)
+        at all; None when it may. Checked on every app API call after
+        _bxi_access_refusal. bxi_demo_access limits demo logins to the
+        screens of the demo."""
+        return None
+
+    def _bxi_api_context(self):
+        """Context keys added to every app API call this account makes.
+        bxi_demo_access uses it to keep demo and school records apart."""
+        return {}
+
     @api.model
     def _bxi_login_refusal(self, login, password):
         """(code, message) explaining a refused password login when the
