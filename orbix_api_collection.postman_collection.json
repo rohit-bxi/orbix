@@ -8778,7 +8778,7 @@
                     "registrations"
                   ]
                 },
-                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed. Answers 429 demo_busy when the daily registration limit is reached.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
@@ -15563,7 +15563,7 @@
                     "registrations"
                   ]
                 },
-                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed. Answers 429 demo_busy when the daily registration limit is reached.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
@@ -26463,7 +26463,7 @@
                     "registrations"
                   ]
                 },
-                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed.",
+                "description": "Public, rate limited. role: student | teacher | parent. Teachers may send designation; parents child_name and child_class. Returns 201 {reference, state: pending}. The school office is emailed. Answers 429 demo_busy when the daily registration limit is reached.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"role\": \"student\",\n  \"name\": \"Asha Verma\",\n  \"email\": \"asha.verma@example.com\",\n  \"code\": \"123456\",\n  \"terms_accepted\": true,\n  \"phone\": \"+91 98765 43210\",\n  \"organisation\": \"Green Valley School\",\n  \"city\": \"Pune\",\n  \"designation\": \"\",\n  \"child_name\": \"\",\n  \"child_class\": \"\",\n  \"message\": \"Evaluating Orbix for our school\"\n}"
@@ -44109,6 +44109,37 @@
               "response": []
             },
             {
+              "name": "End All Demos (Emergency Stop)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/admin/demo-registrations/end-all",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "demo-registrations",
+                    "end-all"
+                  ]
+                },
+                "description": "Office only. Emergency stop: switches demo registration off and ends every running demo at once (each login is switched off and its app sessions end). Answers {\"ended\": <number of demos ended>, \"registration_open\": false}. Turn registration back on with Update Demo Settings.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                }
+              },
+              "response": []
+            },
+            {
               "name": "Get Demo Settings",
               "request": {
                 "method": "GET",
@@ -44152,10 +44183,10 @@
                     "update"
                   ]
                 },
-                "description": "Office only. Any subset of the fields. registration_open switches the public demo form on or off (off by default: the public routes answer 404 demo_closed).",
+                "description": "Office only. Any subset of the fields. registration_open switches the public demo form on or off (off by default: the public routes answer 404 demo_closed). max_active caps the demos running at once (approval is refused above it), max_per_day caps new registrations a day (more answer 429 demo_busy), ai_calls_per_day caps AI requests per demo (1-100). template_student_id / template_teacher_id must be the made-up sample people of the demo class made by bxi_demo_access/scripts/build_demo_class.py; a real student or teacher answers 400 not_demo_template_student_id / not_demo_template_teacher_id.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"registration_open\": true,\n  \"demo_days\": 15,\n  \"purge_days\": 30,\n  \"notify_emails\": [\n    \"office@example.com\"\n  ],\n  \"template_student_id\": \"{{student_id}}\",\n  \"template_teacher_id\": \"{{teacher_id}}\"\n}"
+                  "raw": "{\n  \"registration_open\": true,\n  \"demo_days\": 15,\n  \"purge_days\": 30,\n  \"max_active\": 50,\n  \"max_per_day\": 20,\n  \"ai_calls_per_day\": 5,\n  \"notify_emails\": [\n    \"office@example.com\"\n  ],\n  \"template_student_id\": \"{{demo_sample_student_id}}\",\n  \"template_teacher_id\": \"{{demo_sample_teacher_id}}\"\n}"
                 }
               },
               "response": []
@@ -44817,6 +44848,14 @@
     {
       "key": "demo_reference",
       "value": "DEMO-00001"
+    },
+    {
+      "key": "demo_sample_student_id",
+      "value": ""
+    },
+    {
+      "key": "demo_sample_teacher_id",
+      "value": ""
     }
   ],
   "event": [
