@@ -17,10 +17,8 @@ made = json.load(open(os.environ.get('DEMO_UNDO', '/tmp/demo_class_undo.json')))
 running = env['bxi.demo.registration'].search([('state', '=', 'approved')])
 if running:
     raise SystemExit('%s demos are still running: end them first.' % len(running))
-# Homework is the child of a grading record: delete those first. Then the
-# rest, newest kind first; a second round catches what the first could not.
-for grading in env['grading.assignment'].browse(made.get('grading.assignment', [])).exists():
-    grading.unlink()
+# Newest kind first (submissions before homework, homework with its grading
+# record); a second round catches what the first could not.
 for attempt in (1, 2):
     failed = []
     for model in reversed(list(made)):
@@ -31,6 +29,8 @@ for attempt in (1, 2):
             continue
         try:
             with env.cr.savepoint():
+                if model == 'op.assignment.sub.line' and 'state' in records._fields:
+                    records.write({'state': 'draft'})  # only draft submissions may be deleted
                 records.unlink()
             print('deleted %-28s %s' % (model, len(records)))
         except Exception as exc:  # noqa: BLE001 - report and go on

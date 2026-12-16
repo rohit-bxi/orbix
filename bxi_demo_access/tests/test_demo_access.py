@@ -335,8 +335,10 @@ class TestDemoAccess(DemoAccessCase):
         faculty = reg.faculty_id
         self.assertTrue(faculty)
         self.assertEqual(faculty.faculty_subject_ids, self.subject)
-        self.assertEqual(faculty.assigned_batch_ids, self.batch)
-        self.assertEqual(reg.user_id._bxi_school_context()['teaching_batches'], self.batch)
+        # Its own copy of the sample section (see test_teacher_gets_own_class_copy).
+        self.assertEqual(faculty.assigned_batch_ids.course_id, self.course)
+        self.assertNotEqual(faculty.assigned_batch_ids, self.batch)
+        self.assertEqual(reg.user_id._bxi_school_context()['teaching_batches'], faculty.assigned_batch_ids)
         self.assertEqual(reg.user_id.login, 'teach.demo')
         self.assertTrue(reg.user_id.has_group('openeducat_core.group_op_faculty'))
         headers = self._sign_in('teach.demo', password)
@@ -613,3 +615,38 @@ class TestDemoIsolation(DemoAccessCase):
         self.assertTrue(ticket)
         self.assertEqual(ticket.team_id, self.env.ref('bxi_demo_access.helpdesk_team_demo_leads'))
         self.assertTrue(ticket.is_demo)
+
+    def test_teacher_gets_own_class_copy(self):
+        reg = self._register(role='teacher', email='teach.copy@demo.test')
+        password = self._approve(reg)
+        faculty = reg.faculty_id
+        own_batch = faculty.assigned_batch_ids
+        self.assertEqual(len(own_batch), 1)
+        self.assertNotEqual(own_batch, self.batch)
+        self.assertEqual((own_batch.is_demo, own_batch.demo_owner), (True, reg.id))
+        self.assertEqual(own_batch.course_id, self.course)
+        self.assertEqual(own_batch.class_teacher_id, faculty)
+        copies = self.env['op.student.course'].search([('batch_id', '=', own_batch.id)]).student_id
+        self.assertEqual(len(copies), 1)
+        self.assertNotEqual(copies, self.sample)
+        self.assertEqual(copies.name, self.sample.name)
+        self.assertEqual((copies.is_demo, copies.demo_owner), (True, reg.id))
+        headers = self._sign_in(reg.email, password)
+        resp = self._get(f'/api/v1/teacher/classes/{own_batch.id}/students', headers)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        # The shared sample section is not its to see; nor another demo's copy.
+        other = self._register(role='teacher', email='teach.other@demo.test')
+        self._approve(other)
+        scoped = self.env['op.batch'].with_context(bxi_demo_scope=reg.id).sudo()
+        self.assertFalse(scoped.search([('id', '=', other.faculty_id.assigned_batch_ids.id)]))
+        # Deleted with the demo: nothing of it is left.
+        reg.with_user(self.office).action_revoke()
+        reg.expires_at = fields.Datetime.now() - timedelta(days=31)
+        self.env['bxi.demo.registration']._cron_demo_access()
+        self.assertTrue(reg.data_purged)
+        for model in ('op.batch', 'op.student', 'op.faculty', 'hr.employee'):
+            left = self.env[model].with_context(active_test=False).search(
+                [('is_demo', '=', True), ('demo_owner', '=', reg.id)])
+            self.assertFalse(left, model)
+        self.assertTrue(self.batch.exists())
+        self.assertTrue(self.sample.exists())

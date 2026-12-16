@@ -139,11 +139,23 @@ def remap(vals, Model):
     return vals
 
 
+# Fields Odoo does not copy that make copied content show (published,
+# dated) like its source.
+KEEP_FIELDS = ('state', 'session_date', 'publish_date', 'published_date', 'bxi_approved', 'bxi_approved_on',
+               'bxi_in_library', 'bxi_is_project', 'results_entered')
+
+
+def kept(record):
+    return {f: record[f] for f in KEEP_FIELDS if f in record._fields and record._fields[f].store
+            and not record._fields[f].copy and record[f] is not False}
+
+
 def clone(records, extra=None):
     Model = records.browse()
     out = Model
     for record in records:
         vals = remap(record.copy_data()[0], Model)
+        vals.update(kept(record))
         vals.update(extra or {})
         out |= keep(Model.create(vals))
     return out
@@ -163,6 +175,7 @@ src_sessions = env['op.session'].search([('batch_id', '=', src_batch.id), ('star
                                          ('start_datetime', '<=', window[1])])
 for src in src_sessions:
     vals = remap(src.copy_data()[0], env['op.session'])
+    vals.update(kept(src))
     if 'timetable_line_id' in vals:
         if vals['timetable_line_id'] not in line_map:
             continue
@@ -279,11 +292,43 @@ for title, body in (
     keep(env['bxi.notice'].create({'title': title, 'body': '<p>%s</p>' % body,
                                    'course_ids': [Command.set(course.ids)],
                                    'batch_ids': [Command.set(batch.ids)], **DEMO}))
+src_announcement = env['bxi.announcement'].search([('state', '!=', False)], order='id desc', limit=1)
 for title, body in (('Parent-teacher meeting', 'The term PTM is on Saturday, 10 am to 1 pm.'),
                     ('Sports week', 'Sports week starts on Monday. Wear the house T-shirt.')):
-    keep(env['bxi.announcement'].create({'title': title, 'body': '<p>%s</p>' % body,
-                                         'course_ids': [Command.set(course.ids)],
-                                         'batch_ids': [Command.set(batch.ids)], **DEMO}))
+    announcement = keep(env['bxi.announcement'].create({
+        'title': title, 'body': '<p>%s</p>' % body, 'course_ids': [Command.set(course.ids)],
+        'batch_ids': [Command.set(batch.ids)], **DEMO}))
+    for method in ('action_publish', 'action_published'):
+        if hasattr(announcement, method):
+            getattr(announcement, method)()
+            break
+    else:
+        if src_announcement:
+            announcement.write(kept(src_announcement))
+# Two coming school events, for the calendar and events screens.
+for src in env['event.event'].search([('date_begin', '>=', datetime.now()), ('is_demo', '!=', True)],
+                                     order='date_begin', limit=2):
+    Event = env['event.event']
+    vals = src.copy_data()[0]
+    for key in list(vals):
+        field = Event._fields.get(key)
+        # No people of the school on a demo event (coordinators, organiser...).
+        if key in ('event_ticket_ids', 'registration_ids', 'question_ids', 'event_mail_ids', 'website_menu') or (
+                field and field.comodel_name in ('res.users', 'res.partner', 'op.faculty', 'op.student',
+                                                 'op.parent', 'hr.employee')):
+            vals.pop(key)
+    vals.update(name='%s (Demo)' % src.name, **DEMO)
+    if 'target_audience' in Event._fields:
+        vals['target_audience'] = 'specific_class'
+    for key in ('course_ids', 'batch_ids'):
+        if key in Event._fields:
+            vals[key] = [Command.set((course if 'course' in key else batch).ids)]
+    try:
+        with env.cr.savepoint():
+            event = keep(env['event.event'].create(vals))
+            event.write(kept(src))
+    except Exception as exc:  # noqa: BLE001 - events are a nice-to-have
+        print('  event skipped: %s' % exc)
 print('Notes: %s, notices: %s, announcements: %s' % (
     len(notes), len(made.get('bxi.notice', [])), len(made.get('bxi.announcement', []))))
 

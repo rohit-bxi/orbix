@@ -45,6 +45,13 @@ def int_param(env, key, default):
     return value if value > 0 else default
 
 
+def _unlink_submissions(records):
+    """Unlink; homework submissions go back to draft first (only drafts may be deleted)."""
+    if records._name == 'op.assignment.sub.line' and 'state' in records._fields:
+        records.write({'state': 'draft'})
+    return records.unlink()
+
+
 def plain(records):
     """`records` outside any demo scope: the office flows and the hourly
     job look at demo and school records alike."""
@@ -326,7 +333,19 @@ class BxiDemoRegistration(models.Model):
             vals['assigned_batch_ids'] = [Command.set(sections.ids)]
             vals['assigned_course_ids'] = [Command.set((template.assigned_course_ids | sections.course_id).ids)]
         # Subject Mapping is not copied: a class's subject has one teacher.
-        return env['op.faculty'].sudo().create({k: v for k, v in vals.items() if k in template._fields})
+        faculty = env['op.faculty'].sudo().create({k: v for k, v in vals.items() if k in template._fields})
+        # Its own copy of the demo class, so what it does stays its own;
+        # without one it teaches the shared sample sections.
+        own = env['op.batch']
+        try:
+            with env.cr.savepoint():
+                own = self._bxi_copy_class(template, faculty)
+        except Exception:  # noqa: BLE001 - the demo still works on the shared class
+            _logger.warning('Demo %s: could not copy the demo class for the teacher.', self.reference, exc_info=True)
+        if own and 'assigned_batch_ids' in faculty._fields:
+            faculty.write({'assigned_batch_ids': [Command.set(own.ids)],
+                           'assigned_course_ids': [Command.set(own.course_id.ids)]})
+        return faculty
 
     def _bxi_create_parent(self, child):
         partner = self.env['res.partner'].sudo().create({
@@ -433,25 +452,16 @@ class BxiDemoRegistration(models.Model):
         self = plain(self.sudo())  # noqa: PLW0642 - demo and school records alike
         env = self.env
         # First what the demo made (homework, notes, messages...), then the people.
-        # Homework is the child of a grading record (which holds the
-        # teacher): delete those with it. Help tickets stay: they are the
-        # office's leads.
-        if 'grading.assignment' in env:
-            self._bxi_try('delete own grading', lambda: env['op.assignment'].sudo().with_context(
-                active_test=False).search([('is_demo', '=', True), ('demo_owner', '=', self.id)])
-                .grading_assignment_id.unlink())
-        for model in reversed(SCOPED_MODELS):
-            if model in env and model not in PEOPLE_MODELS and model != 'helpdesk.ticket':
-                self._bxi_try('delete own %s' % model, lambda m=model: env[m].sudo().with_context(
-                    active_test=False).search([('is_demo', '=', True), ('demo_owner', '=', self.id)]).unlink())
-        students = self.student_id | self.child_id
+        self._bxi_purge_content()
+        own = [('is_demo', '=', True), ('demo_owner', '=', self.id)]
+        students = self.student_id | self.child_id | env['op.student'].with_context(active_test=False).search(own)
         if 'employee_id' in students._fields and students.employee_id:
             self._bxi_try('delete hr.attendance', lambda: env['hr.attendance'].sudo().search(
                 [('employee_id', 'in', students.employee_id.ids)]).unlink())
-        for model in ('op.attendance.line', 'op.exam.attendees', 'op.result.line', 'op.marksheet.line',
-                      'op.student.course'):
-            self._bxi_try('delete %s' % model, lambda m=model: env[m].sudo().search(
-                [('student_id', 'in', students.ids)]).unlink())
+        for model in ('op.assignment.sub.line', 'op.attendance.line', 'op.exam.attendees', 'op.result.line',
+                      'op.marksheet.line', 'op.student.course'):
+            self._bxi_try('delete %s' % model, lambda m=model: _unlink_submissions(env[m].sudo().search(
+                [('student_id', 'in', students.ids)])))
         self._bxi_try('homework', lambda: env['op.assignment'].sudo().search(
             [('allocation_ids', 'in', students.ids)]).write(
             {'allocation_ids': [Command.unlink(s.id) for s in students]}))
@@ -459,10 +469,17 @@ class BxiDemoRegistration(models.Model):
             self._bxi_try('delete subject mapping', lambda: env['bxi.subject.mapping'].sudo().search(
                 [('teacher_id', '=', self.faculty_id.id)]).unlink())
         employee = self.faculty_id.emp_id if self.faculty_id and 'emp_id' in self.faculty_id._fields else None
-        for record in (self.parent_id, students, self.faculty_id, employee):
-            if record:
-                self._bxi_try('delete %s' % record._name, lambda r=record: r.sudo().with_context(
-                    active_test=False).unlink())
+        # Twice: a person a copied section still points at goes on the
+        # second round, once the section is gone.
+        for _round in range(2):
+            for record in (self.parent_id, students, self.faculty_id, employee):
+                record = record.exists() if record else record
+                if record:
+                    self._bxi_try('delete %s' % record._name, lambda r=record: r.sudo().with_context(
+                        active_test=False).unlink())
+            self._bxi_purge_content()
+            self._bxi_try('delete own employees', lambda: env['hr.employee'].with_context(
+                active_test=False).search(own).unlink())
         # The switched-off login stays (its messages refer to it) but lets go
         # of the email and username, so the person can register again.
         user = self.user_id.sudo().with_context(active_test=False)
@@ -471,6 +488,29 @@ class BxiDemoRegistration(models.Model):
                 user.write({'login': 'demo-ended-%s-%s' % (self.id, user.id), 'active': False}),
                 user.partner_id.write({'email': False})))
         self.data_purged = True
+
+    def _bxi_purge_content(self):
+        """Delete what belongs to this demo, other than its people: what it
+        made, and its copy of the demo class. Help tickets stay: they are the
+        office's leads."""
+        env = self.env
+        own = [('is_demo', '=', True), ('demo_owner', '=', self.id)]
+        sessions = env['op.exam.session'].with_context(active_test=False).search(own)
+        if sessions:
+            self._bxi_try('delete own results', lambda: (
+                env['op.marksheet.register'].search([('exam_session_id', 'in', sessions.ids)]).unlink(),
+                env['op.result.template'].search([('exam_session_id', 'in', sessions.ids)]).unlink()))
+        homework = env['op.assignment'].with_context(active_test=False).search(own)
+        if homework:
+            self._bxi_try('delete own submissions', lambda: _unlink_submissions(env['op.assignment.sub.line'].search(
+                [('assignment_id', 'in', homework.ids)])))
+        if 'grading.assignment' in env and homework:
+            # Homework is the child of a grading record (which holds the teacher).
+            self._bxi_try('delete own grading', lambda: homework.grading_assignment_id.unlink())
+        for model in reversed(SCOPED_MODELS):
+            if model in env and model not in PEOPLE_MODELS and model != 'helpdesk.ticket':
+                self._bxi_try('delete own %s' % model, lambda m=model: env[m].with_context(
+                    active_test=False).search(own).unlink())
 
     # -- email --------------------------------------------------------------------------
 
