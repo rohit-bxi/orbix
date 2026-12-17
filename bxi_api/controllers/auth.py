@@ -42,6 +42,24 @@ def api_error(message, status=400, code=None):
     return request.make_json_response(body, status=status)
 
 
+# Odoo's own access-denied wording (ir.model.access and record rules). It
+# names internal models and user ids and jokes about cookies: never shown
+# to an app user as is.
+_ODOO_ACCESS_WORDING = ("doesn't have '", 'Uh-oh!', 'Implicitly accessed through', 'You are not allowed to',
+                        'Due to security restrictions')
+ACCESS_DENIED_MESSAGE = 'You do not have access to this record.'
+
+
+def access_error_message(exc):
+    """The message for an AccessError in an API answer: Odoo's generic
+    access-denied text becomes a plain sentence; a message a module wrote
+    on purpose ("The demo cannot change this record.") is kept."""
+    message = str(exc.args[0] if getattr(exc, 'args', None) else exc)
+    if not message or any(words in message for words in _ODOO_ACCESS_WORDING):
+        return ACCESS_DENIED_MESSAGE
+    return message
+
+
 def api_file_response(content, filename, mimetype='application/pdf'):
     """Binary download (PDF report, attachment) - the one response shape
     that is deliberately not the JSON envelope, since the app hands the
@@ -207,7 +225,7 @@ def call_action(record, method_name, write_vals=None, **kwargs):
         # AccessError subclasses UserError in this Odoo version, so this
         # branch must come first - otherwise every AccessError would match
         # `except UserError` below and get reported as 400 instead of 403.
-        return None, api_error(str(exc), status=403, code='forbidden')
+        return None, api_error(access_error_message(exc), status=403, code='forbidden')
     except UserError as exc:
         return None, api_error(str(exc), status=400, code='invalid_transition')
 
@@ -262,7 +280,7 @@ def model_error(exc):
     if isinstance(exc, psycopg2.IntegrityError):
         return integrity_error(exc)
     if isinstance(exc, AccessError):
-        return api_error(str(exc), status=403, code='forbidden')
+        return api_error(access_error_message(exc), status=403, code='forbidden')
     if isinstance(exc, MissingError):
         return api_error(str(exc), status=404, code='not_found')
     return api_error(str(exc), status=400, code='validation_error')

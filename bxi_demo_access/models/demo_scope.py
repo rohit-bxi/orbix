@@ -37,6 +37,12 @@ SCOPED_MODELS = PEOPLE_MODELS + (
     'bxi.exam.schedule', 'bxi.ptm.meeting',
     'bxi.student.doubt', 'bxi.message.thread', 'bxi.community.post', 'bxi.ai.conversation',
     'helpdesk.ticket',
+    # A person's rows in a class (enrolment, attendance, exam attendance,
+    # marks, results, homework submissions): every demo student sits in
+    # the shared sample class, so without the mark a class list inside one
+    # demo would reach another visitor's student.
+    'op.student.course', 'hr.attendance', 'op.attendance.line', 'op.exam.attendees', 'op.marksheet.line',
+    'op.result.line', 'op.assignment.sub.line',
 )
 
 
