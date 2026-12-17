@@ -334,14 +334,18 @@ class BxiDemoRegistration(models.Model):
             vals['assigned_course_ids'] = [Command.set((template.assigned_course_ids | sections.course_id).ids)]
         # Subject Mapping is not copied: a class's subject has one teacher.
         faculty = env['op.faculty'].sudo().create({k: v for k, v in vals.items() if k in template._fields})
-        # Its own copy of the demo class, so what it does stays its own;
-        # without one it teaches the shared sample sections.
-        own = env['op.batch']
+        # Its own copy of the demo class, so what it does stays its own.
+        # Without one the teacher would teach the shared sample class, where
+        # every student demo sits: other visitors' students, and records it
+        # may not change. So a failed copy refuses the approval instead
+        # (the office sees why; nothing of the demo is kept).
         try:
             with env.cr.savepoint():
                 own = self._bxi_copy_class(template, faculty)
-        except Exception:  # noqa: BLE001 - the demo still works on the shared class
+        except Exception as exc:  # noqa: BLE001 - reported to the office as the reason
             _logger.warning('Demo %s: could not copy the demo class for the teacher.', self.reference, exc_info=True)
+            raise UserError(_("Could not make the teacher's own copy of the demo class, so the demo was not "
+                              'approved: %s') % (exc.args[0] if exc.args else exc)) from None
         if own and 'assigned_batch_ids' in faculty._fields:
             faculty.write({'assigned_batch_ids': [Command.set(own.ids)],
                            'assigned_course_ids': [Command.set(own.course_id.ids)]})

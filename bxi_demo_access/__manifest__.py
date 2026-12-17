@@ -3,7 +3,7 @@
 # License OPL-1 (Odoo Proprietary License v1.0, see LICENSE file for full text).
 {
     'name': 'Orbix Demo Access',
-    'version': '19.0.2.0.0',
+    'version': '19.0.2.1.0',
     'category': 'Education',
     'summary': 'Self-registration for a time-limited demo login (student, teacher or parent)',
     'description': """

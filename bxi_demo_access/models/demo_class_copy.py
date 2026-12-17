@@ -9,7 +9,8 @@ then stays in that copy: no other demo sees it, and the shared sample
 class stays as it was."""
 import logging
 
-from odoo import models
+from odoo import _, models
+from odoo.exceptions import UserError
 from odoo.fields import Command
 
 _logger = logging.getLogger(__name__)
@@ -61,6 +62,22 @@ class BxiDemoRegistration(models.Model):
         vals.update(extra or {})
         return vals
 
+    def _bxi_copy_code(self, env, model, field, base):
+        """A code for this demo's copy of a record whose `field` is unique
+        and short (exam and register codes hold 16 characters): `base`
+        shortened so the registration number always fits at the end, and
+        a letter added if a code like it is already taken. Odoo cuts a
+        value that is too long, so "<long code>-00003" used to lose its
+        number and clash with the copy of another demo."""
+        Model = env[model].with_context(active_test=False)
+        size = Model._fields[field].size or 64
+        for attempt in range(27):
+            suffix = '-%d%s' % (self.id, chr(96 + attempt) if attempt else '')
+            code = '%s%s' % ((base or 'D')[:max(1, size - len(suffix))], suffix)
+            if not Model.search_count([(field, '=', code)]):
+                return code
+        raise UserError(_('No free code for the copy of %s.') % base)
+
     def _bxi_copy_class(self, template, faculty):
         """Copy the sample teacher's demo section(s) for `faculty`. Returns
         the new sections."""
@@ -81,14 +98,18 @@ class BxiDemoRegistration(models.Model):
     def _bxi_copy_section(self, env, src_batch, template, faculty, index):
         owner = self._bxi_owner()
         batch = env['op.batch'].create(self._bxi_clone_vals(src_batch, {}, dict(
-            code='DEMO-%05d-%s' % (self.id, index), class_teacher_id=faculty.id)))
+            code=self._bxi_copy_code(env, 'op.batch', 'code', 'DEMO-S%s' % index),
+            class_teacher_id=faculty.id)))
         maps = {'op.batch': batch, 'op.faculty': faculty}
 
-        # The made-up students: copies, in the new section.
+        # The made-up students: copies, in the new section. Only the shared
+        # made-up ones: the student demos of other visitors sit in the
+        # same sample section and are never copied.
         smap = {}
         Enrollment = env['op.student.course']
-        for number, enrollment in enumerate(Enrollment.search(
-                [('batch_id', '=', src_batch.id), ('state', '=', 'running')], order='id'), start=1):
+        made_up = Enrollment.search([('batch_id', '=', src_batch.id), ('state', '=', 'running')], order='id') \
+            .filtered(lambda e: e.student_id.is_demo and not e.student_id.demo_owner)
+        for number, enrollment in enumerate(made_up, start=1):
             src = enrollment.student_id
             student = env['op.student'].create(dict({
                 'first_name': src.first_name, 'last_name': src.last_name, 'gender': src.gender or 'o',
@@ -123,7 +144,7 @@ class BxiDemoRegistration(models.Model):
         # Attendance registers.
         for register in env['op.attendance.register'].search([('batch_id', '=', src_batch.id)]):
             new_register = register.create(self._bxi_clone_vals(register, maps, dict(
-                code='%s-%05d' % (register.code, self.id))))
+                code=self._bxi_copy_code(env, 'op.attendance.register', 'code', register.code))))
             for sheet in env['op.attendance.sheet'].search([('register_id', '=', register.id)]):
                 new_sheet = sheet.create(self._bxi_clone_vals(sheet, maps, dict(register_id=new_register.id)))
                 lines = env['op.attendance.line'].search([('attendance_id', '=', sheet.id)])
@@ -141,10 +162,11 @@ class BxiDemoRegistration(models.Model):
         # Exams, with marks and published results.
         for src in env['op.exam.session'].search([('batch_id', '=', src_batch.id)]):
             session = src.create(self._bxi_clone_vals(src, maps, dict(
-                exam_code='%s-%05d' % (src.exam_code, self.id), exam_ids=False)))
+                exam_code=self._bxi_copy_code(env, 'op.exam.session', 'exam_code', src.exam_code), exam_ids=False)))
             for exam in src.exam_ids:
                 new_exam = exam.create(self._bxi_clone_vals(exam, maps, dict(
-                    session_id=session.id, exam_code='%s-%05d' % (exam.exam_code, self.id), attendees_line=False)))
+                    session_id=session.id, exam_code=self._bxi_copy_code(env, 'op.exam', 'exam_code', exam.exam_code),
+                    attendees_line=False)))
                 attendees = env['op.exam.attendees'].search([('exam_id', '=', exam.id)])
                 attendees.create([self._bxi_clone_vals(a, maps, dict(exam_id=new_exam.id))
                                   for a in attendees if a.student_id.id in smap])

@@ -30,7 +30,7 @@ class DemoAccessCase(ApiSupportHttpCase):
         cls.sample_teacher.faculty_subject_ids = [(6, 0, cls.subject.ids)]
         cls.batch.class_teacher_id = cls.sample_teacher
         # The demo class and its sample people: shared demo records.
-        for record in (cls.course, cls.batch, cls.sample, cls.sample_teacher):
+        for record in (cls.course, cls.batch, cls.sample, cls.sample_teacher, cls.sample_enrollment):
             record.write({'is_demo': True, 'demo_owner': 0})
         Param = env['ir.config_parameter'].sudo()
         Param.set_param('bxi_demo_access.template_student_id', cls.sample.id)
@@ -650,3 +650,112 @@ class TestDemoIsolation(DemoAccessCase):
             self.assertFalse(left, model)
         self.assertTrue(self.batch.exists())
         self.assertTrue(self.sample.exists())
+
+
+@tagged('post_install', '-at_install')
+class TestDemoClassCopies(DemoAccessCase):
+    """Each teacher demo gets its own copy of the demo class, made of the
+    made-up people only, and every demo sees only its own people in it."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        env = cls.env
+        # Codes as long as the fields allow (16): a copy must still get a
+        # code of its own.
+        exam_type = env['op.exam.type'].search([], limit=1) or env['op.exam.type'].create(
+            {'name': 'Term', 'code': 'TERM'})
+        today = fields.Date.today()
+        cls.exam_session = env['op.exam.session'].create({
+            'name': 'Demo Term 1', 'course_id': cls.course.id, 'batch_id': cls.batch.id,
+            'exam_code': 'DEMOCLASS-TERM-1', 'start_date': today, 'end_date': today + timedelta(days=5),
+            'exam_type': exam_type.id, 'is_demo': True, 'demo_owner': 0})
+        start = fields.Datetime.now() + timedelta(days=1)
+        cls.exam = env['op.exam'].create({
+            'name': 'Demo Maths Paper', 'session_id': cls.exam_session.id, 'subject_id': cls.subject.id,
+            'exam_code': 'DEMOCLASS-MATH-1', 'start_time': start, 'end_time': start + timedelta(hours=2),
+            'total_marks': 100, 'min_marks': 35, 'is_demo': True, 'demo_owner': 0})
+        cls.register_ = env['op.attendance.register'].create({
+            'name': 'Demo Register', 'code': 'DEMOCLASS-ATTEND', 'course_id': cls.course.id,
+            'batch_id': cls.batch.id, 'is_demo': True, 'demo_owner': 0})
+
+    def _teacher(self, email):
+        reg = self._register(role='teacher', email=email, name='Teacher %s' % email.split('@')[0])
+        return reg, self._approve(reg)
+
+    def test_every_teacher_demo_gets_own_copy(self):
+        own = self.env['op.batch']
+        for email in ('t1@demo.test', 't2@demo.test', 't3@demo.test'):
+            reg, _password = self._teacher(email)
+            batch = reg.faculty_id.assigned_batch_ids
+            self.assertEqual(len(batch), 1, email)
+            self.assertEqual((batch.is_demo, batch.demo_owner), (True, reg.id), email)
+            self.assertNotIn(batch, own | self.batch, email)
+            own |= batch
+            session = self.env['op.exam.session'].search([('batch_id', '=', batch.id)])
+            self.assertEqual(len(session), 1, email)
+            self.assertLessEqual(len(session.exam_code), 16)
+            self.assertEqual(len(session.exam_ids), 1, email)
+            self.assertTrue(self.env['op.attendance.register'].search([('batch_id', '=', batch.id)]), email)
+        # The shared sample data is untouched.
+        self.assertEqual(self.exam_session.exam_code, 'DEMOCLASS-TERM-1')
+        self.assertEqual(self.exam_session.batch_id, self.batch)
+
+    def test_teacher_copy_has_no_other_visitor(self):
+        visitor = self._register(email='priya.visitor@demo.test', name='Priya Visitor')
+        self._approve(visitor)
+        self.assertIn(visitor.student_id,
+                      self.env['op.student.course'].search([('batch_id', '=', self.batch.id)]).student_id)
+        reg, password = self._teacher('teach.copy2@demo.test')
+        batch = reg.faculty_id.assigned_batch_ids
+        copies = self.env['op.student.course'].search([('batch_id', '=', batch.id)]).student_id
+        self.assertEqual(copies.mapped('name'), [self.sample.name])
+        headers = self._sign_in(reg.email, password)
+        resp = self._get(f'/api/v1/teacher/classes/{batch.id}/students', headers)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertNotIn('Priya', resp.text)
+        resp = self._get('/api/v1/teacher/classes', headers)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual([c['student_count'] for c in resp.json()['data']['classes']], [1])
+
+    def test_class_copy_failure_refuses_approval(self):
+        reg = self._register(role='teacher', email='teach.fail@demo.test')
+        Reg = type(self.env['bxi.demo.registration'])
+        with patch.object(Reg, '_bxi_copy_section', side_effect=ValueError('boom')):
+            resp = self._post(f'/api/v1/admin/demo-registrations/{reg.id}/approve', {}, self._office_headers())
+        self.assertEqual(resp.status_code, 400, resp.text)
+        self.assertIn('copy of the demo class', resp.json()['error']['message'])
+        self.assertEqual(reg.state, 'pending')
+        self.assertFalse(reg.faculty_id)
+        self.assertFalse(self.env['op.faculty'].search([('email', '=', reg.email)]))
+
+    def test_classmates_are_only_made_up(self):
+        first = self._register(email='first.visitor@demo.test', name='First Visitor')
+        self._approve(first)
+        second = self._register(email='second.visitor@demo.test', name='Second Visitor')
+        headers = self._sign_in(second.email, self._approve(second))
+        # Inside a demo, the shared class lists only the made-up students
+        # and its own student, never another visitor.
+        scoped = self.env['op.student.course'].with_context(bxi_demo_scope=second.id).sudo()
+        self.assertEqual(scoped.search([('batch_id', '=', self.batch.id)]).student_id,
+                         self.sample | second.student_id)
+        sid = second.student_id.id
+        for url in ('/api/v1/student/dashboard', f'/api/v1/student/timetable?student_id={sid}',
+                    f'/api/v1/parent/attendance?student_id={sid}', f'/api/v1/student/report-card?student_id={sid}',
+                    f'/api/v1/students/{sid}/profile', '/api/v1/assignments', f'/api/v1/exams/schedule?student_id={sid}'):
+            resp = self._get(url, headers)
+            self.assertEqual(resp.status_code, 200, url + ' ' + resp.text[:300])
+            self.assertNotIn('First Visitor', resp.text, url)
+
+    def test_refusal_message_is_clean(self):
+        real_course, real_batch = self._create_class('REALC')
+        real = self._create_student('REAL-C1', 'Kiran', 'Realperson')
+        self._enroll(real, real_course, real_batch)
+        reg = self._register(email='clean.msg@demo.test')
+        headers = self._sign_in(reg.email, self._approve(reg))
+        for url in (f'/api/v1/parent/attendance?student_id={real.id}', f'/api/v1/student/timetable?student_id={real.id}'):
+            resp = self._get(url, headers)
+            self.assertIn(resp.status_code, (403, 404), url)
+            message = resp.json()['error']['message']
+            for word in ('Uh-oh', 'cookies', 'id=', 'op.student', 'Realperson'):
+                self.assertNotIn(word, message, url)

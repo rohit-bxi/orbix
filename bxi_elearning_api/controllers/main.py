@@ -21,7 +21,7 @@ from odoo.tools import html2plaintext
 from odoo.tools.mimetypes import guess_mimetype
 
 from odoo.addons.bxi_api.controllers.auth import (
-    api_error, api_file_response, api_response, json_body, parse_int, require_auth,
+    access_error_message, api_error, api_file_response, api_response, json_body, parse_int, require_auth,
 )
 
 MAX_LIMIT = 200
@@ -291,7 +291,7 @@ class BxiElearningApiController(http.Controller):
             else:
                 channel.sudo()._action_add_members(request.env.user.partner_id)
         except AccessError as exc:
-            return api_error(str(exc), status=403, code='forbidden')
+            return api_error(access_error_message(exc), status=403, code='forbidden')
         channel.invalidate_recordset()
         return api_response(_course_dict(channel))
 
