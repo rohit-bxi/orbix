@@ -483,6 +483,26 @@ class TestDemoIsolation(DemoAccessCase):
             self.assertEqual(resp.json()['error']['code'], 'demo_not_available', url)
         self.assertEqual(self._get('/api/v1/student/dashboard', headers).status_code, 200)
 
+    def test_student_paths_follow_the_shared_screen_list(self):
+        """The student app's own paths (/student/support, /student/settings,
+        /student/library) are allowed or refused exactly like the shared
+        ones."""
+        reg, headers = self._demo_student()
+        for shared, alias in (('/api/v1/support/faqs', '/api/v1/student/support/faqs'),
+                              ('/api/v1/me/preferences', '/api/v1/student/settings/preferences'),
+                              ('/api/v1/library/history', '/api/v1/student/library/history'),
+                              ('/api/v1/me/data-export', '/api/v1/student/settings/data-export'),
+                              ('/api/v1/auth/2fa', '/api/v1/student/settings/2fa')):
+            one, two = self._get(shared, headers), self._get(alias, headers)
+            self.assertEqual(two.status_code, one.status_code, alias)
+            if one.status_code == 403:
+                self.assertEqual(two.json()['error']['code'], one.json()['error']['code'], alias)
+        self.assertEqual(self._get('/api/v1/student/settings/data-export', headers).json()['error']['code'],
+                         'demo_not_available')
+        resp = self._post('/api/v1/student/support/tickets', {'subject': 'Demo question', 'description': 'Hi'},
+                          headers)
+        self.assertIn(resp.status_code, (200, 201), resp.text)
+
     def test_two_demos_apart(self):
         first, _h1 = self._demo_student('first@demo.test')
         second, headers = self._demo_student('second@demo.test')

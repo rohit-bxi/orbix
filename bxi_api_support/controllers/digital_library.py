@@ -70,7 +70,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         subjects = env['op.subject'].sudo().browse({subject.id for _b, subject in teaching_pairs(env, faculty)})
         return subjects | faculty.faculty_subject_ids
 
-    @http.route('/api/v1/library/digital', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/digital',
+        '/api/v1/student/library/digital',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def digital(self, student_id=None, **kwargs):
         """The Digital Library home: `stats` (total books, completed,
@@ -128,8 +131,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
             'recommendations': recommendations,
         })
 
-    @http.route('/api/v1/library/catalog/<int:media_id>/progress', type='http', auth='public', methods=['POST'],
-                csrf=False)
+    @http.route([
+        '/api/v1/library/catalog/<int:media_id>/progress',
+        '/api/v1/student/library/catalog/<int:media_id>/progress',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def save_progress(self, media_id, **kwargs):
         """The reader's own place in a book: {"percent"} or {"current_page",
@@ -174,7 +179,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
         env['bxi.reading.day']._bxi_mark(reader, fields.Date.context_today(progress))
         return api_response(_book_dict(media, progress=progress))
 
-    @http.route('/api/v1/library/reading-list', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/reading-list',
+        '/api/v1/student/library/reading-list',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def reading_list(self, student_id=None, **kwargs):
         reader, error = self._reader(student_id)
@@ -189,8 +197,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
             _book_dict(item.media_id, progress=progress.get(item.media_id.id, env['bxi.reading.progress']),
                        listed=True) for item in items]})
 
-    @http.route('/api/v1/library/reading-list/<int:media_id>', type='http', auth='public', methods=['POST'],
-                csrf=False)
+    @http.route([
+        '/api/v1/library/reading-list/<int:media_id>',
+        '/api/v1/student/library/reading-list/<int:media_id>',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def toggle_reading_list(self, media_id, **kwargs):
         """{"add": true|false}; without it, toggles."""
@@ -211,8 +221,10 @@ class BxiApiSupportDigitalLibraryController(http.Controller):
             item.unlink()
         return api_response({'id': media.id, 'in_reading_list': bool(add)})
 
-    @http.route('/api/v1/library/catalog/<int:media_id>/file', type='http', auth='public', methods=['GET'],
-                csrf=False)
+    @http.route([
+        '/api/v1/library/catalog/<int:media_id>/file',
+        '/api/v1/student/library/catalog/<int:media_id>/file',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def book_file(self, media_id, **kwargs):
         """The digital book itself (its first file, a PDF when there is one).

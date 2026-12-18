@@ -338,7 +338,10 @@ class BxiTeacherSupportController(http.Controller):
 
     # -- help categories and FAQs ----------------------------------------------------
 
-    @http.route('/api/v1/support/help-categories', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/help-categories',
+        '/api/v1/student/support/help-categories',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def list_help_categories(self, audience=None, **kwargs):
         """The cards at the top of the Help screen, for the caller's role.
@@ -361,7 +364,10 @@ class BxiTeacherSupportController(http.Controller):
             'faq_count': counts.get(category.id, 0),
         } for category in categories]})
 
-    @http.route('/api/v1/support/faqs', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/faqs',
+        '/api/v1/student/support/faqs',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def list_faqs(self, category=None, category_id=None, audience=None, q=None, featured=None, limit=None,
                   offset=None, **kwargs):
@@ -400,8 +406,10 @@ class BxiTeacherSupportController(http.Controller):
                             meta={'total': Faq.search_count(domain), 'limit': page['limit'],
                                   'offset': page.get('offset', 0)})
 
-    @http.route('/api/v1/support/faqs/<int:faq_id>/files/<int:file_id>', type='http', auth='public',
-                methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/faqs/<int:faq_id>/files/<int:file_id>',
+        '/api/v1/student/support/faqs/<int:faq_id>/files/<int:file_id>',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def faq_file(self, faq_id, file_id, **kwargs):
         """A guide attached to an FAQ the caller can see."""
@@ -414,7 +422,10 @@ class BxiTeacherSupportController(http.Controller):
         return api_file_response(base64.b64decode(attachment.datas or b''), attachment.name,
                                  attachment.mimetype or 'application/octet-stream')
 
-    @http.route('/api/v1/support/contact', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/contact',
+        '/api/v1/student/support/contact',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def support_contact(self, **kwargs):
         """The Help screen's Contact Support and Support Hours, from the
@@ -434,7 +445,10 @@ class BxiTeacherSupportController(http.Controller):
 
     # -- Contact Support topics -------------------------------------------------------
 
-    @http.route('/api/v1/support/topics', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/topics',
+        '/api/v1/student/support/topics',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def list_topics(self, q=None, audience=None, **kwargs):
         """Contact Support's Quick Help buttons, for the caller's role; ?q=
@@ -445,7 +459,10 @@ class BxiTeacherSupportController(http.Controller):
             return error
         return api_response({'topics': [_topic_summary(topic) for topic in _topics(audience, q)]})
 
-    @http.route('/api/v1/support/topics/<string:key>', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/topics/<string:key>',
+        '/api/v1/student/support/topics/<string:key>',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_topic(self, key, **kwargs):
         """One topic's screen: tick boxes (sub_issues), the Issue Type list,
@@ -466,7 +483,10 @@ class BxiTeacherSupportController(http.Controller):
             data['assessments'] = _assessments(request.env, role, request.env.user)
         return api_response(data)
 
-    @http.route('/api/v1/support/ticket-options', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/ticket-options',
+        '/api/v1/student/support/ticket-options',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def ticket_options(self, **kwargs):
         """The "Raise a support ticket" form's dropdowns: issue types (every
@@ -486,7 +506,10 @@ class BxiTeacherSupportController(http.Controller):
 
     # -- tickets ------------------------------------------------------------------
 
-    @http.route('/api/v1/support/tickets', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/tickets',
+        '/api/v1/student/support/tickets',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def list_tickets(self, status=None, limit=None, **kwargs):
         """The caller's tickets, newest first: number (#0847), issue type and
@@ -511,7 +534,10 @@ class BxiTeacherSupportController(http.Controller):
         return api_response({'tickets': [_ticket_summary(t) for t in tickets]},
                             meta={'total': Ticket.search_count(domain)})
 
-    @http.route('/api/v1/support/tickets/<int:ticket_id>', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/tickets/<int:ticket_id>',
+        '/api/v1/student/support/tickets/<int:ticket_id>',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_ticket(self, ticket_id, **kwargs):
         ticket, partner = _own_ticket(ticket_id)
@@ -519,8 +545,10 @@ class BxiTeacherSupportController(http.Controller):
             return api_error('Ticket not found.', status=404, code='ticket_not_found')
         return api_response(_ticket_detail(ticket, partner))
 
-    @http.route('/api/v1/support/tickets/<int:ticket_id>/files/<int:file_id>', type='http', auth='public',
-                methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/tickets/<int:ticket_id>/files/<int:file_id>',
+        '/api/v1/student/support/tickets/<int:ticket_id>/files/<int:file_id>',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def ticket_file(self, ticket_id, file_id, **kwargs):
         """A screenshot sent with one of the caller's tickets."""
@@ -531,8 +559,10 @@ class BxiTeacherSupportController(http.Controller):
         return api_file_response(base64.b64decode(attachment.datas or b''), attachment.name,
                                  attachment.mimetype or 'application/octet-stream')
 
-    @http.route('/api/v1/support/tickets/<int:ticket_id>/messages', type='http', auth='public', methods=['GET'],
-                csrf=False)
+    @http.route([
+        '/api/v1/support/tickets/<int:ticket_id>/messages',
+        '/api/v1/student/support/tickets/<int:ticket_id>/messages',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def ticket_messages(self, ticket_id, after_id=None, **kwargs):
         """The conversation, oldest first; ?after_id= only what came after
@@ -548,7 +578,10 @@ class BxiTeacherSupportController(http.Controller):
             'messages': [_message_dict(m, partner) for m in _visible_messages(ticket, partner, after)],
         })
 
-    @http.route('/api/v1/support/tickets', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/support/tickets',
+        '/api/v1/student/support/tickets',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def create_ticket(self, **kwargs):
         """JSON or multipart. {"subject", "description", "category_tag_id",
@@ -692,7 +725,10 @@ class BxiTeacherSupportController(http.Controller):
             return None, api_error('subject is required.', status=400, code='missing_subject')
         return vals, None
 
-    @http.route('/api/v1/support/tickets/<int:ticket_id>/reply', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/support/tickets/<int:ticket_id>/reply',
+        '/api/v1/student/support/tickets/<int:ticket_id>/reply',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def reply_ticket(self, ticket_id, **kwargs):
         body, error = _clean_body(json_body())
@@ -713,7 +749,10 @@ class BxiTeacherSupportController(http.Controller):
             ('partner_id', '=', partner.id), ('bxi_channel', '=', 'chat'), ('stage_id.fold', '=', False),
         ], order='id desc', limit=1)
 
-    @http.route('/api/v1/support/chat', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/support/chat',
+        '/api/v1/student/support/chat',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_chat(self, **kwargs):
         """The caller's open chat with its messages, or null."""
@@ -721,7 +760,10 @@ class BxiTeacherSupportController(http.Controller):
         ticket = self._open_chat(partner)
         return api_response(self._chat_dict(ticket, partner))
 
-    @http.route('/api/v1/support/chat', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/support/chat',
+        '/api/v1/student/support/chat',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def start_chat(self, **kwargs):
         """Start Chat: the caller's open chat, or a new one; {"body"} (if

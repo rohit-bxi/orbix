@@ -293,6 +293,30 @@ PASSWORD_CHANGE_PENDING_PATHS = frozenset({
 })
 
 
+# The student app's own paths for screens every app shares (Help &
+# Support, Settings, Digital Library): each is a second path on the same
+# route, so it answers exactly like the shared one. Checks that go by path
+# (the one-time password gate, the demo screen list) use the shared path.
+STUDENT_PATH_ALIASES = (
+    ('/api/v1/student/support', '/api/v1/support'),
+    ('/api/v1/student/library', '/api/v1/library'),
+    ('/api/v1/student/settings/sessions', '/api/v1/auth/sessions'),
+    ('/api/v1/student/settings/password', '/api/v1/auth/password'),
+    ('/api/v1/student/settings/2fa', '/api/v1/auth/2fa'),
+    ('/api/v1/student/settings', '/api/v1/me'),
+)
+
+
+def canonical_api_path(path):
+    """The shared path of a student-app path (/api/v1/student/support/faqs
+    -> /api/v1/support/faqs); any other path as it is."""
+    path = (path or '').rstrip('/')
+    for alias, shared in STUDENT_PATH_ALIASES:
+        if path == alias or path.startswith(alias + '/'):
+            return shared + path[len(alias):]
+    return path
+
+
 def drop_blank_query_values(kwargs):
     """A query value sent blank (`?limit=`, `?date=`, `?q=`) means the
     filter was not given: apps send unused filters as empty strings. Drop
@@ -331,12 +355,12 @@ def require_auth(func):
         refusal = token.user_id.sudo()._bxi_access_refusal()
         if refusal:
             return api_error(refusal[1], status=403, code=refusal[0])
-        if token.user_id.bxi_must_change_password \
-                and request.httprequest.path.rstrip('/') not in PASSWORD_CHANGE_PENDING_PATHS:
+        path = canonical_api_path(request.httprequest.path)
+        if token.user_id.bxi_must_change_password and path not in PASSWORD_CHANGE_PENDING_PATHS:
             return api_error('Change your one-time password to continue.', status=403,
                              code='password_change_required')
         user = token.user_id.sudo()
-        refusal = user._bxi_route_refusal(request.httprequest.path.rstrip('/'), request.httprequest.method)
+        refusal = user._bxi_route_refusal(path, request.httprequest.method)
         if refusal:
             return api_error(refusal[1], status=403, code=refusal[0])
         extra_context = user._bxi_api_context()
