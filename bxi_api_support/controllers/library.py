@@ -142,7 +142,10 @@ def _reservation_dict(queue):
 
 class BxiApiSupportLibraryController(http.Controller):
 
-    @http.route('/api/v1/library/catalog', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/catalog',
+        '/api/v1/student/library/catalog',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def catalog(self, q=None, genre_id=None, course_id=None, available=None, sort=None, digital=None, **kwargs):
         """Search the catalogue: q, genre_id, course_id, available=1 (a
@@ -177,7 +180,10 @@ class BxiApiSupportLibraryController(http.Controller):
         return api_response({'items': [dict(_media_dict(m), **extras[m.id]) for m in media]},
                             meta={'total': total, 'limit': limit, 'offset': offset})
 
-    @http.route('/api/v1/library/catalog/<int:media_id>', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/catalog/<int:media_id>',
+        '/api/v1/student/library/catalog/<int:media_id>',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def catalog_item(self, media_id, **kwargs):
         media = request.env['op.media'].sudo().browse(media_id)
@@ -185,12 +191,18 @@ class BxiApiSupportLibraryController(http.Controller):
             return api_error('Book not found.', status=404, code='not_found')
         return api_response(dict(_media_dict(media, detail=True), **_card_extras(request.env, media)[media.id]))
 
-    @http.route('/api/v1/library/my-loans', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/my-loans',
+        '/api/v1/student/library/my-loans',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def my_loans(self, student_id=None, **kwargs):
         return self._loans(student_id, ACTIVE_LOAN_STATES, kwargs)
 
-    @http.route('/api/v1/library/history', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/library/history',
+        '/api/v1/student/library/history',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def history(self, student_id=None, **kwargs):
         return self._loans(student_id, CLOSED_LOAN_STATES, kwargs)

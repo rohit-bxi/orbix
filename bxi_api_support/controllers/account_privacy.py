@@ -66,7 +66,10 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
 
     # -- Download My Data -------------------------------------------------------
 
-    @http.route('/api/v1/me/data-export', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/data-export',
+        '/api/v1/student/settings/data-export',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_data_export(self, **kwargs):
         """The caller's latest Download My Data request, or null. state:
@@ -76,7 +79,10 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
             [('user_id', '=', request.env.uid)], limit=1)
         return api_response({'export': _export_dict(export)})
 
-    @http.route('/api/v1/me/data-export', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/me/data-export',
+        '/api/v1/student/settings/data-export',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def request_data_export(self, **kwargs):
         """Request Data: a ZIP of the caller's personal data (and, for a
@@ -94,7 +100,10 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
             return api_error('You can request your data once a day.', status=429, code='too_soon')
         return api_response({'export': _export_dict(Export._bxi_request(user))}, status=201)
 
-    @http.route('/api/v1/me/data-export/file', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/data-export/file',
+        '/api/v1/student/settings/data-export/file',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     def data_export_file(self, token=None, **kwargs):
         """The ZIP, opened from download_url (no login header: the token is
         the proof)."""
@@ -111,14 +120,20 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
 
     # -- Delete Account -----------------------------------------------------------
 
-    @http.route('/api/v1/me/account/deletion-request', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/account/deletion-request',
+        '/api/v1/student/settings/account/deletion-request',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_deletion_request(self, **kwargs):
         deletion = request.env['bxi.account.deletion.request'].sudo().search(
             [('user_id', '=', request.env.uid)], limit=1)
         return api_response({'request': _deletion_dict(deletion)})
 
-    @http.route('/api/v1/me/account/deletion-request', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/me/account/deletion-request',
+        '/api/v1/student/settings/account/deletion-request',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @rate_limit('account_deletion', limit=5, key=lambda: str(request.httprequest.headers.get('Authorization')))
     @require_auth
     def request_deletion(self, **kwargs):
@@ -152,8 +167,10 @@ class BxiApiSupportAccountPrivacyController(http.Controller):
                              code='already_requested')
         return api_response({'request': _deletion_dict(Deletion._bxi_request(user, reason))}, status=201)
 
-    @http.route('/api/v1/me/account/deletion-request/cancel', type='http', auth='public', methods=['POST'],
-                csrf=False)
+    @http.route([
+        '/api/v1/me/account/deletion-request/cancel',
+        '/api/v1/student/settings/account/deletion-request/cancel',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def cancel_deletion(self, **kwargs):
         deletion = request.env['bxi.account.deletion.request'].sudo().search(

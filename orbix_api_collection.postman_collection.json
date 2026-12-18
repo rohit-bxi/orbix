@@ -114,18 +114,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/sessions",
+                  "raw": "{{base_url}}/api/v1/student/settings/sessions",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "sessions"
                   ]
                 },
-                "description": "Active tokens of the caller (one per device), with is_current on the token making this call. Each session also shows auth_method: password, otp, face or face_kiosk."
+                "description": "Student app path; answers exactly like /api/v1/auth/sessions. Active tokens of the caller (one per device), with is_current on the token making this call. Each session also shows auth_method: password, otp, face or face_kiosk."
               },
               "response": []
             },
@@ -140,14 +141,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/sessions/:session_token_id/revoke",
+                  "raw": "{{base_url}}/api/v1/student/settings/sessions/:session_token_id/revoke",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "sessions",
                     ":session_token_id",
                     "revoke"
@@ -159,7 +161,7 @@
                     }
                   ]
                 },
-                "description": "Log a device out. Only the caller's own tokens (404 otherwise). Face-login sessions must confirm first via Auth > Step-up (403 step_up_required).",
+                "description": "Student app path; answers exactly like /api/v1/auth/sessions/:session_token_id/revoke. Log a device out. Only the caller's own tokens (404 otherwise). Face-login sessions must confirm first via Auth > Step-up (403 step_up_required).",
                 "body": {
                   "mode": "raw",
                   "raw": "{}"
@@ -178,19 +180,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/password/change",
+                  "raw": "{{base_url}}/api/v1/student/settings/password/change",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "password",
                     "change"
                   ]
                 },
-                "description": "Revokes every other session of the account; the current token keeps working. After signing in with a one-time password set by the school office (user.must_change_password true), only this route, /auth/me and /auth/logout work until the password is changed (403 password_change_required).",
+                "description": "Student app path; answers exactly like /api/v1/auth/password/change. Revokes every other session of the account; the current token keeps working. After signing in with a one-time password set by the school office (user.must_change_password true), only this route, /auth/me and /auth/logout work until the password is changed (403 password_change_required).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"old_password\": \"current-password\",\n  \"new_password\": \"new-password\"\n}"
@@ -270,18 +273,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/2fa",
+                  "raw": "{{base_url}}/api/v1/student/settings/2fa",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "2fa"
                   ]
                 },
-                "description": "Requires auth. {enabled}."
+                "description": "Student app path; answers exactly like /api/v1/auth/2fa. Requires auth. {enabled}."
               },
               "response": []
             },
@@ -296,19 +300,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/2fa/setup",
+                  "raw": "{{base_url}}/api/v1/student/settings/2fa/setup",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "2fa",
                     "setup"
                   ]
                 },
-                "description": "Requires auth and a recent password login or /auth/step-up. Returns setup_id, secret (to type in), otpauth_url and qr_code_png_base64. Nothing changes until /auth/2fa/enable.",
+                "description": "Student app path; answers exactly like /api/v1/auth/2fa/setup. Requires auth and a recent password login or /auth/step-up. Returns setup_id, secret (to type in), otpauth_url and qr_code_png_base64. Nothing changes until /auth/2fa/enable.",
                 "body": {
                   "mode": "raw",
                   "raw": "{}",
@@ -332,19 +337,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/2fa/enable",
+                  "raw": "{{base_url}}/api/v1/student/settings/2fa/enable",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "2fa",
                     "enable"
                   ]
                 },
-                "description": "Requires auth. The first code from the authenticator app turns 2FA on. From then on password login needs /auth/login/2fa.",
+                "description": "Student app path; answers exactly like /api/v1/auth/2fa/enable. Requires auth. The first code from the authenticator app turns 2FA on. From then on password login needs /auth/login/2fa.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"setup_id\": 1,\n  \"code\": \"123456\"\n}",
@@ -368,19 +374,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/auth/2fa/disable",
+                  "raw": "{{base_url}}/api/v1/student/settings/2fa/disable",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "auth",
+                    "student",
+                    "settings",
                     "2fa",
                     "disable"
                   ]
                 },
-                "description": "Requires auth, a recent password confirmation (/auth/step-up) and a current code.",
+                "description": "Student app path; answers exactly like /api/v1/auth/2fa/disable. Requires auth, a recent password confirmation (/auth/step-up) and a current code.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"code\": \"123456\"\n}",
@@ -1063,13 +1070,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/faqs?category_id={{help_category_id}}",
+                  "raw": "{{base_url}}/api/v1/student/support/faqs?category_id={{help_category_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "faqs"
                   ],
@@ -1109,7 +1117,7 @@
                     }
                   ]
                 },
-                "description": "Requires auth. Defaults to the caller's role (a student gets student + all FAQs). Each FAQ has category, featured, video_url and files (download with the file url)."
+                "description": "Student app path; answers exactly like /api/v1/support/faqs. Requires auth. Defaults to the caller's role (a student gets student + all FAQs). Each FAQ has category, featured, video_url and files (download with the file url)."
               },
               "response": []
             },
@@ -1119,18 +1127,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets"
                   ]
                 },
-                "description": "Requires auth. Returns tickets for the caller's partner only."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets. Requires auth. Returns tickets for the caller's partner only."
               },
               "response": []
             },
@@ -1149,18 +1158,19 @@
                   "raw": "{\n  \"subject\": \"Unable to mark attendance\",\n  \"description\": \"The attendance screen crashes when I select a section.\",\n  \"category_tag_id\": {{tag_id}},\n  \"channel\": \"app\"\n}"
                 },
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets"
                   ]
                 },
-                "description": "Requires auth. description, category_tag_id and channel (app | email | chat; Email Support sends \"email\") are optional."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets. Requires auth. description, category_tag_id and channel (app | email | chat; Email Support sends \"email\") are optional."
               },
               "response": []
             },
@@ -1170,13 +1180,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets/:ticket_id",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets",
                     ":ticket_id"
@@ -1188,7 +1199,7 @@
                     }
                   ]
                 },
-                "description": "One of my tickets with its conversation."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets/:ticket_id. One of my tickets with its conversation."
               },
               "response": []
             },
@@ -1203,13 +1214,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/reply",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets/:ticket_id/reply",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets",
                     ":ticket_id",
@@ -1222,7 +1234,7 @@
                     }
                   ]
                 },
-                "description": "Add a reply to one of my tickets.",
+                "description": "Student app path; answers exactly like /api/v1/support/tickets/:ticket_id/reply. Add a reply to one of my tickets.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"body\": \"Any update on this?\"\n}"
@@ -1236,18 +1248,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/contact",
+                  "raw": "{{base_url}}/api/v1/student/support/contact",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "contact"
                   ]
                 },
-                "description": "email, phone, live_chat (opens a ticket), weekly hours and currently_open, from the company form tab \"Help & Support\"."
+                "description": "Student app path; answers exactly like /api/v1/support/contact. email, phone, live_chat (opens a ticket), weekly hours and currently_open, from the company form tab \"Help & Support\"."
               },
               "response": []
             },
@@ -1257,18 +1270,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/help-categories",
+                  "raw": "{{base_url}}/api/v1/student/support/help-categories",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "help-categories"
                   ]
                 },
-                "description": "Requires auth. The cards at the top of the Help screen for the caller's role: name, subtitle, icon, color, action (faqs = open its FAQs, contact = scroll to Contact Support) and faq_count."
+                "description": "Student app path; answers exactly like /api/v1/support/help-categories. Requires auth. The cards at the top of the Help screen for the caller's role: name, subtitle, icon, color, action (faqs = open its FAQs, contact = scroll to Contact Support) and faq_count."
               },
               "response": []
             },
@@ -1278,13 +1292,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/faqs/:faq_id/files/:file_id",
+                  "raw": "{{base_url}}/api/v1/student/support/faqs/:faq_id/files/:file_id",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "faqs",
                     ":faq_id",
@@ -1292,7 +1307,7 @@
                     ":file_id"
                   ]
                 },
-                "description": "Requires auth. A guide attached to an FAQ the caller can see (the url in the FAQ's files)."
+                "description": "Student app path; answers exactly like /api/v1/support/faqs/:faq_id/files/:file_id. Requires auth. A guide attached to an FAQ the caller can see (the url in the FAQ's files)."
               },
               "response": []
             },
@@ -1302,13 +1317,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/messages?after_id=0",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets/:ticket_id/messages?after_id=0",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets",
                     ":ticket_id",
@@ -1322,7 +1338,7 @@
                     }
                   ]
                 },
-                "description": "Requires auth. The conversation oldest first; after_id = the last message id the app has. Internal notes of the desk are never returned."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets/:ticket_id/messages. Requires auth. The conversation oldest first; after_id = the last message id the app has. Internal notes of the desk are never returned."
               },
               "response": []
             },
@@ -1332,18 +1348,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/chat",
+                  "raw": "{{base_url}}/api/v1/student/support/chat",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "chat"
                   ]
                 },
-                "description": "Requires auth. The caller's open chat with its messages, or null, plus currently_open."
+                "description": "Student app path; answers exactly like /api/v1/support/chat. Requires auth. The caller's open chat with its messages, or null, plus currently_open."
               },
               "response": []
             },
@@ -1358,18 +1375,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/chat",
+                  "raw": "{{base_url}}/api/v1/student/support/chat",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "chat"
                   ]
                 },
-                "description": "Requires auth. Start Chat: reuses the open chat or starts one (201); body is optional. Send more with Reply To Ticket, poll with Ticket Messages. The desk's replies also arrive as push notifications (category support_reply). 403 live_chat_disabled when the school turned chat off.",
+                "description": "Student app path; answers exactly like /api/v1/support/chat. Requires auth. Start Chat: reuses the open chat or starts one (201); body is optional. Send more with Reply To Ticket, poll with Ticket Messages. The desk's replies also arrive as push notifications (category support_reply). 403 live_chat_disabled when the school turned chat off.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"body\": \"Hello, I need help with my homework upload.\"\n}"
@@ -1383,13 +1401,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/topics?q=",
+                  "raw": "{{base_url}}/api/v1/student/support/topics?q=",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "topics"
                   ],
@@ -1400,7 +1419,7 @@
                     }
                   ]
                 },
-                "description": "Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
+                "description": "Student app path; answers exactly like /api/v1/support/topics. Requires auth. Contact Support topic cards for the caller's role (key, name, icon, ticket count). ?q filters by name."
               },
               "response": []
             },
@@ -1410,19 +1429,20 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/topics/login",
+                  "raw": "{{base_url}}/api/v1/student/support/topics/login",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "topics",
                     "login"
                   ]
                 },
-                "description": "Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
+                "description": "Student app path; answers exactly like /api/v1/support/topics/login. Requires auth. One topic: sub-issues, issue types, tips, form labels; priorities when ask_priority, the caller's assessments (\"assignment:19\", \"exam:4\") when ask_assessment."
               },
               "response": []
             },
@@ -1432,18 +1452,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/ticket-options",
+                  "raw": "{{base_url}}/api/v1/student/support/ticket-options",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "ticket-options"
                   ]
                 },
-                "description": "Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
+                "description": "Student app path; answers exactly like /api/v1/support/ticket-options. Requires auth. Choices for the ticket form: priorities (low/normal/high/urgent), related modules, file limits (5 screenshots, 5 MB, png/jpg/pdf)."
               },
               "response": []
             },
@@ -1453,13 +1474,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets?status=open&limit=20",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets?status=open&limit=20",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets"
                   ],
@@ -1474,7 +1496,7 @@
                     }
                   ]
                 },
-                "description": "Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets. Requires auth. status = open|resolved. Each row has number, status, topic, issue_type, priority."
               },
               "response": []
             },
@@ -1484,13 +1506,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/support/tickets/:ticket_id/files/:file_id",
+                  "raw": "{{base_url}}/api/v1/student/support/tickets/:ticket_id/files/:file_id",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "support",
                     "tickets",
                     ":ticket_id",
@@ -1498,7 +1521,7 @@
                     ":file_id"
                   ]
                 },
-                "description": "Requires auth. Downloads a screenshot attached to one of the caller's tickets."
+                "description": "Student app path; answers exactly like /api/v1/support/tickets/:ticket_id/files/:file_id. Requires auth. Downloads a screenshot attached to one of the caller's tickets."
               },
               "response": []
             }
@@ -2169,18 +2192,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/profile",
+                  "raw": "{{base_url}}/api/v1/student/settings/profile",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "profile"
                   ]
                 },
-                "description": ""
+                "description": "Student app path; answers exactly like /api/v1/me/profile."
               },
               "response": []
             },
@@ -2195,19 +2219,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/profile/update",
+                  "raw": "{{base_url}}/api/v1/student/settings/profile/update",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "profile",
                     "update"
                   ]
                 },
-                "description": "Contact fields only: email, phone, street, street2, city, zip, state_id, country_id, lang, tz.",
+                "description": "Student app path; answers exactly like /api/v1/me/profile/update. Contact fields only: email, phone, street, street2, city, zip, state_id, country_id, lang, tz.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"phone\": \"9876543210\",\n  \"city\": \"Pune\"\n}"
@@ -2221,18 +2246,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/avatar",
+                  "raw": "{{base_url}}/api/v1/student/settings/avatar",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "avatar"
                   ]
                 },
-                "description": "Binary image (404 no_photo)."
+                "description": "Student app path; answers exactly like /api/v1/me/avatar. Binary image (404 no_photo)."
               },
               "response": []
             },
@@ -2247,18 +2273,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/avatar",
+                  "raw": "{{base_url}}/api/v1/student/settings/avatar",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "avatar"
                   ]
                 },
-                "description": "Multipart `file` or base64 attachment.",
+                "description": "Student app path; answers exactly like /api/v1/me/avatar. Multipart `file` or base64 attachment.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"attachments\": [\n    {\n      \"name\": \"me.jpg\",\n      \"data\": \"<base64>\"\n    }\n  ]\n}"
@@ -2873,13 +2900,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/catalog?q=harry&available=1",
+                  "raw": "{{base_url}}/api/v1/student/library/catalog?q=harry&available=1",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "catalog"
                   ],
@@ -2894,7 +2922,7 @@
                     }
                   ]
                 },
-                "description": ""
+                "description": "Student app path; answers exactly like /api/v1/library/catalog."
               },
               "response": []
             },
@@ -2904,13 +2932,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/catalog/:media_id",
+                  "raw": "{{base_url}}/api/v1/student/library/catalog/:media_id",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "catalog",
                     ":media_id"
@@ -2922,7 +2951,7 @@
                     }
                   ]
                 },
-                "description": ""
+                "description": "Student app path; answers exactly like /api/v1/library/catalog/:media_id."
               },
               "response": []
             },
@@ -2932,13 +2961,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/my-loans?student_id={{student_id}}",
+                  "raw": "{{base_url}}/api/v1/student/library/my-loans?student_id={{student_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "my-loans"
                   ],
@@ -2949,7 +2979,7 @@
                     }
                   ]
                 },
-                "description": "Books out now, due date and running fine. Without student_id: the teacher's own."
+                "description": "Student app path; answers exactly like /api/v1/library/my-loans. Books out now, due date and running fine. Without student_id: the teacher's own."
               },
               "response": []
             },
@@ -2959,13 +2989,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/history?student_id={{student_id}}",
+                  "raw": "{{base_url}}/api/v1/student/library/history?student_id={{student_id}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "history"
                   ],
@@ -2976,7 +3007,7 @@
                     }
                   ]
                 },
-                "description": ""
+                "description": "Student app path; answers exactly like /api/v1/library/history."
               },
               "response": []
             },
@@ -5015,13 +5046,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/digital",
+                  "raw": "{{base_url}}/api/v1/student/library/digital",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "digital"
                   ],
@@ -5033,7 +5065,7 @@
                     }
                   ]
                 },
-                "description": "stats {total_books, completed, reading_now, day_streak}, categories (books per genre), continue_reading (with progress), trending (most issued and read in 7 days) and recommendations (class-subject or favourite-genre books not started, with a reason)."
+                "description": "Student app path; answers exactly like /api/v1/library/digital. stats {total_books, completed, reading_now, day_streak}, categories (books per genre), continue_reading (with progress), trending (most issued and read in 7 days) and recommendations (class-subject or favourite-genre books not started, with a reason)."
               },
               "response": []
             },
@@ -5048,13 +5080,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/catalog/:media_id/progress",
+                  "raw": "{{base_url}}/api/v1/student/library/catalog/:media_id/progress",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "catalog",
                     ":media_id",
@@ -5067,7 +5100,7 @@
                     }
                   ]
                 },
-                "description": "{\"percent\"} or {\"current_page\", \"total_pages\"}, plus \"chapter\"?. Counts today for the streak.",
+                "description": "Student app path; answers exactly like /api/v1/library/catalog/:media_id/progress. {\"percent\"} or {\"current_page\", \"total_pages\"}, plus \"chapter\"?. Counts today for the streak.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"current_page\": 13,\n  \"total_pages\": 20,\n  \"chapter\": \"Chapter 5: Quadratic Equations\"\n}"
@@ -5081,18 +5114,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/reading-list",
+                  "raw": "{{base_url}}/api/v1/student/library/reading-list",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "reading-list"
                   ]
                 },
-                "description": "Books on the reading list, with progress."
+                "description": "Student app path; answers exactly like /api/v1/library/reading-list. Books on the reading list, with progress."
               },
               "response": []
             },
@@ -5107,13 +5141,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/reading-list/:media_id",
+                  "raw": "{{base_url}}/api/v1/student/library/reading-list/:media_id",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "reading-list",
                     ":media_id"
@@ -5125,7 +5160,7 @@
                     }
                   ]
                 },
-                "description": "{\"add\": true|false}; without it, toggles.",
+                "description": "Student app path; answers exactly like /api/v1/library/reading-list/:media_id. {\"add\": true|false}; without it, toggles.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"add\": true\n}"
@@ -5139,13 +5174,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/catalog/:media_id/file",
+                  "raw": "{{base_url}}/api/v1/student/library/catalog/:media_id/file",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "catalog",
                     ":media_id",
@@ -5158,7 +5194,7 @@
                     }
                   ]
                 },
-                "description": "The digital copy (first PDF file of the catalogue entry); 404 no_file when there is none."
+                "description": "Student app path; answers exactly like /api/v1/library/catalog/:media_id/file. The digital copy (first PDF file of the catalogue entry); 404 no_file when there is none."
               },
               "response": []
             },
@@ -5168,13 +5204,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/library/catalog?q=&digital=1&sort=title&limit=20",
+                  "raw": "{{base_url}}/api/v1/student/library/catalog?q=&digital=1&sort=title&limit=20",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
+                    "student",
                     "library",
                     "catalog"
                   ],
@@ -5197,7 +5234,7 @@
                     }
                   ]
                 },
-                "description": "Requires auth. Each item: description, pages, tags, formats (pdf/epub), can_read, file_url, my_request {id, number, status, access_end, access_active} and action = read | request | pending | no_digital_copy. sort = title | newest; digital=1 keeps books with a PDF/EPUB."
+                "description": "Student app path; answers exactly like /api/v1/library/catalog. Requires auth. Each item: description, pages, tags, formats (pdf/epub), can_read, file_url, my_request {id, number, status, access_end, access_active} and action = read | request | pending | no_digital_copy. sort = title | newest; digital=1 keeps books with a PDF/EPUB."
               },
               "response": []
             }
@@ -5923,18 +5960,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/preferences",
+                  "raw": "{{base_url}}/api/v1/student/settings/preferences",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "preferences"
                   ]
                 },
-                "description": "Requires auth. notifications {assignment_reminders, exam_notifications, grade_updates, study_reminders}, app {language, theme, offline_mode, auto_sync}, languages, themes. A switch that is off stops the phone push for that kind; the inbox still lists it."
+                "description": "Student app path; answers exactly like /api/v1/me/preferences. Requires auth. notifications {assignment_reminders, exam_notifications, grade_updates, study_reminders}, app {language, theme, offline_mode, auto_sync}, languages, themes. A switch that is off stops the phone push for that kind; the inbox still lists it."
               },
               "response": []
             },
@@ -5949,18 +5987,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/preferences",
+                  "raw": "{{base_url}}/api/v1/student/settings/preferences",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "preferences"
                   ]
                 },
-                "description": "Requires auth. Keys not sent keep their value. privacy: data_analytics and location_services switches (both start off).",
+                "description": "Student app path; answers exactly like /api/v1/me/preferences. Requires auth. Keys not sent keep their value. privacy: data_analytics and location_services switches (both start off).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"notifications\": {\n    \"grade_updates\": false\n  },\n  \"app\": {\n    \"theme\": \"dark\",\n    \"offline_mode\": true,\n    \"language\": \"en_US\"\n  },\n  \"privacy\": {\n    \"data_analytics\": true,\n    \"location_services\": false\n  }\n}",
@@ -6241,18 +6280,19 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export",
+                  "raw": "{{base_url}}/api/v1/student/settings/data-export",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "data-export"
                   ]
                 },
-                "description": "Requires auth. Latest request or null. state: requested / ready (download_url until expires_at, 7 days) / failed / expired."
+                "description": "Student app path; answers exactly like /api/v1/me/data-export. Requires auth. Latest request or null. state: requested / ready (download_url until expires_at, 7 days) / failed / expired."
               },
               "response": []
             },
@@ -6267,18 +6307,19 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export",
+                  "raw": "{{base_url}}/api/v1/student/settings/data-export",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "data-export"
                   ]
                 },
-                "description": "Requires auth. Request Data: 201 with state requested; the ZIP is built in the background and a push (category data_export) says when it is ready. The active request comes back while one exists; 429 too_soon more than once a day.",
+                "description": "Student app path; answers exactly like /api/v1/me/data-export. Requires auth. Request Data: 201 with state requested; the ZIP is built in the background and a push (category data_export) says when it is ready. The active request comes back while one exists; 429 too_soon more than once a day.",
                 "body": {
                   "mode": "raw",
                   "raw": "{}"
@@ -6292,14 +6333,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/data-export/file?token={{data_export_token}}",
+                  "raw": "{{base_url}}/api/v1/student/settings/data-export/file?token={{data_export_token}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "data-export",
                     "file"
                   ],
@@ -6311,7 +6353,7 @@
                     }
                   ]
                 },
-                "description": "No login header: open the download_url from the status. 403 invalid_link / link_expired.",
+                "description": "Student app path; answers exactly like /api/v1/me/data-export/file. No login header: open the download_url from the status. 403 invalid_link / link_expired.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -6324,19 +6366,20 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/account/deletion-request",
+                  "raw": "{{base_url}}/api/v1/student/settings/account/deletion-request",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "account",
                     "deletion-request"
                   ]
                 },
-                "description": "Requires auth. Latest deletion request or null: pending / approved / rejected (decision_note) / cancelled."
+                "description": "Student app path; answers exactly like /api/v1/me/account/deletion-request. Requires auth. Latest deletion request or null: pending / approved / rejected (decision_note) / cancelled."
               },
               "response": []
             },
@@ -6351,19 +6394,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/account/deletion-request",
+                  "raw": "{{base_url}}/api/v1/student/settings/account/deletion-request",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "account",
                     "deletion-request"
                   ]
                 },
-                "description": "Requires auth. The password again plus an optional reason. The school office decides; approval closes the login and erases app data, school records stay. 400 invalid_password, 409 already_requested, 403 for administrator accounts.",
+                "description": "Student app path; answers exactly like /api/v1/me/account/deletion-request. Requires auth. The password again plus an optional reason. The school office decides; approval closes the login and erases app data, school records stay. 400 invalid_password, 409 already_requested, 403 for administrator accounts.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"password\": \"{{password}}\",\n  \"reason\": \"We are moving to another city.\"\n}"
@@ -6382,20 +6426,21 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{base_url}}/api/v1/me/account/deletion-request/cancel",
+                  "raw": "{{base_url}}/api/v1/student/settings/account/deletion-request/cancel",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "me",
+                    "student",
+                    "settings",
                     "account",
                     "deletion-request",
                     "cancel"
                   ]
                 },
-                "description": "Requires auth. Withdraw a pending request.",
+                "description": "Student app path; answers exactly like /api/v1/me/account/deletion-request/cancel. Requires auth. Withdraw a pending request.",
                 "body": {
                   "mode": "raw",
                   "raw": "{}"

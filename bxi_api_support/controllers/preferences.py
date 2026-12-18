@@ -38,7 +38,10 @@ def _preferences(user):
 
 class BxiApiSupportPreferencesController(http.Controller):
 
-    @http.route('/api/v1/me/preferences', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/preferences',
+        '/api/v1/student/settings/preferences',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_preferences(self, **kwargs):
         """The caller's settings. `notifications` switches: assignment
@@ -47,7 +50,10 @@ class BxiApiSupportPreferencesController(http.Controller):
         lists the notification."""
         return api_response(_preferences(request.env.user))
 
-    @http.route('/api/v1/me/preferences', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/me/preferences',
+        '/api/v1/student/settings/preferences',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def update_preferences(self, **kwargs):
         """Change any of the settings; keys not sent keep their value.

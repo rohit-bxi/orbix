@@ -71,3 +71,4 @@ from . import test_teacher_attendance_api
 from . import test_teacher_library_api
 from . import test_teacher_calendar_api
 from . import test_parent_app_screens_api
+from . import test_student_path_aliases

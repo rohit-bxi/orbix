@@ -87,12 +87,18 @@ class BxiApiTwoFactorController(http.Controller):
             return api_error('Wrong or expired code.', status=401, code='invalid_code')
         return api_response(BxiApiAuthController._issue_login_response(user, payload.get('device_name')))
 
-    @http.route('/api/v1/auth/2fa', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/auth/2fa',
+        '/api/v1/student/settings/2fa',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def status(self, **kwargs):
         return api_response({'enabled': request.env.user.sudo().totp_enabled})
 
-    @http.route('/api/v1/auth/2fa/setup', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/auth/2fa/setup',
+        '/api/v1/student/settings/2fa/setup',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     @require_recent_auth
     def setup(self, **kwargs):
@@ -112,7 +118,10 @@ class BxiApiTwoFactorController(http.Controller):
             'qr_code_png_base64': wizard.qrcode.decode() if isinstance(wizard.qrcode, bytes) else wizard.qrcode,
         })
 
-    @http.route('/api/v1/auth/2fa/enable', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/auth/2fa/enable',
+        '/api/v1/student/settings/2fa/enable',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @rate_limit('2fa_enable', limit=10)
     @require_auth
     def enable(self, **kwargs):
@@ -136,7 +145,10 @@ class BxiApiTwoFactorController(http.Controller):
         wizard.secret = ''
         return api_response({'enabled': True})
 
-    @http.route('/api/v1/auth/2fa/disable', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/auth/2fa/disable',
+        '/api/v1/student/settings/2fa/disable',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @rate_limit('2fa_disable', limit=10)
     @require_auth
     @require_recent_auth

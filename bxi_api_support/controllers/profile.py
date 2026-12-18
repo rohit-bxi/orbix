@@ -86,7 +86,10 @@ class BxiApiSupportProfileController(http.Controller):
         context = school_context(request.env)
         return api_response({'children': [student_summary(s) for s in context['students']]})
 
-    @http.route('/api/v1/me/profile', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/profile',
+        '/api/v1/student/settings/profile',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def my_profile(self, **kwargs):
         user = request.env.user
@@ -115,7 +118,10 @@ class BxiApiSupportProfileController(http.Controller):
             } if context['faculty'] else None,
         })
 
-    @http.route('/api/v1/me/profile/update', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/me/profile/update',
+        '/api/v1/student/settings/profile/update',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def update_my_profile(self, **kwargs):
         """Contact details only - names, class and other school records are
@@ -147,12 +153,18 @@ class BxiApiSupportProfileController(http.Controller):
                 parent.mobile = partner_vals['phone']
         return self.my_profile()
 
-    @http.route('/api/v1/me/avatar', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/me/avatar',
+        '/api/v1/student/settings/avatar',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def get_my_avatar(self, **kwargs):
         return _image_response(request.env.user.sudo().partner_id.image_512, 'avatar.png')
 
-    @http.route('/api/v1/me/avatar', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/me/avatar',
+        '/api/v1/student/settings/avatar',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def set_my_avatar(self, **kwargs):
         """Multipart `file`, or JSON {"attachments": [{"data": base64}]}."""

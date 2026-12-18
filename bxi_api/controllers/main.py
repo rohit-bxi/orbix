@@ -88,7 +88,10 @@ class BxiApiAuthController(http.Controller):
     def me(self, **kwargs):
         return api_response(request.env.user._get_bxi_api_profile())
 
-    @http.route('/api/v1/auth/sessions', type='http', auth='public', methods=['GET'], csrf=False)
+    @http.route([
+        '/api/v1/auth/sessions',
+        '/api/v1/student/settings/sessions',
+    ], type='http', auth='public', methods=['GET'], csrf=False)
     @require_auth
     def list_sessions(self, **kwargs):
         current = get_current_token()
@@ -99,7 +102,10 @@ class BxiApiAuthController(http.Controller):
         tokens = tokens.filtered(lambda t: not t.expires_at or t.expires_at >= now)
         return api_response({'sessions': [_token_dict(t, current) for t in tokens]})
 
-    @http.route('/api/v1/auth/sessions/<int:session_id>/revoke', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/auth/sessions/<int:session_id>/revoke',
+        '/api/v1/student/settings/sessions/<int:session_id>/revoke',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     @require_step_up
     def revoke_session(self, session_id, **kwargs):
@@ -129,7 +135,10 @@ class BxiApiAuthController(http.Controller):
             'verified_until': fields.Datetime.to_string(token.verified_until),
         })
 
-    @http.route('/api/v1/auth/password/change', type='http', auth='public', methods=['POST'], csrf=False)
+    @http.route([
+        '/api/v1/auth/password/change',
+        '/api/v1/student/settings/password/change',
+    ], type='http', auth='public', methods=['POST'], csrf=False)
     @require_auth
     def change_password(self, **kwargs):
         payload = json_body()
